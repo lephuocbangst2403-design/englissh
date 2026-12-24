@@ -14146,14 +14146,15 @@ function hocPractice(id) {
   if (id === "num") { const body = openSheet("Nghe số, tên, ngày", "10 câu"); renderNumbers(body); return; }
   if (id === "la") { const body = openSheet("Gặp cái lạ", "Đoán từ lạ và một dạng đề lạ"); hocStrange(body, ctx, { fresh: true, sid: ctx.s.id }); return; }
 }
-/* Vẽ thẻ loại "c" (Từ IELTS) trong phiên ôn: chèn vào hàm chạy phiên */
+/* Vẽ thẻ trong phiên ôn; loại thẻ thêm sau đăng ký vào HOC_RV_EXTRA */
+const HOC_RV_EXTRA = {};
 hocReviewRun = function (box, size) {
   const today = vnToday(), q = hocReviewQueue(today, size);
   if (!q.length) { box.innerHTML = `<section class="sheetcard"><p>Hết thẻ đến hạn. Giỏi lắm! Muốn làm thêm thì bấm các nút Luyện thêm ở trên.</p></section>`; return; }
   let i = 0, ok = 0;
   const sec = document.createElement("section"); sec.className = "sheetcard hoc-rvs"; box.innerHTML = ""; box.appendChild(sec);
   HOC_RV = { root: sec };
-  const label = it => ({ m: "Lý thuyết", v: "Từ vựng", e: "Lỗi của bạn", g: "Ngữ pháp", c: it.it ? { sp: "Listening", sy: "Paraphrase", aw: "Từ học thuật" }[it.it.t] : "Từ IELTS", a: "Speaking của bạn" })[it.t] || "";
+  const label = it => HOC_RV_EXTRA[it.t] ? HOC_RV_EXTRA[it.t].label : ({ m: "Lý thuyết", v: "Từ vựng", e: "Lỗi của bạn", g: "Ngữ pháp", c: it.it ? { sp: "Listening", sy: "Paraphrase", aw: "Từ học thuật" }[it.it.t] : "Từ IELTS", a: "Speaking của bạn" })[it.t] || "";
   const next = () => {
     if (i >= q.length) {
       const c = hocReviewCounts(addDays(today, 1));
@@ -14165,7 +14166,8 @@ hocReviewRun = function (box, size) {
     const card = $("[data-card]", sec), nb = $("[data-next]", sec);
     const done = good => { if (good) ok++; nb.hidden = false; $("[data-skip]", sec).hidden = true; nb.focus(); };
     nb.onclick = () => { i++; next(); }; $("[data-skip]", sec).onclick = () => { i++; next(); };
-    if (it.t === "c") coreCard(card, it.it, today, done);
+    if (HOC_RV_EXTRA[it.t]) HOC_RV_EXTRA[it.t].draw(card, it, today, done);
+    else if (it.t === "c") coreCard(card, it.it, today, done);
     else if (it.t === "m") hocMemoCard(card, it.id, today, done);
     else if (it.t === "v") { const vc = {}; hocVocabTyping(card, [it.c], vc, today, () => done(!!(vc[0] && vc[0].ok))); const hd = $("h4", card); if (hd) hd.remove(); const p = $("p.small.muted", card); if (p) p.remove(); }
     else if (it.t === "g") { const st = {}; hocMCQ(card, hocNormItems([{ q: it.x.q, o: it.x.o, a: it.x.a, why: it.x.e }]), st, { noSum: true, key: "G:" + it.g, meta: { name: "Ngữ pháp", skill: "G" }, onChange: s => { if (s.n >= 1) done(s.ok >= 1); } }); card.insertAdjacentHTML("afterbegin", `<p class="small muted">${esc(QUIZ[it.g].title)}</p>`); }
@@ -14297,6 +14299,259 @@ hocPlan = (orig => function (d) {
 hocBehind = (orig => function (d) { const L = hocTarget("L", d) - hocSkillNow("L").now, R = hocTarget("R", d) - hocSkillNow("R").now; return L >= R ? "L" : "R"; })(hocBehind);
 
 GUIDES.start.html = GUIDES.start.html.replace(/<h3>Một tuần<\/h3>/, `<h3>Ưu tiên của bạn</h3><ul><li><b>Listening và Reading</b> dễ lên band nhất: ngoài các buổi học, thứ Bảy luôn có thêm một bài nghe hoặc bài đọc đầy đủ, và trang Ôn tập có Nghe nhanh, Chép chính tả, Đọc nhanh để làm lúc rảnh.</li><li><b>Speaking và Writing</b> (sợ nhất): ngày nào cũng có một chút. Thứ Hai, thứ Tư: nói theo 3 câu. Thứ Ba, thứ Năm: viết 2 câu, AI sửa. Ở trang Ôn tập, soạn sẵn câu trả lời của bạn cho các chủ đề Part 1 hay lặp lại để nói lại hằng ngày.</li><li><b>Từ IELTS hay lặp lại</b> (phải thuộc): ${CORE_ALL.length} từ chia 3 nhóm: Listening hay phải viết đúng chính tả, từ đồng nghĩa đề hay dùng để paraphrase, từ học thuật hay gặp. Mỗi buổi có 4 thẻ ở Khởi động; trang Ôn tập thêm tới 8 từ mới mỗi ngày.</li></ul><h3>Một tuần</h3>`);
+
+/* ===================================================================
+   Phần 6: Phát âm. Mục tiêu trước hết là người nước ngoài nghe hiểu (không còn “hả?”),
+   giọng chuẩn tính sau. Kiểm tra 5 phút → biết 3 lỗi chính → mỗi ngày sửa một lỗi:
+   nghe phân biệt trước, rồi nói, rồi AI nghe và chỉ từ sai.
+   =================================================================== */
+const PRN = {
+  end: { name: "Âm cuối (t, d, k, p, l…)", why: "Lỗi số 1 khiến người nước ngoài “hả?”: bỏ âm cuối thì “light” thành “lie”, “bike” thành “buy”. Tiếng Việt có âm cuối nhưng không bật ra; tiếng Anh cần nghe rõ.", how: ["Nói chậm, giữ âm cuối thật rõ: /t/ chạm đầu lưỡi sau răng trên rồi thả hơi nhẹ; /k/ cuống lưỡi chạm vòm mềm rồi thả.", "/l/ cuối từ (school, feel): cong đầu lưỡi chạm lợi trên, đừng biến thành “u”.", "Tập kéo dài: “ca-t”, “bi-ke” → nhanh dần cho tới khi tự nhiên."], pairs: [["tie", "tight"], ["buy", "bike"], ["see", "seat"], ["no", "note"], ["car", "card"], ["pay", "paid"], ["row", "rope"], ["lie", "light"], ["go", "goat"], ["fee", "feel"]], words: ["light", "bike", "school", "food", "help", "work", "card", "night"], sents: ["I like that big black cat.", "It's a good idea to book a table.", "I feel that the school is quite old."] },
+  s: { name: "Đuôi -s, -es", why: "Thiếu -s thì sai cả ngữ pháp lẫn nghĩa (book / books, she work / she works). Giám khảo nghe rất rõ lỗi này.", how: ["Sau âm vô thanh (p, t, k, f): đọc /s/: books, cats.", "Sau âm hữu thanh và nguyên âm: đọc /z/: cars, dogs, plays.", "Sau s, z, sh, ch, j: thêm âm /ɪz/: buses, watches, pages."], pairs: [["book", "books"], ["car", "cars"], ["work", "works"], ["bus", "buses"], ["friend", "friends"], ["city", "cities"], ["page", "pages"], ["job", "jobs"]], words: ["works", "cities", "friends", "watches", "months", "texts", "classes", "lives"], sents: ["She works in three big cities.", "My friends play games at weekends.", "He watches films and reads books."] },
+  ed: { name: "Đuôi -ed", why: "Kể chuyện quá khứ (Part 2) mà mất -ed thì nghe như hiện tại: giám khảo trừ cả phát âm lẫn ngữ pháp.", how: ["Sau t, d: thêm âm /ɪd/: wanted, needed.", "Sau âm vô thanh (p, k, s, sh, ch, f): đọc /t/: walked, stopped, watched.", "Còn lại: đọc /d/: played, lived, studied. Không đọc thành “-ét” riêng."], pairs: [["walk", "walked"], ["play", "played"], ["want", "wanted"], ["stop", "stopped"], ["live", "lived"], ["need", "needed"], ["watch", "watched"], ["clean", "cleaned"]], words: ["walked", "played", "wanted", "stopped", "decided", "watched", "studied", "finished"], sents: ["I walked home and watched TV.", "We wanted to visit the museum.", "She finished work and called her mum."] },
+  stress: { name: "Trọng âm từ", why: "Người bản xứ nhận ra từ nhờ trọng âm. Tiếng Việt đọc mọi âm tiết đều nhau, nên “deVELop” đọc thành “đê-vê-lốp” là người nghe không nhận ra.", how: ["Âm tiết có trọng âm: to hơn, dài hơn, cao hơn. Các âm tiết khác đọc nhẹ, ngắn (thường thành âm /ə/).", "Đuôi -tion, -sion, -ic: trọng âm rơi ngay trước: eduCAtion, ecoNOmic.", "Đuôi -ity, -ical, -ogy: trọng âm ngay trước đuôi: acTIVity, techNOlogy.", "Danh từ 2 âm tiết thường nhấn âm đầu (PREsent), động từ thường nhấn âm sau (preSENT)."], pairs: [], words: ["develop", "photography", "economy", "environment", "comfortable", "vegetable", "hotel", "important"], sents: ["Photography is an important hobby.", "The economy needs more development.", "This hotel is very comfortable."] },
+  th: { name: "Âm th (/θ/, /ð/)", why: "Đọc “th” thành “t” hay “d” thì “think” nghe như “tink”, “three” như “tree”.", how: ["Đặt đầu lưỡi nhẹ giữa hai hàm răng, thổi hơi ra: /θ/ (think, three) không rung cổ.", "Giữ nguyên vị trí nhưng rung cổ họng: /ð/ (this, they, mother).", "Soi gương: phải thấy đầu lưỡi thò ra một chút."], pairs: [["thin", "tin"], ["three", "tree"], ["think", "sink"], ["they", "day"], ["then", "den"], ["both", "boat"], ["thank", "tank"], ["thought", "taught"]], words: ["think", "three", "thousand", "both", "mother", "weather", "this", "health"], sents: ["I think three of them are thirsty.", "My mother thinks the weather is better there.", "Thank you for both of these things."] },
+  sh: { name: "Âm sh (/ʃ/) và s (/s/)", why: "Lẫn “sh” với “s” thì “ship” nghe như “sip”, “she” như “see”.", how: ["/s/: răng gần khít, đầu lưỡi sau răng dưới, hơi thoát ra mỏng như tiếng xì.", "/ʃ/: tròn môi ra trước, lưỡi lùi lại một chút, hơi ra dày hơn (như “suỵt”)."], pairs: [["ship", "sip"], ["she", "see"], ["shoe", "sue"], ["sheet", "seat"], ["short", "sort"], ["shell", "sell"], ["shave", "save"], ["shine", "sign"]], words: ["she", "shop", "station", "special", "short", "fashion", "sure", "machine"], sents: ["She sells shoes in a small shop.", "The station is short of staff.", "I'm sure she will finish soon."] },
+  vowel: { name: "Nguyên âm dài / ngắn", why: "“ship / sheep”, “live / leave”, “full / fool”, “bad / bed”: sai nguyên âm là đổi nghĩa từ.", how: ["/iː/ (sheep, leave): kéo môi sang hai bên như cười, kéo dài.", "/ɪ/ (ship, live): ngắn, thả lỏng, gần “i” tiếng Việt đọc nhanh.", "/æ/ (bad, cat): há miệng rộng, giữa “a” và “e”; /e/ (bed) há ít hơn."], pairs: [["ship", "sheep"], ["live", "leave"], ["sit", "seat"], ["full", "fool"], ["bad", "bed"], ["man", "men"], ["cat", "cut"], ["hit", "heat"]], words: ["sheep", "leave", "ship", "bad", "food", "book", "seat", "cut"], sents: ["Please leave the ship, not the sheep.", "The man in the bad hat is my dad.", "Sit in this seat and eat."] },
+  cluster: { name: "Cụm phụ âm (str-, -sts, -nths…)", why: "Tiếng Việt không có cụm phụ âm, nên hay bỏ bớt (“street” → “sờ-tít”) hoặc thêm âm thừa. Người nghe khó nhận ra từ.", how: ["Không chèn nguyên âm giữa các phụ âm: “sp-ort”, không phải “sờ-port”.", "Tập ghép từ cuối lên: “-ts” → “texts”; “-nths” → “months”.", "Nói chậm trước, rõ từng phụ âm, rồi nhanh dần."], pairs: [["play", "pay"], ["glass", "gas"], ["bring", "ring"], ["free", "fee"], ["sport", "support"], ["price", "pies"], ["friend", "fend"], ["blow", "below"]], words: ["street", "sport", "texts", "months", "asked", "clothes", "strengths", "crisps"], sents: ["Six students asked for street maps.", "She spends months on sports clothes.", "The strongest players train twice a week."] },
+  v: { name: "Âm v (/v/) và b, w", why: "Đọc “v” thành “b”, “w” hoặc “d” thì “very” nghe như “berry”, “vote” như “boat”.", how: ["Răng trên chạm nhẹ môi dưới, thổi hơi và rung cổ: /v/.", "/b/: hai môi chạm nhau rồi bật; /w/: tròn môi, không chạm răng."], pairs: [["very", "berry"], ["vote", "boat"], ["vest", "west"], ["van", "ban"], ["vine", "wine"], ["vet", "wet"], ["curve", "curb"], ["vowel", "bowel"]], words: ["very", "village", "visit", "travel", "seven", "voice", "eleven", "lovely"], sents: ["We visited a very lovely village.", "Seven of us travelled by van.", "Her voice is very clear."] },
+  r: { name: "Âm r và l", why: "Đọc “r” thành “z” hoặc “l” thì “right” nghe như “light”, “rice” như “lice”.", how: ["/r/: cong đầu lưỡi lên nhưng KHÔNG chạm vòm miệng, môi hơi tròn.", "/l/: đầu lưỡi chạm lợi trên.", "Đừng rung lưỡi như “r” tiếng Việt."], pairs: [["right", "light"], ["rice", "lice"], ["red", "led"], ["rock", "lock"], ["pray", "play"], ["fry", "fly"], ["grass", "glass"], ["road", "load"]], words: ["right", "really", "library", "rural", "problem", "travel", "grow", "around"], sents: ["The red light is on the right.", "I really like rural areas.", "The library is around the corner."] },
+  link: { name: "Nối âm và ngữ điệu", why: "Đọc rời từng từ, giọng đều đều thì nghe như đọc danh sách: khó theo dõi và nghe căng thẳng. Nối âm và lên xuống giọng giúp người nghe hiểu nhanh.", how: ["Phụ âm cuối nối sang nguyên âm đầu từ sau: “turn it off” → “tur-ni-toff”, “an apple” → “a-napple”.", "Nhấn từ quan trọng trong câu (danh từ, động từ chính), đọc lướt từ nhỏ (a, the, of, to).", "Câu hỏi Yes/No lên giọng ở cuối; câu hỏi Wh- và câu kể xuống giọng."], pairs: [], words: [], sents: ["Turn it off and pick it up.", "Do you live in an apartment?", "What do you usually do at the weekend?"] }
+};
+const PRN_IDS = Object.keys(PRN);
+const PRN_STRESS = [["de-vel-op", 1], ["pho-to-graph", 0], ["pho-tog-ra-phy", 1], ["e-con-o-my", 1], ["ec-o-nom-ic", 2], ["en-vi-ron-ment", 1], ["im-por-tant", 1], ["in-ter-est-ing", 0], ["com-for-ta-ble", 0], ["veg-e-ta-ble", 0], ["ho-tel", 1], ["ca-reer", 1], ["ad-vice", 1], ["tech-nol-o-gy", 1], ["ed-u-ca-tion", 2], ["pol-i-tics", 0], ["po-lit-i-cal", 1], ["gov-ern-ment", 0], ["ac-a-dem-ic", 2], ["com-mu-ni-cate", 1], ["com-mu-ni-ca-tion", 3], ["de-ter-mine", 1], ["ex-pe-ri-ence", 1], ["fam-i-ly", 0], ["mu-se-um", 1], ["prod-uct", 0], ["ac-tiv-i-ty", 1], ["av-er-age", 0], ["ad-van-tage", 1], ["op-por-tu-ni-ty", 2], ["u-ni-ver-si-ty", 2], ["sci-en-tif-ic", 2], ["pop-u-la-tion", 2], ["in-for-ma-tion", 2], ["Jap-a-nese", 2], ["ho-ri-zon", 1], ["e-mer-gen-cy", 1], ["ca-the-dral", 1], ["Viet-nam-ese", 2], ["ba-nan-a", 1]];
+const PRN_DIAG = [["I think three of them are thirsty.", "th"], ["She sells shoes in a small shop.", "sh"], ["He liked the cat and walked home.", "end, ed"], ["My friend works in two big cities.", "s, cluster"], ["We wanted to visit a very old village.", "ed, v"], ["Please leave the ship, not the sheep.", "vowel"], ["The red light is on the right.", "r"], ["Photography is an important development.", "stress"], ["Turn it off and pick it up.", "link"], ["Do you live in an apartment or a house?", "link, end"]];
+
+/* ---------- Thu âm nhỏ + ghép nhiều bài thu thành một file WAV ---------- */
+async function hocMicRecord(btn, maxSec, onBlob, onState) {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { onState && onState("Chưa được dùng micro: bấm ổ khóa cạnh địa chỉ trang → cho phép Micro."); return null; }
+  const rec = new MediaRecorder(stream), chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  let t = null; const stop = () => { if (rec.state === "recording") rec.stop(); clearTimeout(t); };
+  rec.onstop = () => { stream.getTracks().forEach(x => x.stop()); btn.classList.remove("on"); onBlob(new Blob(chunks, { type: rec.mimeType || "audio/webm" })); };
+  rec.start(); btn.classList.add("on"); onState && onState(`Đang thu… (tự dừng sau ${maxSec} giây)`);
+  t = setTimeout(stop, maxSec * 1000);
+  return stop;
+}
+async function hocWavConcat(blobs) {
+  const parts = [];
+  for (const b of blobs) { const w = await hocToWav(b); parts.push(new Int16Array((await w.blob.arrayBuffer()).slice(44))); }
+  const gap = new Int16Array(16000 * 0.8), total = parts.reduce((a, p) => a + p.length + gap.length, 0), pcm = new Int16Array(total);
+  let o = 0; parts.forEach(p => { pcm.set(p, o); o += p.length + gap.length; });
+  const hdr = new ArrayBuffer(44), dv = new DataView(hdr), w = (x, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(x + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); dv.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, pcm.length * 2, true);
+  return new Blob([hdr, pcm.buffer], { type: "audio/wav" });
+}
+function hocSayRate(t, r) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "en-GB"; u.rate = r || 0.9; const v = speechSynthesis.getVoices().find(v => /en-GB/i.test(v.lang)) || speechSynthesis.getVoices().find(v => /^en/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { } }
+
+/* ---------- Bộ thu nhiều câu: mỗi câu Nghe mẫu / Thu / Nghe lại; rồi AI nghe cả lượt ---------- */
+function hocSentRec(el, sents, opt) {
+  const st = opt.st || {}; st.rec = st.rec || {};
+  const blobs = {}, urls = {};
+  el.innerHTML = sents.map((t, i) => `<div class="hoc-q" data-i="${i}"><p class="en"><b class="num">${i + 1}.</b> ${esc(t)}</p><div class="row wrap"><button class="btn ghost sm" type="button" data-m>▶ Mẫu</button><button class="btn ghost sm" type="button" data-ms>Mẫu chậm</button><button class="btn primary sm recsm" type="button" data-r>● Thu</button><button class="btn ghost sm" type="button" data-p hidden>▶ Nghe lại mình</button><span class="small muted" data-s>${st.rec[i] ? "✓ đã thu (thu lại nếu muốn AI nghe)" : ""}</span></div><div data-fb></div></div>`).join("") +
+    `<div class="row wrap hoc-pa-ai"><button class="btn primary" type="button" data-ai ${opt.noAI ? "hidden" : ""}>AI nghe và chỉ từ sai</button><span class="small muted" data-aim>Thu đủ ${sents.length} câu rồi bấm. Một lần gửi cho cả lượt.</span></div><div data-res></div>`;
+  let stopper = null, cur = -1;
+  $$(".hoc-q", el).forEach(box => {
+    const i = +box.dataset.i, t = sents[i];
+    $("[data-m]", box).onclick = () => hocSayRate(t, 0.9); $("[data-ms]", box).onclick = () => hocSayRate(t, 0.65);
+    const rb = $("[data-r]", box);
+    rb.onclick = async () => {
+      if (stopper && cur === i) { stopper(); stopper = null; return; }
+      if (stopper) { stopper(); stopper = null; }
+      cur = i; rb.textContent = "■ Dừng";
+      stopper = await hocMicRecord(rb, opt.max || 10, blob => {
+        rb.textContent = "● Thu lại"; stopper = null; blobs[i] = blob; if (urls[i]) URL.revokeObjectURL(urls[i]); urls[i] = URL.createObjectURL(blob);
+        const pb = $("[data-p]", box); pb.hidden = false; pb.onclick = () => new Audio(urls[i]).play();
+        st.rec[i] = 1; save(); $("[data-s]", box).textContent = "✓ đã thu · bấm Nghe lại mình để so với mẫu"; opt.onChange && opt.onChange(st);
+      }, m => { $("[data-s]", box).textContent = m; });
+      if (!stopper) rb.textContent = "● Thu";
+    };
+  });
+  const ai = $("[data-ai]", el);
+  if (ai) ai.onclick = async () => {
+    const have = sents.map((t, i) => blobs[i]).filter(Boolean);
+    if (have.length < sents.length) { $("[data-aim]", el).textContent = `Còn ${sents.length - have.length} câu chưa thu (trong lượt này).`; return; }
+    if (!GEMINI.key()) { hocKeyCard($("[data-res]", el), () => { }); return; }
+    $("[data-res]", el).innerHTML = thinkingHTML("AI đang nghe giọng bạn…");
+    try {
+      const wav = await hocWavConcat(sents.map((t, i) => blobs[i]));
+      const r = await GEMINI.call(opt.prompt(sents), { audio: { mimeType: "audio/wav", data: await GEMINI.b64(wav) }, cache: false }, true);
+      const j = GEMINI.parseJSON(r.text); if (!j || !Array.isArray(j.items)) throw { code: "invalid_json" };
+      opt.onResult && opt.onResult(j);
+      (j.items || []).forEach(x => { const box = $(`.hoc-q[data-i="${(x.i || 1) - 1}"]`, el); if (!box) return; $("[data-fb]", box).innerHTML = (x.bad || []).length ? `<div class="note warn small">${x.heard ? `Nghe được: <span class="en">“${esc(x.heard)}”</span><br>` : ""}${x.bad.map(b => `<b class="en">${esc(b.word)}</b>${b.issue ? ` <span class="tag">${esc(b.issue)}</span>` : ""} ${esc(b.fix || "")} <button class="btn ghost sm" type="button" data-say="${esc(b.word)}">▶</button>`).join("<br>")}</div>` : `<div class="note good small">Rõ, nghe hiểu được.</div>`; });
+      $("[data-res]", el).innerHTML = `<div class="note ${j.score >= 75 ? "good" : "warn"}"><b>Mức dễ hiểu: ${esc(String(j.score ?? "?"))}/100.</b> ${esc(j.focus_ok || "")}<br>${esc(j.tip || "")}</div><p class="small muted">Thu lại câu nào có từ sai rồi bấm AI nghe lần nữa. Từ sai đã vào mục “Từ bạn đọc sai” để ôn.</p>`;
+      $$("[data-say]", el).forEach(b => b.onclick = () => hocSayRate(b.dataset.say, 0.8));
+    } catch (e) { $("[data-res]", el).innerHTML = `<p class="badt">${esc(aiError(e))}</p>`; }
+  };
+}
+function hocPronPrompt(focus) {
+  return sents => `You are a strict but kind pronunciation coach for Vietnamese learners of English. The audio contains ${sents.length} recordings IN ORDER, separated by short silences. Target sentences:
+${sents.map((t, i) => `${i + 1}. "${t}"`).join("\n")}
+${focus ? `Main focus of this lesson: ${focus}.` : ""}
+Judge ONLY from the sound. For each sentence, write what you actually heard, and list words that a native listener would find unclear or wrong (dropped final consonants, missing -s/-ed, wrong word stress, wrong vowel, th→t/d, sh→s, v→b/j, r→z/l, extra vowels in clusters, no linking). Do not list words that were fine.
+Reply with ONLY JSON: {"items":[{"i":1,"heard":"…","bad":[{"word":"…","issue":"short English label","fix":"Vietnamese, one short tip"}]}],"score":0,"focus_ok":"Vietnamese, one sentence about the focus sound","tip":"Vietnamese, the single most useful tip"}
+"score" = 0–100: how easily a native listener would understand the whole recording.`;
+}
+function hocBadWords() {
+  const h = H(), out = new Map();
+  (h.spk || []).forEach(x => ((x.fb || {}).pron || []).forEach(p => { if (p && p.word) out.set(p.word.toLowerCase(), { w: p.word, issue: p.issue || "", fix: p.fix || "", at: x.at }); }));
+  (h.pronBad || []).forEach(p => out.set(p.w.toLowerCase(), p));
+  return [...out.values()].sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+function hocPronAddBad(j) { const h = H(); h.pronBad = h.pronBad || []; (j.items || []).forEach(x => (x.bad || []).forEach(b => { if (b && b.word) h.pronBad.push({ w: b.word, issue: b.issue || "", fix: b.fix || "", at: Date.now() }); })); h.pronBad = h.pronBad.slice(-150); save(); }
+
+/* ---------- Nghe phân biệt cặp âm (không cần AI) ---------- */
+function hocPairQuiz(el, ids, n, onDone) {
+  const pool = ids.flatMap(id => (PRN[id].pairs || []).map(p => ({ id, p }))); if (!pool.length) { el.innerHTML = ""; onDone && onDone(0, 0); return; }
+  const qs = []; for (let i = 0; i < n; i++) { const x = pool[Math.floor(Math.random() * pool.length)], k = Math.random() < .5 ? 0 : 1; qs.push({ id: x.id, p: x.p, k }); }
+  let i = 0, ok = 0;
+  const draw = () => {
+    if (i >= qs.length) { el.innerHTML = `<div class="note ${ok >= Math.ceil(n * .8) ? "good" : "warn"}"><b>Nghe đúng ${ok}/${n}.</b> ${ok >= Math.ceil(n * .8) ? "Tai bạn đã phân biệt được: giờ tập nói cho rõ." : "Tai chưa phân biệt chắc: làm thêm lượt nữa. Không nghe ra khác biệt thì cũng khó nói đúng."}</div><button class="btn ghost sm" type="button" data-again>Làm thêm ${n} câu</button>`; $("[data-again]", el).onclick = () => hocPairQuiz(el, ids, n, onDone); onDone && onDone(ok, n); return; }
+    const q = qs[i], word = q.p[q.k];
+    el.innerHTML = `<p class="small muted">Câu ${i + 1}/${n} · ${esc(PRN[q.id].name)}</p><div class="row"><button class="btn primary" type="button" data-play>▶ Nghe</button><span class="small muted">Nghe rồi chọn từ bạn nghe thấy.</span></div><div class="row wrap hoc-pairs">${q.p.map((w, j) => `<button class="btn ghost hoc-pw en" type="button" data-j="${j}">${esc(w)}</button>`).join("")}</div><div data-fb></div>`;
+    $("[data-play]", el).onclick = () => hocSayRate(word, 0.85); setTimeout(() => hocSayRate(word, 0.85), 250);
+    $$("[data-j]", el).forEach(b => b.onclick = () => {
+      const good = +b.dataset.j === q.k; if (good) ok++; hocTally("PR:" + q.id, good, { name: "Nghe âm · " + PRN[q.id].name, skill: "P" });
+      $$("[data-j]", el).forEach(x => { x.disabled = true; x.classList.toggle("on", +x.dataset.j === q.k); x.classList.toggle("bad", x === b && !good); });
+      $("[data-fb]", el).innerHTML = `<div class="note ${good ? "good" : "err"} small">${good ? "Đúng." : `Từ được đọc là <b class="en">${esc(word)}</b>.`} <button class="btn ghost sm" type="button" data-a>▶ ${esc(q.p[0])}</button> <button class="btn ghost sm" type="button" data-b>▶ ${esc(q.p[1])}</button> <button class="btn primary sm" type="button" data-n>Tiếp ›</button></div>`;
+      $("[data-a]", el).onclick = () => hocSayRate(q.p[0], 0.8); $("[data-b]", el).onclick = () => hocSayRate(q.p[1], 0.8);
+      $("[data-n]", el).onclick = () => { i++; draw(); };
+    });
+  };
+  draw();
+}
+/* ---------- Trọng âm: nghe từ, chọn âm tiết được nhấn ---------- */
+function hocStressQuiz(el, n) {
+  const qs = PRN_STRESS.slice().sort(() => Math.random() - .5).slice(0, n); let i = 0, ok = 0;
+  const draw = () => {
+    if (i >= qs.length) { el.innerHTML = `<div class="note ${ok >= Math.ceil(n * .8) ? "good" : "warn"}"><b>Đúng ${ok}/${n}.</b> Nhớ quy tắc: -tion, -ic nhấn ngay trước; -ity, -ogy, -ical nhấn ngay trước đuôi.</div><button class="btn ghost sm" type="button" data-again>Làm thêm ${n} từ</button>`; $("[data-again]", el).onclick = () => hocStressQuiz(el, n); return; }
+    const [w, k] = qs[i], syl = w.split("-"), word = syl.join("");
+    el.innerHTML = `<p class="small muted">Từ ${i + 1}/${n} · trọng âm rơi vào âm tiết nào?</p><div class="row"><button class="btn primary" type="button" data-play>▶ Nghe</button><b class="en hoc-sw">${esc(word)}</b></div><div class="row wrap hoc-pairs">${syl.map((s, j) => `<button class="btn ghost hoc-pw en" type="button" data-j="${j}">${esc(s)}</button>`).join("")}</div><div data-fb></div>`;
+    $("[data-play]", el).onclick = () => hocSayRate(word, 0.8); setTimeout(() => hocSayRate(word, 0.8), 250);
+    $$("[data-j]", el).forEach(b => b.onclick = () => {
+      const good = +b.dataset.j === k; if (good) ok++; hocTally("PR:stress", good, { name: "Trọng âm từ", skill: "P" });
+      $$("[data-j]", el).forEach(x => { x.disabled = true; x.classList.toggle("on", +x.dataset.j === k); x.classList.toggle("bad", x === b && !good); });
+      $("[data-fb]", el).innerHTML = `<div class="note ${good ? "good" : "err"} small">${syl.map((s, j) => j === k ? `<b>${esc(s.toUpperCase())}</b>` : esc(s)).join("·")} <button class="btn ghost sm" type="button" data-r>▶ Nghe lại</button> <button class="btn primary sm" type="button" data-n>Tiếp ›</button></div>`;
+      $("[data-r]", el).onclick = () => hocSayRate(word, 0.75); $("[data-n]", el).onclick = () => { i++; draw(); };
+    });
+  };
+  draw();
+}
+
+/* ---------- Kiểm tra phát âm 5 phút ---------- */
+function hocPronDiag(el, onDone) {
+  const sents = PRN_DIAG.map(x => x[0]), st = {};
+  el.innerHTML = `<p>Đọc to 10 câu dưới, mỗi câu thu một lần (bấm ● Thu, đọc, bấm ■ Dừng). Đọc tự nhiên như bạn vẫn nói, <b>không cần nghe mẫu trước</b>, để AI thấy đúng lỗi thật của bạn. Chỗ yên tĩnh, đeo tai nghe có micro càng tốt.</p><div data-sr></div>`;
+  hocSentRec($("[data-sr]", el), sents, { st, max: 8, prompt: s => `You are a pronunciation diagnostician for a Vietnamese adult learner of English (IELTS target 7.0). The audio contains ${s.length} sentences IN ORDER, separated by short silences:
+${s.map((t, i) => `${i + 1}. "${t}"  (tests: ${PRN_DIAG[i][1]})`).join("\n")}
+Judge ONLY from the sound. For each sentence write what you heard and the unclear words. Then rate each problem area 0 (no problem) to 3 (serious, causes misunderstanding): end (final consonants), s (-s endings), ed (-ed endings), stress (word stress), th, sh (sh vs s), vowel (long/short vowels), cluster (consonant clusters), v (v vs b/w/j), r (r vs l/z), link (linking and intonation).
+Reply with ONLY JSON: {"items":[{"i":1,"heard":"…","bad":[{"word":"…","issue":"…","fix":"Vietnamese tip"}]}],"rate":{"end":0,"s":0,"ed":0,"stress":0,"th":0,"sh":0,"vowel":0,"cluster":0,"v":0,"r":0,"link":0},"score":0,"top":["id","id","id"],"focus_ok":"Vietnamese: 1–2 sentences: why native listeners may say “huh?” to this learner","tip":"Vietnamese: what to fix first"}
+"score" = 0–100: how easily a native listener would understand. "top" = the 3 problem ids that most hurt understanding.`,
+    onResult: j => {
+      const h = H(), rate = j.rate || {}, top = (Array.isArray(j.top) ? j.top : []).filter(id => PRN[id]);
+      const order = top.concat(PRN_IDS.filter(id => !top.includes(id)).sort((a, b) => (rate[b] || 0) - (rate[a] || 0)));
+      h.pron = h.pron || { hist: [] };
+      h.pron.rate = rate; h.pron.top = order.slice(0, 3); h.pron.score = j.score; h.pron.at = Date.now(); h.pron.d = vnToday(); h.pron.note = j.focus_ok || ""; h.pron.tip = j.tip || "";
+      h.pron.hist = (h.pron.hist || []).concat([{ d: vnToday(), score: j.score }]).slice(-20);
+      hocPronAddBad(j); save(); onDone && onDone(j);
+    } });
+}
+
+/* ---------- Một bài phát âm ---------- */
+function hocPronLesson(el, id, opt = {}) {
+  const P = PRN[id], h = H(); h.pronLog = h.pronLog || {};
+  el.innerHTML = `<p class="lead">${esc(P.name)}</p><div class="callout small"><p><b>Vì sao quan trọng:</b> ${esc(P.why)}</p></div>
+    <h4>Cách đặt miệng</h4><ol class="hoc-ol">${P.how.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+    ${P.pairs.length ? `<h4>Bước 1: nghe phân biệt (tai trước, miệng sau)</h4><div data-pq></div>` : id === "stress" ? `<h4>Bước 1: nghe và chọn âm tiết được nhấn</h4><div data-sq></div>` : ""}
+    ${P.words.length ? `<h4>Bước 2: nói từng từ</h4><p class="small muted">Bấm từ để nghe mẫu, nói theo 3 lần, chú ý ${esc(P.name.toLowerCase())}.</p><div class="row wrap">${P.words.map(w => `<button class="btn ghost sm en" type="button" data-w="${esc(w)}">▶ ${esc(w)}</button>`).join("")}</div>` : ""}
+    <h4>Bước ${P.words.length ? 3 : 2}: nói câu, AI nghe và chỉ từ sai</h4><div data-sr></div>`;
+  if ($("[data-pq]", el)) hocPairQuiz($("[data-pq]", el), [id], opt.pairs || 8, (ok, n) => { (h.pronLog[id] = h.pronLog[id] || []).push({ d: vnToday(), perc: n ? Math.round(ok / n * 100) : null }); save(); opt.onPerc && opt.onPerc(ok, n); });
+  if ($("[data-sq]", el)) hocStressQuiz($("[data-sq]", el), opt.pairs || 8);
+  $$("[data-w]", el).forEach(b => b.onclick = () => hocSayRate(b.dataset.w, 0.75));
+  hocSentRec($("[data-sr]", el), P.sents, { st: opt.st, max: 10, prompt: hocPronPrompt(P.name), onChange: opt.onChange, onResult: j => { hocPronAddBad(j); (h.pronLog[id] = h.pronLog[id] || []).push({ d: vnToday(), prod: j.score }); save(); opt.onAI && opt.onAI(j); } });
+}
+function hocPronFocus(d) { const h = H(); const top = (h.pron && h.pron.top) || ["end", "s", "stress"]; const n = Math.floor(diffDays(HOC.start, d || vnToday()) / 2); return top[((n % top.length) + top.length) % top.length]; }
+
+/* ---------- Trang Phát âm ---------- */
+function renderHocPron(main) {
+  HOCP.root = null;
+  if (main.querySelector(".hoc-pron") && HOC_PR_KEEP) return;
+  const h = H(), pr = h.pron, bad = hocBadWords();
+  main.innerHTML = `<div class="hoc-pron"><section class="hoc-hero"><span class="eyebrow">Phát âm</span><h2>Được nghe hiểu trước, giọng hay sau</h2>
+    <p>Người nước ngoài “hả?” thường <b>không phải vì giọng Việt</b>, mà vì 3 thứ: <b>mất âm cuối</b> (light → lie), <b>sai trọng âm</b> (deVELop đọc đều thành đê-vê-lốp), và <b>một vài âm bị thay</b> (th → t, sh → s, v → b). Sửa đúng mấy lỗi đó là người nghe hiểu ngay, dù vẫn còn giọng Việt. IELTS cũng chấm như vậy: band 6–7 Pronunciation là “dễ hiểu”, không đòi giọng bản xứ.</p>
+    ${pr ? `<div class="hoc-stats"><div><b class="num">${esc(String(pr.score ?? "?"))}/100</b><span>mức dễ hiểu (${esc(fmtDM(pr.d))})</span></div><div><b>${pr.top.map(id => esc(PRN[id].name)).join("<br>")}</b><span>3 lỗi cần sửa trước</span></div></div>${pr.note ? `<p class="small">${esc(pr.note)}</p>` : ""}${pr.tip ? `<p class="small"><b>Sửa trước:</b> ${esc(pr.tip)}</p>` : ""}
+      <div class="row wrap"><button class="btn primary" type="button" data-les="${pr.top[0]}">Học bài: ${esc(PRN[pr.top[0]].name)}</button><button class="btn ghost" type="button" data-diag>Kiểm tra lại (nên làm mỗi tháng)</button></div>`
+    : `<p><b>Bắt đầu bằng bài kiểm tra 5 phút:</b> đọc to 10 câu, AI nghe giọng bạn và chỉ ra 3 lỗi làm người nghe khó hiểu nhất. Từ đó, bước Phát âm trong buổi học tập trung đúng vào lỗi của bạn.</p><div class="row wrap"><button class="btn primary" type="button" data-diag>Kiểm tra phát âm (5 phút)</button></div>`}
+    </section>
+    <section class="sheetcard"><h3>Cách luyện mỗi ngày (10 phút là đủ)</h3><ol class="hoc-ol"><li><b>Nghe trước:</b> phân biệt cặp âm (ship/sheep, light/lie). Tai chưa nghe ra thì miệng khó nói đúng.</li><li><b>Nói chậm mà rõ:</b> đọc rõ âm cuối, nhấn đúng âm tiết. Chậm mà rõ tốt hơn nhanh mà mất âm.</li><li><b>Thu âm và nghe lại:</b> so giọng mình với mẫu; AI chỉ ra từ nào người nghe không hiểu.</li><li><b>Nói theo (shadowing)</b> câu mẫu, bắt chước cả nhịp và lên xuống giọng.</li><li><b>Mỗi lần chỉ sửa một lỗi</b> cho tới khi thành thói quen, rồi sang lỗi tiếp.</li></ol><p class="small muted">Trong buổi học: thứ Hai, thứ Tư có bước Phát âm 8 phút theo đúng lỗi của bạn; thứ Ba, Năm, Sáu, Bảy thu âm Speaking cũng có phần sửa phát âm.</p></section>
+    <section class="sheetcard"><h3>Luyện nhanh (không cần AI)</h3><div class="hoc-extra"><button class="btn ghost" type="button" data-pq>Nghe phân biệt cặp âm (8 câu)</button><button class="btn ghost" type="button" data-sq>Trọng âm từ (8 từ)</button></div><div data-quick></div></section>
+    <section class="sheetcard"><h3>Từng bài theo lỗi</h3><div class="hoc-memo">${PRN_IDS.map(id => { const lg = (h.pronLog || {})[id] || [], last = lg.filter(x => x.prod != null).pop(), lp = lg.filter(x => x.perc != null).pop(); const sev = pr && pr.rate ? pr.rate[id] : null; return `<div class="hoc-mi"><b>${esc(PRN[id].name)}${sev != null ? ` <span class="tag">${["ổn", "nhẹ", "cần sửa", "nặng"][sev] || ""}</span>` : ""}</b><span>${lp ? `nghe đúng ${lp.perc}% · ` : ""}${last ? `dễ hiểu ${last.prod}/100 · ` : ""}<button class="btn ghost sm" type="button" data-les="${id}">Mở bài</button></span></div>`; }).join("")}</div></section>
+    <section class="sheetcard"><h3>Từ bạn đọc sai (${bad.length})</h3>${bad.length ? `<p class="small muted">Lấy từ các lần thu âm. Bấm ▶ nghe mẫu, nói theo 3 lần.</p><div class="row wrap">${bad.slice(0, 40).map(b => `<button class="btn ghost sm en" type="button" data-bw="${esc(b.w)}" title="${esc(b.fix || "")}">▶ ${esc(b.w)}</button>`).join("")}</div>` : `<p class="small muted">Chưa có. Từ bạn đọc sai trong các lần thu âm sẽ hiện ở đây và vào Ôn tập.</p>`}</section></div>`;
+  HOC_PR_KEEP = true;
+  $$("[data-diag]", main).forEach(b => b.onclick = () => { const body = openSheet("Kiểm tra phát âm", "10 câu · khoảng 5 phút"); hocPronDiag(body, () => { setTimeout(() => { HOC_PR_KEEP = false; renderView(); }, 400); }); });
+  $$("[data-les]", main).forEach(b => b.onclick = () => { const id = b.dataset.les, body = openSheet("Bài phát âm", PRN[id].name); hocPronLesson(body, id); });
+  $("[data-pq]", main).onclick = () => hocPairQuiz($("[data-quick]", main), (pr && pr.top || ["end", "th", "vowel"]).filter(id => PRN[id].pairs.length).concat(["vowel"]).slice(0, 3), 8);
+  $("[data-sq]", main).onclick = () => hocStressQuiz($("[data-quick]", main), 8);
+  $$("[data-bw]", main).forEach(b => b.onclick = () => hocSayRate(b.dataset.bw, 0.75));
+}
+let HOC_PR_KEEP = false;
+VIEWS["phat-am"] = renderHocPron;
+renderView = (orig => function () { if ((location.hash || "").slice(1) !== "phat-am") HOC_PR_KEEP = false; orig(); })(renderView);
+
+/* ---------- Buổi học: thứ Hai, thứ Tư bước Phát âm 8 phút (thay bước Nói theo) ---------- */
+hocPlan = (orig => function (d) {
+  const P = orig(d);
+  const i = P.steps.findIndex(s => s.id === "sh");
+  if (i >= 0) {
+    const has = !!(H().pron && H().pron.top), id = hocPronFocus(d);
+    P.steps[i] = has
+      ? { id: "pa", kind: "task", min: 8, title: `Phát âm: ${PRN[id].name}`, why: "Sửa đúng lỗi làm người nước ngoài khó hiểu bạn nhất (theo bài kiểm tra phát âm).", how: "Đọc cách đặt miệng, nghe phân biệt cặp âm, rồi thu 3 câu và bấm AI nghe.", done: "Nghe phân biệt xong và thu đủ 3 câu.", det: { t: "pron" }, render: (el, ctx) => { const day = ctx.day; day.pa = day.pa || {}; const st = day.pa[ctx.s.id] = day.pa[ctx.s.id] || {}; hocPronLesson(el, id, { st, pairs: 6, onPerc: () => { st.perc = 1; save(); }, onChange: () => save() }); if (!PRN[id].pairs.length) { st.perc = 1; } } }
+      : { id: "pa", kind: "task", min: 8, title: "Phát âm: kiểm tra 5 phút", why: "Biết chính xác 3 lỗi làm người nghe “hả?” để các buổi sau sửa đúng chỗ.", how: "Đọc to 10 câu, mỗi câu thu một lần, rồi bấm AI nghe.", done: "AI trả kết quả kiểm tra.", det: { t: "pdiag" }, render: (el, ctx) => hocPronDiag(el, () => { ctx.day.pdiag = 1; save(); }) };
+    P.minutes = P.steps.reduce((a, s) => a + (s.min || 0), 0);
+  }
+  return P;
+})(hocPlan);
+hocDetect = (orig => function (P, s, day) {
+  const det = s.det || {};
+  if (det.t === "pdiag") return day.pdiag || (H().pron && H().pron.d === P.d) ? { done: true } : { done: false, msg: "Thu đủ 10 câu rồi bấm AI nghe." };
+  if (det.t === "pron") { const st = (day.pa || {})[s.id] || {}, n = Object.keys(st.rec || {}).length; return st.perc && n >= 3 ? { done: true } : { done: false, msg: !st.perc ? "Làm xong phần nghe phân biệt đã." : `Thu đủ 3 câu đã (${n}/3).` }; }
+  return orig(P, s, day);
+})(hocDetect);
+
+/* ---------- Ôn tập: thẻ “Từ bạn đọc sai” ---------- */
+hocReviewQueue = (orig => function (today, size) {
+  const q = orig(today, size), h = H(); h.pronW = h.pronW || {};
+  const due = hocBadWords().filter(b => { const s = h.pronW[b.w.toLowerCase()]; return !s || s.due <= today; }).slice(0, 2);
+  if (due.length && q.length >= size) q.splice(q.length - due.length, due.length);
+  due.forEach(b => q.splice(Math.floor(Math.random() * (q.length + 1)), 0, { t: "p", b }));
+  return q.slice(0, size);
+})(hocReviewQueue);
+HOC_RV_EXTRA.p = { label: "Phát âm", draw: (card, it, today, done) => {
+  const b = it.b, h = H(); h.pronW = h.pronW || {};
+  card.innerHTML = `<p class="small muted">Từ bạn từng đọc chưa rõ${b.issue ? ` · ${esc(b.issue)}` : ""}</p><p><b class="en hoc-sw">${esc(b.w)}</b></p>${b.fix ? `<p class="small">${esc(b.fix)}</p>` : ""}<div class="row wrap"><button class="btn primary sm" type="button" data-m>▶ Nghe mẫu</button><button class="btn ghost sm" type="button" data-ms>Mẫu chậm</button><button class="btn ghost sm recsm" type="button" data-r>● Thu giọng mình</button><button class="btn ghost sm" type="button" data-p hidden>▶ Nghe lại mình</button></div><p class="small" data-s></p><div class="row" data-rate hidden><button class="btn ghost sm" type="button" data-k="0">Chưa giống mẫu</button><button class="btn primary sm" type="button" data-k="1">Đã giống mẫu</button></div>`;
+  $("[data-m]", card).onclick = () => hocSayRate(b.w, 0.85); $("[data-ms]", card).onclick = () => hocSayRate(b.w, 0.6); setTimeout(() => hocSayRate(b.w, 0.85), 200);
+  let url = null, stop = null; const rb = $("[data-r]", card);
+  rb.onclick = async () => { if (stop) { stop(); stop = null; return; } stop = await hocMicRecord(rb, 5, blob => { stop = null; rb.textContent = "● Thu lại"; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); const pb = $("[data-p]", card); pb.hidden = false; pb.onclick = () => new Audio(url).play(); $("[data-rate]", card).hidden = false; $("[data-s]", card).textContent = "Nghe lại mình, so với mẫu, rồi tự chấm."; }, m => { $("[data-s]", card).textContent = m; }); };
+  $$("[data-k]", card).forEach(k => k.onclick = () => { const ok = k.dataset.k === "1", key = b.w.toLowerCase(), v = Object.assign({ box: 0 }, h.pronW[key] || {}); v.box = ok ? Math.min(5, v.box + 1) : 1; v.due = addDays(today, [1, 1, 3, 7, 14, 30][v.box] || 1); v.t = Date.now(); h.pronW[key] = v; hocTally("PRW", ok); save(); $$("[data-k]", card).forEach(x => x.disabled = true); done(ok); });
+} };
+
+/* ---------- Gắn vào trang ---------- */
+(function () {
+  const nav = $(".nav");
+  if (nav && !nav.querySelector('[href="#phat-am"]')) { const a = document.createElement("a"); a.href = "#phat-am"; a.textContent = "Phát âm"; const r = nav.querySelector('[href="#on-tap"]'); if (r) r.after(a); else nav.appendChild(a); }
+  const css = document.createElement("style");
+  css.textContent = `.hoc-pairs{margin:10px 0;gap:10px}.hoc-pw{font-size:18px;min-width:96px;justify-content:center}.hoc-pw.on{border-color:var(--ok);background:var(--ok-soft)}.hoc-pw.bad{border-color:var(--bad);background:var(--bad-soft)}.hoc-pw:disabled{opacity:1}
+.hoc-sw{font-size:22px}.recsm.on{background:var(--accent);border-color:var(--accent);color:#fff}.hoc-pa-ai{margin-top:10px}`;
+  document.head.appendChild(css);
+})();
+renderHocHome = (orig => function (main) {
+  orig(main);
+  const pr = H().pron, hero = $(".hoc-hero", main); if (!hero) return;
+  hero.insertAdjacentHTML("afterend", `<section class="sheetcard"><h3>Phát âm</h3>${pr ? `<p>Mức dễ hiểu: <b class="num">${esc(String(pr.score ?? "?"))}/100</b> · đang sửa: <b>${esc(PRN[hocPronFocus()].name)}</b></p>` : `<p>Người nước ngoài hay “hả?”: làm bài kiểm tra phát âm 5 phút để biết đúng 3 lỗi cần sửa.</p>`}<div class="row wrap"><a class="btn ghost" href="#phat-am">${pr ? "Mở Phát âm" : "Kiểm tra phát âm"}</a></div></section>`);
+})(renderHocHome);
+VIEWS["hom-nay"] = renderHocHome;
+GUIDES.speaking && (GUIDES.speaking.html = `<div class="callout"><p><b>Phát âm:</b> mở mục <a href="#phat-am">Phát âm</a> trên thanh menu: kiểm tra 5 phút, bài theo từng lỗi, nghe phân biệt cặp âm, trọng âm.</p></div>` + GUIDES.speaking.html);
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
