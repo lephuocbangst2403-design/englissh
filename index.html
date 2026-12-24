@@ -12728,7 +12728,7 @@ function hocMCQ(el, items, st, opt = {}) {
     <div class="hoc-opts">${x.o.map((o, j) => `<button type="button" class="hoc-opt" data-j="${j}">${esc(o)}</button>`).join("")}</div><div data-fb></div></div>`).join("") + `<p class="small hoc-sum" data-sum></p>`;
   const sum = () => {
     const n = Object.keys(st.ans).length, ok = items.filter((x, i) => st.ans[i] === x.a).length; st.n = n; st.ok = ok; st.total = items.length;
-    const s = $("[data-sum]", el); if (s) s.innerHTML = n ? `Đã làm <b class="num">${n}/${items.length}</b> · đúng <b class="num">${ok}</b>${n === items.length ? (ok >= Math.ceil(items.length * 0.8) ? " · <span class=\"okt\">Đạt</span>" : " · <span class=\"warnt\">Chưa đạt 80%: đọc kỹ giải thích các câu sai</span>") : ""}` : "";
+    const s = $("[data-sum]", el); if (s && !opt.noSum) s.innerHTML = n ? `Đã làm <b class="num">${n}/${items.length}</b> · đúng <b class="num">${ok}</b>${n === items.length ? (ok >= Math.ceil(items.length * 0.8) ? " · <span class=\"okt\">Đạt</span>" : " · <span class=\"warnt\">Chưa đạt 80%: đọc kỹ giải thích các câu sai</span>") : ""}` : "";
     if (opt.onChange) opt.onChange(st);
   };
   const show = (box, i) => {
@@ -12861,7 +12861,7 @@ function hocVocabTyping(root, cards, vc, d, onAll) {
       ${c.ex ? `<div class="small en muted">${mkHTML(c.ex)}</div>` : ""}
       <div class="row hoc-vin"><input class="inp" data-m placeholder="Nghĩa tiếng Việt là…" autocomplete="off"><button class="btn ghost sm" type="button" data-chk>Kiểm tra</button><button class="btn ghost sm" type="button" data-idk>Chưa biết</button></div>
       <div data-fb></div></div>`).join("")}</div>`;
-  const leit = (c, ok) => { const k = wkey(c.w), v = h.vocab[k] || { w: c.w, m: c.m, ex: c.ex, box: 0 }; v.box = ok ? Math.min(5, (v.box || 0) + 1) : 1; v.due = addDays(d, [1, 1, 3, 7, 14, 30][v.box] || 1); v.last = d; h.vocab[k] = v; };
+  const leit = (c, ok) => { const k = wkey(c.w), v = h.vocab[k] || { w: c.w, m: c.m, ex: c.ex, box: 0 }; v.box = ok ? Math.min(5, (v.box || 0) + 1) : 1; v.due = addDays(d, [1, 1, 3, 7, 14, 30][v.box] || 1); v.last = d; v.t = Date.now(); h.vocab[k] = v; };
   const prog = () => {
     const vals = cards.map((c, i) => vc[i]), done = vals.filter(v => v && (v.ok || v.re)).length, right = vals.filter(v => v && v.ok).length;
     const wp = $("[data-wp]", root); if (wp) wp.textContent = `· xong ${done}/${cards.length}, đúng ngay ${right}`;
@@ -13178,6 +13178,501 @@ button.hoc-opt.bad{border-color:var(--bad);background:var(--bad-soft);opacity:1}
   document.head.appendChild(css);
 })();
 VIEWS["hom-nay"] = renderHocHome; VIEWS["tien-do"] = renderHocProgress;
+
+/* ===================================================================
+   Phần 3: lý thuyết trước bài tập, ghi vở / học thuộc, Ôn tập lúc rảnh, đồng bộ hai máy.
+   =================================================================== */
+
+/* ---------- Lý thuyết của từng bài: hiểu · ghi vở · học thuộc ---------- */
+const HOC_SPK_ERR = "Lỗi người Việt hay mắc khi nói: mất âm cuối (-s, -ed, -t, -k); quên chia quá khứ khi kể chuyện đã xảy ra; thiếu a/an khi nhắc lần đầu một danh từ đếm được số ít (I got a scholarship); nói “I very like” thay vì “I really like”.";
+const HOC_TH = {
+  tfng: { vo: ["Kẻ bảng 3 cột: TRUE = bài nói giống câu hỏi (đã diễn đạt lại) · FALSE = bài nói ngược · NOT GIVEN = bài không nói, hoặc không đủ để kết luận.", "Chép 1 câu bạn sai hôm nay: câu hỏi → câu trong bài → vì sao đáp án đúng."],
+    thuoc: [{ f: "FALSE nghĩa là gì?", b: "Bài nói NGƯỢC với câu hỏi." }, { f: "Khi nào chọn NOT GIVEN?", b: "Bài không nói tới, hoặc không đủ để kết luận (phải tự đoán thêm mới ra)." }, { f: "Những từ chỉ mức độ phải gạch chân trong câu hỏi", b: "all, most, some, only, always, never" }, { f: "Câu hỏi TFNG có theo thứ tự bài không?", b: "Có." }] },
+  ynng: { vo: ["YES / NO / NOT GIVEN hỏi ý kiến tác giả; TRUE / FALSE / NOT GIVEN hỏi thông tin.", "Chép 1 câu tác giả nêu ý kiến và 1 câu tác giả chỉ thuật lại ý người khác."],
+    thuoc: [{ f: "YES / NO / NOT GIVEN kiểm tra cái gì?", b: "Ý kiến của tác giả." }, { f: "Tác giả chỉ thuật lại (Some experts claim…) mà không nói ý mình: đáp án?", b: "NOT GIVEN." }, { f: "Cụm cho thấy tác giả phản đối", b: "I find this unconvincing / this is unlikely / I disagree" }] },
+  mc: { vo: ["Thứ tự làm: gạch từ khóa câu hỏi → tìm đoạn → đọc kỹ đoạn → loại từng phương án.", "Ghi 1 phương án bẫy hôm nay và vì sao nó sai."],
+    thuoc: [{ f: "Phương án chép nguyên chữ trong bài nhưng đổi ý thường là gì?", b: "Bẫy." }, { f: "Bốn bước làm trắc nghiệm", b: "Gạch từ khóa → tìm đoạn → đọc kỹ → loại phương án" }] },
+  head: { vo: ["Heading = ý chính cả đoạn. Bẫy = heading chỉ khớp một chi tiết.", "Ghi ý chính từng đoạn bằng 3–5 từ trước khi chọn heading."],
+    thuoc: [{ f: "Heading đúng là gì?", b: "Ý chính của CẢ đoạn, không phải một chi tiết." }, { f: "Đọc chỗ nào để lấy ý chính nhanh?", b: "Câu đầu, câu cuối, rồi lướt phần giữa." }] },
+  minfo: { vo: ["Bảng loại thông tin → từ báo hiệu: ví dụ (for example, such as) · lý do (because, due to) · so sánh (compared with, whereas) · dự đoán (will, is likely to)."],
+    thuoc: [{ f: "Từ báo hiệu một ví dụ", b: "for example, for instance, such as" }, { f: "Từ báo hiệu lý do", b: "because, due to, as a result of, since" }, { f: "Từ báo hiệu so sánh", b: "compared with, whereas, while, than" }] },
+  mfeat: { vo: ["Scan tên trước, gạch chân mọi chỗ có tên, rồi đọc kỹ quanh từng chỗ."],
+    thuoc: [{ f: "Bước đầu tiên với Matching Features", b: "Scan bài tìm mọi chỗ có tên trong danh sách." }, { f: "Một tên dùng được mấy lần?", b: "Có thể nhiều lần (đọc dòng NB)." }] },
+  summ: { vo: ["Trước khi điền: đoán loại từ (danh, động, tính từ) và số ít/số nhiều cho từng chỗ trống."],
+    thuoc: [{ f: "Trước khi chọn từ điền vào tóm tắt, phải đoán gì?", b: "Loại từ và số ít/số nhiều." }, { f: "Từ trong danh sách thường giống hệt bài hay đã diễn đạt lại?", b: "Đã diễn đạt lại (đồng nghĩa)." }] },
+  mend: { vo: ["Ghép xong phải đọc lại cả câu: đúng nghĩa với bài và đúng ngữ pháp."],
+    thuoc: [{ f: "Ghép vế câu đúng phải đạt hai điều", b: "Đúng nghĩa với bài + đúng ngữ pháp khi ghép." }] },
+  comp: { vo: ["Đọc giới hạn chữ trước. Chép đúng từ trong bài, đúng chính tả, đúng số ít/số nhiều."],
+    thuoc: [{ f: "NO MORE THAN TWO WORDS AND/OR A NUMBER: “35 students” có hợp lệ không?", b: "Có: một số và một từ." }, { f: "Từ điền vào chỗ trống lấy ở đâu?", b: "Nguyên từ trong bài, viết đúng chính tả." }] },
+  L1: { vo: ["Bảng chữ hay nhầm khi đánh vần: A/E/I, G/J, B/V, M/N.", "Ghi lại 3 số, tên bạn nghe sai hôm nay."],
+    thuoc: [{ f: "Người nói “fifteen… sorry, fifty”. Ghi gì?", b: "50: lấy số cuối cùng được xác nhận." }, { f: "Trong số điện thoại, “oh” và “double five” là gì?", b: "oh = 0, double five = 55" }, { f: "Các chữ hay nhầm khi đánh vần", b: "A/E/I, G/J, B/V, M/N" }] },
+  L2: { vo: ["Vẽ 6 từ chỉ vị trí bằng hình nhỏ: opposite, next to, between, behind, in front of, at the end of."],
+    thuoc: [{ f: "Từ chỉ vị trí trên bản đồ", b: "opposite, next to, between, behind, in front of, at the end of" }, { f: "Trước khi nghe bản đồ phải tìm gì?", b: "Điểm đứng (You are here, lối vào) và hướng." }] },
+  L3: { vo: ["Ghi các từ báo hiệu một phương án bị gạt đi, kèm câu ví dụ bạn nghe hôm nay."],
+    thuoc: [{ f: "Từ báo hiệu phương án bị gạt đi", b: "but, actually, however, rather than, that's too…" }, { f: "Part 3 nên đọc gì trước khi nghe?", b: "Câu hỏi trước; còn giờ mới lướt phương án." }] },
+  L4: { vo: ["Ghi các từ chuyển ý của bài giảng và đề mục của ghi chú hôm nay."],
+    thuoc: [{ f: "Từ chuyển ý trong bài giảng", b: "Moving on to…, Another point…, Finally…, To sum up…" }, { f: "Part 4 bám vào gì để không lạc?", b: "Đề mục của ghi chú." }] },
+  W1trend: { hieu: ["Đoạn 1: viết lại đề bằng từ khác.", "Đoạn 2 (overview): xu hướng chung + đối tượng cao nhất hoặc thay đổi nhiều nhất, không có số.", "Đoạn 3–4: chia nhóm đối tượng; mỗi câu có số liệu và năm.", "Năm đã qua thì dùng quá khứ."],
+    vo: ["Chép khung 4 đoạn và 1 câu xu hướng đủ 5 phần của bạn.", "Bảng từ: tăng (rise, increase, grow) · giảm (fall, decrease, decline) · mức độ (sharply, significantly, gradually, slightly)."],
+    thuoc: [{ f: "Câu mở bài Task 1", b: "The line graph illustrates … in … between … and … ." }, { f: "Khung overview", b: "Overall, it is clear that … . In addition, … ." }, { f: "3 động từ tăng, 3 động từ giảm", b: "rise, increase, grow / fall, decrease, decline" }, { f: "4 trạng từ mức độ", b: "sharply, significantly, gradually, slightly" }, { f: "Câu xu hướng đủ 5 phần", b: "[Đối tượng] rose [mức độ] from [số] in [năm] to [số] in [năm]." }] },
+  W1cmp: { hieu: ["Overview: hạng mục lớn nhất/nhỏ nhất và chênh lệch nổi bật, không có số.", "So sánh: higher than, twice as … as, the largest proportion of.", "Một thời điểm: nói tỷ lệ (account for), không dùng rise/fall.", "Gom số liệu: X and Y … , at … and … respectively."],
+    vo: ["Chép 3 mẫu câu so sánh và 1 câu bạn viết sai hôm nay đã sửa."],
+    thuoc: [{ f: "So sánh hai số liệu với respectively", b: "Men and women spent $50 and $30 respectively." }, { f: "2 động từ chỉ tỷ lệ (biểu đồ tròn)", b: "account for, make up" }, { f: "Mẫu so sánh gấp đôi", b: "X is twice as high as Y." }] },
+  W1map: { hieu: ["Overview: mức độ thay đổi chung + thay đổi lớn nhất.", "Tả thay đổi bằng bị động.", "Từ vị trí: in the north of, next to, opposite.", "Chia đoạn theo khu vực hoặc theo thời gian."],
+    vo: ["Chép 5 động từ bị động tả thay đổi: was built, was replaced by, was converted into, was demolished, was extended."],
+    thuoc: [{ f: "Thay đổi trên bản đồ dùng thể gì?", b: "Bị động: was built, was replaced by, was converted into" }, { f: "Khung overview bản đồ", b: "Overall, the area became more …, with the most significant change being …" }] },
+  W1proc: { hieu: ["Overview: số bước, bắt đầu bằng gì, kết thúc bằng gì.", "Bị động hiện tại: is mixed, are heated.", "Từ nối thứ tự.", "Hai đoạn: nửa đầu và nửa sau quy trình."],
+    vo: ["Chép khung overview quy trình và 5 từ nối thứ tự."],
+    thuoc: [{ f: "Overview quy trình nêu gì?", b: "Số bước, bắt đầu bằng gì, kết thúc bằng gì." }, { f: "5 từ nối thứ tự", b: "First, Next, After that, Subsequently, Finally" }, { f: "Quy trình sản xuất dùng thể gì?", b: "Bị động hiện tại: is mixed, are heated." }] },
+  W2opinion: { hieu: ["Mở bài: viết lại đề + quan điểm rõ.", "Mỗi đoạn thân bài một lý do theo P.I.E: Point → Illustration (giải thích, ví dụ) → Effect (hệ quả).", "Ví dụ cụ thể: ai, ở đâu, chuyện gì.", "Kết bài nhắc lại quan điểm, không thêm ý mới."],
+    vo: ["Chép khung mở bài, khung P.I.E và câu kết.", "Chép 1 câu bạn viết sai hôm nay → câu đã sửa."],
+    thuoc: [{ f: "Khung mở bài Opinion", b: "[Viết lại đề]. I completely agree that … because … and … ." }, { f: "P.I.E là gì?", b: "Point → Illustration (giải thích + ví dụ) → Effect (hệ quả)." }, { f: "Câu kết bài", b: "In conclusion, I firmly believe that … ." }] },
+  W2discuss: { hieu: ["Đoạn 1: quan điểm A và lý do.", "Đoạn 2: quan điểm B và lý do (thường là phía bạn đồng ý).", "Ý của bạn nêu ở mở bài và kết bài."],
+    vo: ["Chép khung mở bài Discuss và 2 câu mở đoạn."],
+    thuoc: [{ f: "Khung mở bài Discuss both views", b: "While some people believe …, others argue that … . I believe … ." }, { f: "Mở đoạn quan điểm thứ nhất", b: "On the one hand, some people argue that …" }, { f: "Mở đoạn quan điểm thứ hai", b: "On the other hand, …" }] },
+  W2advdis: { hieu: ["Nói rõ mặt nào lớn hơn ngay mở bài.", "Đoạn 1: mặt nhỏ hơn; đoạn 2: mặt lớn hơn và vì sao lớn hơn.", "So theo: lâu dài hơn, ảnh hưởng nhiều người hơn."],
+    vo: ["Chép khung thesis outweigh và 2 cách chứng minh một mặt lớn hơn."],
+    thuoc: [{ f: "Đề hỏi “outweigh” bắt buộc làm gì?", b: "Nói rõ mặt nào lớn hơn." }, { f: "Khung thesis", b: "In my opinion, the advantages of … far outweigh the disadvantages." }] },
+  W2probsol: { hieu: ["Đoạn 1: 1–2 nguyên nhân, có giải thích.", "Đoạn 2: giải pháp cụ thể cho từng nguyên nhân: ai làm, làm gì, vì sao hiệu quả."],
+    vo: ["Chép khung đoạn nguyên nhân và khung đoạn giải pháp."],
+    thuoc: [{ f: "Khung đoạn nguyên nhân", b: "One major cause of … is … . This is because … . As a result, … ." }, { f: "Khung đoạn giải pháp", b: "To tackle this, … should … . For example, … ." }] },
+  W2twopart: { hieu: ["Trả lời đủ hai câu hỏi.", "Mỗi câu một đoạn thân bài.", "Mở bài trả lời ngắn cả hai."],
+    vo: ["Chép cách chia đoạn cho đề hai câu hỏi."],
+    thuoc: [{ f: "Đề có hai câu hỏi: chia thân bài thế nào?", b: "Đoạn 1 trả lời câu 1, đoạn 2 trả lời câu 2." }] },
+  S1: { hieu: ["P.I.C: Point (trả lời thẳng) → Illustration (lý do hoặc ví dụ của bạn) → Comment (cảm nghĩ).", "Mỗi câu trả lời 3–4 câu, 15–25 giây.", HOC_SPK_ERR],
+    vo: ["Chép câu trả lời Part 1 tốt nhất của bạn hôm nay (bản đã sửa).", "Ghi 2 từ bạn phát âm sai và cách sửa."],
+    thuoc: [{ f: "Cấu trúc Part 1", b: "P.I.C: Point → Illustration → Comment" }, { f: "Câu mua thời gian", b: "That's an interesting question. I'd say…" }, { f: "3 cách mở đầu tự nhiên", b: "Well, … / To be honest, … / Actually, …" }, { f: "Nhắc lần đầu một danh từ đếm được số ít phải có gì?", b: "a/an: I got a scholarship." }, { f: "“I very like it” sửa thế nào?", b: "I really like it / I like it very much." }] },
+  S2: { hieu: ["Context (khi nào, ở đâu, với ai) → Content (một câu chuyện cụ thể, chi tiết) → Conclusion (kết quả, cảm nghĩ).", "1 phút chuẩn bị: ghi 6–8 từ khóa, không viết câu.", HOC_SPK_ERR],
+    vo: ["Chép 6–8 từ khóa bạn ghi khi chuẩn bị và bản nâng cấp AI đưa."],
+    thuoc: [{ f: "Cấu trúc Part 2", b: "Context → Content → Conclusion" }, { f: "Câu mở bài Part 2", b: "I'd like to talk about …" }, { f: "Câu kết Part 2", b: "Looking back, … / That's why it means so much to me." }, { f: "Kể chuyện đã xảy ra dùng thì gì?", b: "Quá khứ đơn: went, saw, was." }] },
+  S3: { hieu: ["Ý kiến → lý do → ví dụ cụ thể → mặt còn lại.", "Ví dụ có nơi, người, việc cụ thể.", HOC_SPK_ERR],
+    vo: ["Chép 1 câu trả lời Part 3 đã nâng cấp và các cụm nối ý."],
+    thuoc: [{ f: "Cấu trúc Part 3", b: "Ý kiến → lý do → ví dụ → mặt còn lại" }, { f: "Câu đưa mặt còn lại", b: "That said, … / It depends on …" }, { f: "Câu đưa ví dụ", b: "For instance, in Vietnam, …" }] }
+};
+function hocThKey(L) { return L.g && QUIZ[L.g] ? "G:" + L.g : hocCheckKey(L); }
+function hocTheory(L) {
+  if (L.g && QUIZ[L.g]) { const q = QUIZ[L.g]; return { key: "G:" + L.g, title: q.title, hieu: [q.rule || ""], vo: [`Chép quy tắc “${q.title}” bằng lời của bạn và 2 câu ví dụ đúng.`, "Chép 1 câu sai của bạn tuần này có lỗi này → câu đã sửa."], thuoc: [{ f: `Quy tắc: ${q.title}`, b: q.rule || "" }] }; }
+  const key = hocCheckKey(L), th = HOC_TH[key] || { vo: [], thuoc: [] };
+  const hieu = th.hieu || (L.skill === "R" ? RGUIDE[L.t] || [] : L.skill === "L" ? HOC_LTIPS[L.part] || [] : []);
+  return { key, title: L.name, hieu, vo: th.vo || [], thuoc: th.thuoc || [] };
+}
+function hocGramTheory(g) { const q = QUIZ[g]; return q ? { key: "G:" + g, title: q.title, hieu: [q.rule || ""], vo: [], thuoc: [{ f: `Quy tắc: ${q.title}`, b: q.rule || "" }] } : null; }
+function hocTheoryHTML(T, opt = {}) {
+  return `<div class="hoc-th">
+    ${opt.hieu !== false && T.hieu.length ? `<h4>${esc(opt.hieuTitle || "Cần hiểu để áp dụng")}</h4><ol class="hoc-ol">${T.hieu.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+    ${opt.vo !== false && T.vo.length ? `<h4>Ghi vào vở</h4><p class="small muted">Mỗi bài một trang: ngày · tên bài · quy tắc bằng lời của bạn · 1 lỗi của bạn → câu đã sửa.</p><ul class="hoc-ol">${T.vo.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    ${opt.thuoc !== false && T.thuoc.length ? `<h4>Học thuộc</h4><p class="small muted">Đọc to mỗi dòng 3 lần, che phần đáp lại rồi tự nói. Trang tự nhắc lại các thẻ này: ngày mai, 3 ngày, 1 tuần, 2 tuần, 1 tháng (ở Khởi động và trang Ôn tập).</p><div class="hoc-memo">${T.thuoc.map(x => `<div class="hoc-mi"><b>${esc(x.f)}</b><span>${esc(x.b)}</span></div>`).join("")}</div>` : ""}
+  </div>`;
+}
+
+/* ---------- Sổ học thuộc (lặp lại ngắt quãng) ---------- */
+function hocMemoAll() {
+  const out = {};
+  for (const k in HOC_TH) (HOC_TH[k].thuoc || []).forEach((x, i) => { out[`${k}#${i}`] = Object.assign({ id: `${k}#${i}`, key: k }, x); });
+  for (const g in QUIZ) if (/^G\d+$/.test(g)) out[`G:${g}#0`] = { id: `G:${g}#0`, key: "G:" + g, f: `Quy tắc: ${QUIZ[g].title}`, b: QUIZ[g].rule || "" };
+  return out;
+}
+function hocMemoRegister(T, d) {
+  const h = H(); h.memo = h.memo || {};
+  let n = 0;
+  T.thuoc.forEach((x, i) => { const id = `${T.key}#${i}`; if (!h.memo[id]) { h.memo[id] = { box: 0, due: addDays(d, 1), t: Date.now(), src: d }; n++; } });
+  if (n) { HOC_MDECK = null; save(); }
+}
+/* Bộ thẻ theo lịch: mọi bài đã tới ngày học (để máy khác chưa đồng bộ vẫn có thẻ ôn) */
+let HOC_MDECK = null;
+function hocMemoDeck(today) {
+  if (HOC_MDECK && HOC_MDECK.d === today) return HOC_MDECK.ids;
+  const h = H(), ids = new Set(Object.keys(h.memo || {})), all = hocMemoAll();
+  for (let d = HOC.start; d < today && d <= COURSE.examTo; d = addDays(d, 1)) {
+    if (hocKind(d) !== "study") continue;
+    const P = hocPlan(d);
+    [P.A, P.B].forEach(L => { if (!L) return; const T = hocTheory(L); T.thuoc.forEach((x, i) => ids.add(`${T.key}#${i}`)); });
+    if (P.wk.g && QUIZ[P.wk.g]) ids.add(`G:${P.wk.g}#0`);
+  }
+  HOC_MDECK = { d: today, ids: [...ids].filter(id => all[id]) };
+  return HOC_MDECK.ids;
+}
+function hocMemoState(id) { const h = H(); h.memo = h.memo || {}; return h.memo[id] || { box: 0, due: "0000-00-00" }; }
+function hocMemoDue(today) { return hocMemoDeck(today).filter(id => hocMemoState(id).due <= today).sort((a, b) => hocMemoState(a).due < hocMemoState(b).due ? -1 : 1); }
+function hocMemoRate(id, ok, d) {
+  const h = H(); h.memo = h.memo || {};
+  const v = Object.assign({ box: 0 }, h.memo[id] || {});
+  v.box = ok ? Math.min(5, (v.box || 0) + 1) : 1; v.due = addDays(d, [1, 1, 3, 7, 14, 30][v.box] || 1); v.last = d; v.t = Date.now(); h.memo[id] = v;
+  hocTally("M", ok); save();
+}
+function hocOverlap(typed, ans) {
+  const flat = x => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 1);
+  const a = [...new Set(flat(ans))], t = new Set(flat(typed)); if (!a.length) return 0;
+  return Math.round(a.filter(w => t.has(w)).length / a.length * 100);
+}
+/* Một thẻ học thuộc: gõ những gì nhớ → hiện đáp án → tự chấm */
+function hocMemoCard(box, id, d, onDone) {
+  const it = hocMemoAll()[id]; if (!it) { onDone && onDone(true); return; }
+  box.innerHTML = `<div class="hoc-mc"><p class="small muted">${esc((HOC_TH[it.key] ? "Lý thuyết" : "Ngữ pháp"))} · hộp ${hocMemoState(id).box || 0}/5</p><p><b>${esc(it.f)}</b></p>
+    <textarea class="inp" rows="2" data-t placeholder="Gõ những gì bạn nhớ (không cần đúng từng chữ), rồi bấm Hiện đáp án"></textarea>
+    <div class="row"><button class="btn primary sm" type="button" data-show>Hiện đáp án</button><button class="btn ghost sm" type="button" data-idk>Không nhớ</button></div><div data-fb></div></div>`;
+  const ta = $("[data-t]", box);
+  const reveal = () => {
+    const typed = ta.value.trim(), pct = hocOverlap(typed, it.b);
+    ta.disabled = true; $$("[data-show],[data-idk]", box).forEach(b => b.hidden = true);
+    $("[data-fb]", box).innerHTML = `<div class="note ${typed && pct >= 60 ? "good" : "warn"}"><b>Đáp án:</b> ${esc(it.b)}${typed ? `<br><span class="small">Bạn nhớ được khoảng ${pct}% ý chính.</span>` : ""}</div>
+      <p class="small">Bạn tự chấm (thật lòng, để trang nhắc đúng lúc):</p><div class="row"><button class="btn ghost sm" type="button" data-r="0">Chưa nhớ (nhắc lại ngày mai)</button><button class="btn primary sm" type="button" data-r="1">Nhớ rồi</button></div>`;
+    $$("[data-r]", box).forEach(b => b.onclick = () => { const ok = b.dataset.r === "1"; hocMemoRate(id, ok, d); $$("[data-r]", box).forEach(x => x.disabled = true); b.classList.add("picked"); onDone && onDone(ok); });
+  };
+  $("[data-show]", box).onclick = reveal; $("[data-idk]", box).onclick = () => { ta.value = ""; reveal(); };
+  ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); reveal(); } };
+}
+
+/* ---------- Bước Học: thêm Ghi vở + Học thuộc; ghi thẻ vào sổ ---------- */
+hocTune = (orig => function (L, n, mins) {
+  const R = orig(L, n, mins);
+  const ls = R.steps.find(s => s.id === "learn");
+  if (ls) {
+    const r0 = ls.render;
+    ls.how = (ls.how || "") + " Cuối bước có phần Ghi vào vở và Học thuộc.";
+    ls.render = (el, ctx) => {
+      r0(el, ctx);
+      const T = hocTheory(L);
+      el.insertAdjacentHTML("beforeend", hocTheoryHTML(T, { hieu: false }));
+      if (ctx && ctx.P) hocMemoRegister(T, ctx.P.d);
+    };
+  }
+  return R;
+})(hocTune);
+
+/* ---------- Luyện nhanh: lý thuyết hiện trước câu hỏi; chưa đạt thì làm lượt mới ---------- */
+hocQuickPrompt = (orig => function (L, n, topic) {
+  const T = hocTheory(L);
+  const th = T.hieu.concat(T.thuoc.map(x => `${x.f} → ${x.b}`)).filter(Boolean).map(x => "- " + x).join("\n");
+  return orig(L, n, topic).replace("Rules: exactly one correct option", `THEORY the learner has just studied (test ONLY these points; never test anything that is not here, such as grammar or vocabulary rules not listed):\n${th}\nRules: in "why", also say in Vietnamese which theory point the item uses. Exactly one correct option`);
+})(hocQuickPrompt);
+hocQuick = async function (el, ctx, L, n, opt = {}) {
+  const day = ctx.day, sid = opt.sid || ctx.s.id; day.qz = day.qz || {};
+  const st = day.qz[sid] = day.qz[sid] || {}; st.round = st.round || 1;
+  const T = hocTheory(L);
+  el.innerHTML = `<details class="hoc-thbox" open><summary><b>Lý thuyết dùng cho các câu dưới</b> (đọc trước khi làm)</summary>${hocTheoryHTML(T, { vo: false, hieuTitle: "Cách làm" })}</details><div data-qbody></div>`;
+  const body = $("[data-qbody]", el);
+  body.innerHTML = thinkingHTML(GEMINI.key() ? `AI đang soạn ${n} câu luyện nhanh (khoảng 10–20 giây)…` : "Đang mở câu luyện…");
+  const cacheId = opt.fresh ? null : `hocq-${ctx.P.d}-${L.key}${st.round > 1 ? "-r" + st.round : ""}`;
+  const D = await hocQuickItems(L, n + (opt.fresh || st.round > 1 ? 0 : 6), cacheId, ctx.P.wk.topic);
+  if (!document.body.contains(body)) return;
+  let items = D.fallback ? D.items : D.items.slice(0, n);
+  if (D.fallback && st.round > 1) items = items.map(x => { const o = x.o.slice(), right = o[x.a]; for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return Object.assign({}, x, { o, a: o.indexOf(right) }); });
+  if (!D.fallback && !opt.fresh && st.round === 1) { day.spare = day.spare || {}; if (!day.spare[L.key]) { day.spare[L.key] = D.items.slice(n); save(); } }
+  st.total = items.length;
+  body.innerHTML = `${D.fallback ? `<p class="small muted">${GEMINI.key() ? `AI chưa soạn được (${esc(aiError(D.err || {}))}). Tạm dùng câu có sẵn.` : "Đang dùng câu có sẵn. Kết nối Gemini để mỗi lượt có câu mới."}</p>` : ""}${st.round > 1 ? `<p class="small"><b>Lượt ${st.round}</b> (câu mới)</p>` : ""}<div data-mcq></div><div data-again></div>`;
+  const again = $("[data-again]", body);
+  const need = () => Math.ceil(st.total * 0.8);
+  const panel = () => {
+    if ((st.n || 0) < st.total) { again.innerHTML = ""; return; }
+    const pass = (st.ok || 0) >= need();
+    if (pass) { st.passed = true; save(); again.innerHTML = `<div class="note good"><b>Đạt.</b> Bấm Tiếp để sang bước sau.</div>`; return; }
+    again.innerHTML = `<div class="note warn"><b>Chưa đạt (cần ${need()}/${st.total}). Không sao, làm thế này:</b>
+      <ol class="hoc-ol"><li>Đọc lại phần <b>Lý thuyết</b> ở trên, đối chiếu với giải thích của từng câu sai.</li><li>Bấm <b>Làm ${n} câu mới</b>: lượt mới, câu khác, cùng kiểu. Làm tới khi đạt.</li><li>Đã làm 2 lượt mà vẫn chưa đạt thì cứ sang bước sau; dạng này sẽ tự quay lại vào thứ Bảy và trong Ôn tập.</li></ol>
+      <div class="row"><button class="btn primary sm" type="button" data-new>Làm ${n} câu mới</button></div></div>`;
+    $("[data-new]", again).onclick = () => { st.hist = (st.hist || []).concat([{ ok: st.ok, total: st.total }]); st.round++; st.ans = {}; st.n = 0; st.ok = 0; save(); hocQuick(el, ctx, L, n, opt); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80 }); };
+  };
+  hocMCQ($("[data-mcq]", body), items, st, { key: L.key, meta: hocLessonMeta(L), onChange: panel });
+  panel();
+};
+hocDetect = (orig => function (P, s, day) {
+  const det = s.det || {};
+  if (det.t === "quick") {
+    const x = (day.qz || {})[s.id];
+    if (!x || !x.total || (x.n || 0) < x.total) return { done: false, msg: `Làm hết các câu đã (${x ? x.n || 0 : 0}/${x ? x.total || "…" : "…"}).` };
+    if (!((x.ok || 0) >= Math.ceil(x.total * 0.8)) && (x.round || 1) < 2) return { done: false, msg: "Chưa đạt 80%. Nên bấm “Làm câu mới” làm thêm một lượt." };
+    return { done: true, ok: x.ok, tot: x.total };
+  }
+  if (det.t === "warm") {
+    const r = orig(P, s, day); if (!r.done) return r;
+    const mm = day.mm || {}, ids = day.mids || [];
+    if (ids.some(id => mm[id] == null)) return { done: false, msg: "Làm nốt phần Nhắc lại lý thuyết." };
+    return r;
+  }
+  return orig(P, s, day);
+})(hocDetect);
+
+/* ---------- Khởi động: quy tắc ngữ pháp trước câu hỏi + nhắc lại lý thuyết ---------- */
+hocWarm = (orig => function (el, ctx) {
+  const d = ctx.P.d, day = ctx.day;
+  if (!day.mids) { day.mids = hocMemoDue(d).slice(0, 3); save(); }
+  day.mm = day.mm || {};
+  orig(el, ctx);
+  const gram = $("[data-gram]", el);
+  if (gram) {
+    const gs = [...new Set([ctx.P.wk.g].concat([1, 2, 3, 4, 5, 6].map(k => ctx.P.wk.w - k > 0 ? W(ctx.P.wk.w - k).g : null)).filter(g => g && QUIZ[g]))].slice(0, 3);
+    gram.insertAdjacentHTML("beforebegin", `<details class="hoc-thbox" open><summary><b>Quy tắc dùng cho 5 câu dưới</b> (đọc trước khi làm)</summary><div class="hoc-memo">${gs.map(g => `<div class="hoc-mi"><b>${esc(QUIZ[g].title)}</b><span>${esc(QUIZ[g].rule || "")}</span></div>`).join("")}</div></details>`);
+    gs.forEach(g => hocMemoRegister(hocGramTheory(g), d));
+  }
+  if (day.mids.length) {
+    const sec = document.createElement("div");
+    sec.innerHTML = `<h4>Nhắc lại lý thuyết (${day.mids.length} thẻ đến hạn)</h4><p class="small muted">Thẻ học thuộc của các bài trước, tới hạn ôn hôm nay.</p>${day.mids.map((id, i) => `<div class="hoc-q" data-mid="${i}"></div>`).join("")}`;
+    if (gram) gram.after(sec); else el.appendChild(sec);
+    day.mids.forEach((id, i) => {
+      const box = $(`[data-mid="${i}"]`, sec);
+      if (day.mm[id] != null) { const it = hocMemoAll()[id]; box.innerHTML = it ? `<p><b>${esc(it.f)}</b></p><div class="note ${day.mm[id] ? "good" : "warn"}">${esc(it.b)} · ${day.mm[id] ? "đã nhớ" : "nhắc lại ngày mai"}</div>` : ""; return; }
+      hocMemoCard(box, id, d, ok => { day.mm[id] = ok ? 1 : 0; save(); });
+    });
+  }
+})(hocWarm);
+hocPlan = (orig => function (d) {
+  const P = orig(d);
+  const wm = P.steps.find(s => s.id === "warm");
+  if (wm && (P.kind === "study" || P.kind === "sat")) { wm.min = 15; wm.title = "Khởi động: từ vựng, ngữ pháp, lý thuyết, lỗi cũ"; wm.how = "Gõ nghĩa 8 từ, đọc quy tắc rồi làm 5 câu ngữ pháp, nhắc lại 3 thẻ lý thuyết đến hạn, viết lại 1–2 câu bạn từng sai."; wm.done = "Xong cả bốn phần."; }
+  P.minutes = P.steps.reduce((a, s) => a + (s.min || 0), 0);
+  return P;
+})(hocPlan);
+
+/* ---------- Trang Ôn tập: lúc rảnh, trên điện thoại hay máy ở chỗ làm ---------- */
+function hocReviewQueue(today, size) {
+  const h = H(), q = [], memo = hocMemoDue(today);
+  const vdue = Object.keys(h.vocab).filter(k => h.vocab[k].due <= today && h.vocab[k].last !== today).sort((a, b) => h.vocab[a].due < h.vocab[b].due ? -1 : 1).map(k => h.vocab[k]);
+  if (!Object.keys(h.vocab).length && today > HOC.start) { const w = hocWeek(today); for (let k = 1; k < Math.min(w, WEEKS.length - 1) && vdue.length < 6; k++) deckItems(W(k).vocab).forEach(x => { if (vdue.length < 6) vdue.push({ w: x[0], m: x[1], ex: x[2] || "", box: 0 }); }); }
+  const errs = (S.errors || []).filter(e => e && e.wr && e.rt && !(h.fix[e.id] >= 2)).slice(-20).sort(() => Math.random() - .5);
+  const learnedG = [...new Set(hocMemoDeck(today).filter(id => id.startsWith("G:")).map(id => id.slice(2, id.indexOf("#"))))].filter(g => QUIZ[g]);
+  const gram = learnedG.flatMap(g => QUIZ[g].items.map(x => ({ g, x }))).sort(() => Math.random() - .5);
+  const take = { m: Math.min(memo.length, 4), v: Math.min(vdue.length, 4), e: Math.min(errs.length, 1), g: Math.min(gram.length, 1) };
+  let left = size - take.m - take.v - take.e - take.g;
+  while (left > 0 && (take.m < memo.length || take.v < vdue.length || take.g < Math.min(gram.length, 3))) { if (take.m < memo.length) { take.m++; left--; } if (left > 0 && take.v < vdue.length) { take.v++; left--; } if (left > 0 && take.g < Math.min(gram.length, 3)) { take.g++; left--; } }
+  memo.slice(0, take.m).forEach(id => q.push({ t: "m", id }));
+  vdue.slice(0, take.v).forEach(v => q.push({ t: "v", c: { w: v.w, m: v.m, ex: v.ex, old: true } }));
+  errs.slice(0, take.e).forEach(e => q.push({ t: "e", e }));
+  gram.slice(0, take.g).forEach(o => q.push({ t: "g", g: o.g, x: o.x }));
+  for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+  return q;
+}
+function hocReviewCounts(today) { const h = H(); return { m: hocMemoDue(today).length, v: Object.values(h.vocab).filter(v => v.due <= today).length, e: (S.errors || []).filter(e => e && e.wr && e.rt && !(h.fix[e.id] >= 2)).length }; }
+let HOC_RV = null;
+function renderHocReview(main) {
+  HOCP.root = null;
+  const today = vnToday(), c = hocReviewCounts(today), tot = c.m + c.v;
+  if (HOC_RV && HOC_RV.root && main.contains(HOC_RV.root)) return;
+  const sy = hocSyncInfo();
+  main.innerHTML = `<section class="hoc-hero hoc-rvhome"><span class="eyebrow">Ôn tập lúc rảnh · 5–10 phút</span><h2>Hôm nay cần ôn ${tot} thẻ</h2>
+    <p>Lý thuyết đến hạn: <b class="num">${c.m}</b> · từ vựng đến hạn: <b class="num">${c.v}</b> · lỗi chưa sửa xong: <b class="num">${c.e}</b></p>
+    <div class="row wrap"><button class="btn primary" type="button" data-go="10">Ôn 10 thẻ</button><button class="btn ghost" type="button" data-go="5">Chỉ 5 thẻ</button></div>
+    <p class="small muted">Trang tự chọn thẻ tới hạn: nhớ thì thẻ quay lại thưa dần (3 ngày, 1 tuần, 2 tuần, 1 tháng); quên thì ngày mai gặp lại.</p>
+    <p class="small ${sy.on ? "okt" : "muted"}">${sy.on ? `Đang đồng bộ giữa các máy · lần cuối ${esc(sy.when)}` : `Dữ liệu ôn tập đang ở riêng máy này. Muốn ôn trên điện thoại hay máy ở chỗ làm mà vẫn chung tiến độ: <a href="#cai-dat">bật Đồng bộ</a> (1 lần, khoảng 2 phút).`}</p></section>
+    <div data-rv></div>
+    <details class="sheetcard"><summary><b>Sổ học thuộc</b>: toàn bộ thẻ của các bài đã tới ngày học</summary><div data-book></div></details>`;
+  $$("[data-go]", main).forEach(b => b.onclick = () => hocReviewRun($("[data-rv]", main), +b.dataset.go));
+  const det = $("details", main);
+  det.addEventListener("toggle", () => {
+    const box = $("[data-book]", det); if (!det.open || box.innerHTML) return;
+    const all = hocMemoAll(), ids = hocMemoDeck(today), groups = {};
+    ids.forEach(id => { const k = all[id].key; (groups[k] = groups[k] || []).push(id); });
+    const name = k => k.startsWith("G:") ? `Ngữ pháp · ${QUIZ[k.slice(2)].title}` : (({ tfng: "Reading · TRUE/FALSE/NOT GIVEN", ynng: "Reading · YES/NO/NOT GIVEN", mc: "Reading · Trắc nghiệm", head: "Reading · Headings", minfo: "Reading · Matching Information", mfeat: "Reading · Matching Features", summ: "Reading · Summary", mend: "Reading · Sentence Endings", comp: "Reading · Điền từ", L1: "Listening · Part 1", L2: "Listening · Part 2", L3: "Listening · Part 3", L4: "Listening · Part 4", S1: "Speaking · Part 1", S2: "Speaking · Part 2", S3: "Speaking · Part 3" })[k] || k.replace(/^W1/, "Writing Task 1 · ").replace(/^W2/, "Writing Task 2 · "));
+    box.innerHTML = Object.keys(groups).map(k => `<h4>${esc(name(k))}</h4><div class="hoc-memo">${groups[k].map(id => { const s = hocMemoState(id); return `<div class="hoc-mi"><b>${esc(all[id].f)}</b><span>${esc(all[id].b)}</span><small class="muted">${s.last ? `hộp ${s.box}/5 · ôn lại ${esc(fmtDM(s.due))}` : "chưa ôn"}</small></div>`; }).join("")}</div>`).join("") || `<p class="small muted">Chưa có thẻ. Thẻ có từ buổi học đầu tiên (25/12).</p>`;
+  });
+}
+function hocReviewRun(box, size) {
+  const today = vnToday(), q = hocReviewQueue(today, size);
+  if (!q.length) { box.innerHTML = `<section class="sheetcard"><p>Hết thẻ đến hạn. Giỏi lắm! Muốn làm thêm thì mở <b>Làm thêm</b> ở trang Hôm nay.</p></section>`; return; }
+  let i = 0, ok = 0;
+  const sec = document.createElement("section"); sec.className = "sheetcard hoc-rvs"; box.innerHTML = ""; box.appendChild(sec);
+  HOC_RV = { root: sec };
+  const next = () => {
+    if (i >= q.length) {
+      const c = hocReviewCounts(addDays(today, 1));
+      sec.innerHTML = `<h3>Xong ${q.length} thẻ · nhớ ${ok}</h3><p class="small">Ngày mai sẽ có khoảng ${c.m + c.v} thẻ đến hạn.</p><div class="row wrap"><button class="btn primary" type="button" data-more>Ôn thêm ${size} thẻ</button><a class="btn ghost" href="#hom-nay">Về Hôm nay</a></div>`;
+      $("[data-more]", sec).onclick = () => hocReviewRun(box, size); HOC_RV = { root: sec }; return;
+    }
+    const it = q[i];
+    sec.innerHTML = `<div class="hoc-rvtop"><span class="small muted">Thẻ <b class="num">${i + 1}/${q.length}</b></span><span class="tag">${{ m: "Lý thuyết", v: "Từ vựng", e: "Lỗi của bạn", g: "Ngữ pháp" }[it.t]}</span><div class="hoc-prog"><i style="width:${Math.round(i / q.length * 100)}%"></i></div></div><div data-card></div><div class="row hoc-rvnav"><button class="btn ghost sm" type="button" data-skip>Bỏ qua</button><button class="btn primary" type="button" data-next hidden>Tiếp ›</button></div>`;
+    const card = $("[data-card]", sec), nb = $("[data-next]", sec);
+    const done = good => { if (good) ok++; nb.hidden = false; $("[data-skip]", sec).hidden = true; nb.focus(); };
+    nb.onclick = () => { i++; next(); };
+    $("[data-skip]", sec).onclick = () => { i++; next(); };
+    if (it.t === "m") hocMemoCard(card, it.id, today, done);
+    else if (it.t === "v") { const vc = {}; hocVocabTyping(card, [it.c], vc, today, () => done(!!(vc[0] && vc[0].ok))); const hd = $("h4", card); if (hd) hd.remove(); const p = $("p.small.muted", card); if (p) p.remove(); }
+    else if (it.t === "g") { const st = {}; hocMCQ(card, hocNormItems([{ q: it.x.q, o: it.x.o, a: it.x.a, why: it.x.e }]), st, { noSum: true, key: "G:" + it.g, meta: { name: "Ngữ pháp", skill: "G" }, onChange: s => { if (s.n >= 1) done(s.ok >= 1); } }); card.insertAdjacentHTML("afterbegin", `<p class="small muted">${esc(QUIZ[it.g].title)}</p>`); }
+    else if (it.t === "e") {
+      const e = it.e, h = H();
+      card.innerHTML = `<p class="small muted">${esc(e.sk || "")} · ${esc(fmtDM(e.d))}</p><p>Câu bạn từng viết hoặc nói sai:</p><p class="en"><span class="said">${esc(e.wr)}</span></p><div class="row hoc-vin"><input class="inp en" data-in placeholder="Viết lại câu đúng" autocomplete="off"><button class="btn ghost sm" type="button" data-chk>Kiểm tra</button></div><div data-fb></div>`;
+      const go = () => { const v = $("[data-in]", card).value.trim(); if (!v) return; const good = norm(v) === norm(e.rt) || hocSim(norm(v), norm(e.rt)) > .85; hocTally("ERR", good); if (good) { h.fix[e.id] = (h.fix[e.id] || 0) + 1; } save(); $("[data-fb]", card).innerHTML = `<div class="note ${good ? "good" : "warn"}">${good ? "Đúng rồi." : "Câu đúng:"} <span class="better en">${esc(e.rt)}</span>${e.why ? `<span class="why">${esc(e.why)}</span>` : ""}</div>`; $("[data-chk]", card).disabled = true; done(good); };
+      $("[data-chk]", card).onclick = go; $("[data-in]", card).onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); go(); } };
+    }
+    const f = $("input:not([disabled]),textarea:not([disabled])", card); if (f) setTimeout(() => f.focus(), 30);
+  };
+  next();
+}
+
+/* ---------- Đồng bộ giữa các máy qua GitHub Gist (bí mật, của chính bạn) ---------- */
+const GSYNC = { file: "ielts-sync.json", desc: "IELTS 7.0 · dữ liệu học (đồng bộ giữa các máy, đừng xóa)" };
+const lsg = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const lss = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+function hocSyncInfo() { const at = lsg("ta.syncAt", 0); return { on: !!(lsg("ta.gh", "") && lsg("ta.gist", "")), at, when: at ? new Date(at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "chưa" }; }
+async function ghApi(path, opt = {}, tok) {
+  tok = tok || lsg("ta.gh", "");
+  const r = await fetch("https://api.github.com" + path, Object.assign({}, opt, { headers: Object.assign({ Authorization: "Bearer " + tok, Accept: "application/vnd.github+json", "Content-Type": "application/json" }, opt.headers || {}) }));
+  if (r.status === 401) throw { code: "bad_token" };
+  if (r.status === 404) throw { code: "not_found" };
+  if (!r.ok) throw { code: "http", status: r.status };
+  return r.status === 204 ? null : r.json();
+}
+function hocSyncPayload() {
+  const docs = localDocs(), keep = {};
+  let size = 0;
+  Object.keys(docs).sort((a, b) => (docs[b].at || 0) - (docs[a].at || 0)).forEach(k => { const d = docs[k]; if (!d || d.kind === "hocq" || d.kind === "hocdrill") return; const s = JSON.stringify(d).length; if (d.kind === "essay" || size + s < 2500000) { keep[k] = d; size += s; } });
+  return { v: 1, upd: S.upd || 0, at: Date.now(), dev: lsg("ta.dev", ""), state: S, docs: keep };
+}
+function hocMergeDeep(a, b, bNewer) {
+  if (a === undefined) return b; if (b === undefined) return a;
+  const isObj = x => x && typeof x === "object" && !Array.isArray(x);
+  if (Array.isArray(a) && Array.isArray(b)) {
+    const idOf = x => x && typeof x === "object" ? (x.id != null ? "i" + x.id : x.at != null ? "t" + x.at : null) : null;
+    if (a.length + b.length && a.concat(b).every(x => idOf(x) != null)) { const m = new Map(); (bNewer ? a.concat(b) : b.concat(a)).forEach(x => m.set(idOf(x), x)); const out = [...m.values()]; if (out.every(x => typeof x.at === "number")) out.sort((x, y) => x.at - y.at); return out; }
+    return bNewer ? b : a;
+  }
+  if (isObj(a) && isObj(b)) {
+    const ts = x => typeof x.at === "number" ? x.at : typeof x.t === "number" ? x.t : null;
+    if (ts(a) != null && ts(b) != null) return ts(b) >= ts(a) ? b : a;
+    if (typeof a.n === "number" && typeof b.n === "number" && "ok" in a && "ok" in b && Object.keys(a).length <= 3) return b.n >= a.n ? b : a;
+    const out = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = hocMergeDeep(a[k], b[k], bNewer); return out;
+  }
+  return bNewer ? b : a;
+}
+function hocApplyRemote(R, bothChanged) {
+  const rs = R.state || {};
+  let ns = bothChanged ? hocMergeDeep(S, rs, (rs.upd || 0) >= (S.upd || 0)) : rs;
+  try { ns = mergeState(ns); } catch (e) { return false; }
+  if (ns.hoc && ns.hoc.review && ns.hoc.mast) for (const k of Object.keys(ns.hoc.review)) if (ns.hoc.mast[k] && ns.hoc.mast[k].d >= ns.hoc.review[k].d) delete ns.hoc.review[k];
+  ns.upd = Math.max(S.upd || 0, rs.upd || 0);
+  S = ns; HOC_MDECK = null; HOC_NO_RESET();
+  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { }
+  if (R.docs) { try { const all = localDocs(); for (const k in R.docs) if (!all[k] || (R.docs[k].at || 0) > (all[k].at || 0)) all[k] = R.docs[k]; localStorage.setItem(LOCAL_DOCS, JSON.stringify(all)); } catch (e) { } }
+  return true;
+}
+let SYNC_BUSY = false, SYNC_T = null, SYNC_ERR = "";
+async function hocSyncPull() {
+  const id = lsg("ta.gist", ""); if (!id || SYNC_BUSY) return;
+  SYNC_BUSY = true;
+  try {
+    const g = await ghApi("/gists/" + id), f = g.files && g.files[GSYNC.file]; if (!f) return;
+    let txt = f.content; if (f.truncated && f.raw_url) txt = await (await fetch(f.raw_url)).text();
+    const R = JSON.parse(txt || "{}"), base = lsg("ta.syncBase", 0);
+    if ((R.upd || 0) > base) {
+      const localChanged = (S.upd || 0) > base;
+      if (hocApplyRemote(R, localChanged)) { lss("ta.syncBase", R.upd || 0); lss("ta.syncAt", Date.now()); if (localChanged) hocSyncSoon(500); if ($("#sheet").hidden) renderView(); }
+    } else lss("ta.syncAt", Date.now());
+    SYNC_ERR = "";
+  } catch (e) { SYNC_ERR = e && e.code === "bad_token" ? "Mã GitHub hết hạn hoặc sai" : "Chưa đồng bộ được (mạng?)"; }
+  finally { SYNC_BUSY = false; }
+}
+async function hocSyncPush() {
+  const id = lsg("ta.gist", ""); if (!id) return;
+  if (SYNC_BUSY) { hocSyncSoon(3000); return; }
+  SYNC_BUSY = true;
+  try {
+    const P = hocSyncPayload();
+    await ghApi("/gists/" + id, { method: "PATCH", body: JSON.stringify({ files: { [GSYNC.file]: { content: JSON.stringify(P) } } }) });
+    lss("ta.syncBase", P.upd); lss("ta.syncAt", Date.now()); SYNC_ERR = "";
+  } catch (e) { SYNC_ERR = e && e.code === "bad_token" ? "Mã GitHub hết hạn hoặc sai" : "Chưa đồng bộ được (mạng?)"; }
+  finally { SYNC_BUSY = false; }
+}
+function hocSyncSoon(ms) { if (!hocSyncInfo().on) return; clearTimeout(SYNC_T); SYNC_T = setTimeout(hocSyncPush, ms || 8000); }
+async function hocSyncConnect(tok, gistId) {
+  await ghApi("/user", {}, tok);
+  let id = gistId || "";
+  if (!id) { const list = await ghApi("/gists?per_page=100", {}, tok); const g = (list || []).find(x => x.description === GSYNC.desc && x.files && x.files[GSYNC.file]); if (g) id = g.id; }
+  lss("ta.gh", tok);
+  if (!lsg("ta.dev", "")) lss("ta.dev", Math.random().toString(36).slice(2, 8));
+  if (id) { lss("ta.gist", id); lss("ta.syncBase", 0); await hocSyncPull(); await hocSyncPush(); return "joined"; }
+  const g = await ghApi("/gists", { method: "POST", body: JSON.stringify({ description: GSYNC.desc, public: false, files: { [GSYNC.file]: { content: JSON.stringify(hocSyncPayload()) } } }) }, tok);
+  lss("ta.gist", g.id); lss("ta.syncBase", S.upd || 0); lss("ta.syncAt", Date.now());
+  return "created";
+}
+save = (orig => function () { orig(); hocSyncSoon(); })(save);
+document.addEventListener("visibilitychange", () => { if (!hocSyncInfo().on) return; if (document.hidden) { clearTimeout(SYNC_T); hocSyncPush(); } else hocSyncPull(); });
+/* Mở link kết nối từ mã QR (#ket-noi=…) */
+(function () {
+  const m = (location.hash || "").match(/^#ket-noi=([A-Za-z0-9_\-]+)/);
+  if (!m) return;
+  try {
+    const j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")))));
+    if (j.k) GEMINI.setKey(j.k);
+    history.replaceState(null, "", location.pathname + "#on-tap");
+    if (j.g && j.i) hocSyncConnect(j.g, j.i).then(() => { toast("Đã kết nối máy này: chung tiến độ với laptop."); renderView(); }).catch(() => toast("Chưa kết nối được. Thử quét lại mã."));
+  } catch (e) { history.replaceState(null, "", location.pathname + "#cai-dat"); }
+})();
+function hocPairLink() {
+  const j = { g: lsg("ta.gh", ""), i: lsg("ta.gist", ""), k: GEMINI.key() || "" };
+  const b = btoa(unescape(encodeURIComponent(JSON.stringify(j)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return location.origin + location.pathname + "#ket-noi=" + b;
+}
+function hocLoadQR() { return new Promise((res, rej) => { if (window.qrcode) return res(); const s = document.createElement("script"); s.src = "qrcode.js"; s.onload = () => res(); s.onerror = rej; document.head.appendChild(s); }); }
+function hocSyncCard(el) {
+  const sy = hocSyncInfo();
+  el.innerHTML = `<h3>Đồng bộ laptop ↔ điện thoại (hoặc máy ở chỗ làm)</h3>
+    ${sy.on ? `<p class="okt">Đang bật. Lần đồng bộ cuối: ${esc(sy.when)}.${SYNC_ERR ? ` <span class="badt">${esc(SYNC_ERR)}</span>` : ""}</p>
+      <p><b>Thêm máy khác:</b> mở trang này trên máy kia rồi quét mã dưới bằng camera điện thoại (hoặc bấm Chép link, gửi cho chính bạn qua Zalo/email rồi mở trên máy kia).</p>
+      <div data-qr class="hoc-qr"></div><div class="row wrap"><button class="btn ghost sm" type="button" data-copy>Chép link kết nối</button><button class="btn ghost sm" type="button" data-now>Đồng bộ ngay</button><button class="btn ghost sm" type="button" data-off>Tắt đồng bộ trên máy này</button></div>
+      <p class="small muted">Mã và link này chứa khóa của bạn: đừng gửi cho người khác.</p>`
+    : `<p>Tiến độ đang lưu riêng trong trình duyệt máy này. Bật đồng bộ để học trên laptop, ôn trên điện thoại mà vẫn chung một tiến độ. Dữ liệu cất trong một ghi chú bí mật (Gist) trên tài khoản GitHub của bạn.</p>
+      <ol class="hoc-ol"><li>Bấm <a href="https://github.com/settings/tokens/new?scopes=gist&description=IELTS%207.0%20dong%20bo" target="_blank" rel="noopener"><b>Mở trang tạo mã GitHub</b></a> (đăng nhập GitHub nếu được hỏi). Trang đã chọn sẵn quyền <b>gist</b>.</li>
+      <li>Ở ô <b>Expiration</b>, chọn <b>No expiration</b> (hoặc một ngày sau kỳ thi), để mã không hết hạn giữa chừng.</li>
+      <li>Kéo xuống cuối, bấm <b>Generate token</b>, rồi bấm nút copy cạnh dãy chữ <span class="en">ghp_…</span>.</li>
+      <li>Quay lại đây, dán vào ô dưới, bấm <b>Bật đồng bộ</b>. Sau đó trang hiện một mã QR để quét bằng điện thoại.</li></ol>
+      <div class="row hoc-vin"><input class="inp" type="password" data-tok placeholder="Dán mã ghp_… vào đây" autocomplete="off"><button class="btn primary" type="button" data-on>Bật đồng bộ</button></div><p class="small" data-msg></p>`}`;
+  if (sy.on) {
+    hocLoadQR().then(() => { const q = qrcode(0, "L"); q.addData(hocPairLink()); q.make(); $("[data-qr]", el).innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }).catch(() => { $("[data-qr]", el).innerHTML = `<p class="small muted">Không tạo được mã QR. Dùng nút Chép link.</p>`; });
+    $("[data-copy]", el).onclick = async () => { try { await navigator.clipboard.writeText(hocPairLink()); toast("Đã chép link. Gửi cho chính bạn rồi mở trên máy kia."); } catch (e) { toast("Không chép được."); } };
+    $("[data-now]", el).onclick = async () => { await hocSyncPull(); await hocSyncPush(); renderView(); };
+    $("[data-off]", el).onclick = () => { ["ta.gh", "ta.gist", "ta.syncBase", "ta.syncAt"].forEach(k => lss(k, null)); renderView(); };
+  } else {
+    const go = async () => {
+      const t = $("[data-tok]", el).value.trim(), m = $("[data-msg]", el); if (!t) { m.textContent = "Dán mã vào ô trước đã."; return; }
+      m.textContent = "Đang kết nối…";
+      try { const r = await hocSyncConnect(t); m.innerHTML = `<span class="okt">${r === "created" ? "Đã bật đồng bộ." : "Đã nối vào dữ liệu có sẵn trên GitHub."}</span>`; setTimeout(() => renderView(), 700); }
+      catch (e) { m.innerHTML = `<span class="badt">${e && e.code === "bad_token" ? "Mã không đúng hoặc đã hết hạn. Tạo mã mới rồi dán lại." : "Chưa kết nối được. Kiểm tra mạng rồi thử lại."}</span>`; }
+    };
+    $("[data-on]", el).onclick = go; $("[data-tok]", el).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+  }
+}
+renderHocSettings = (orig => function (main) {
+  orig(main);
+  const sec = document.createElement("section"); sec.className = "sheetcard"; const first = $("section.sheetcard", main);
+  if (first) first.after(sec); else main.appendChild(sec);
+  hocSyncCard(sec);
+})(renderHocSettings);
+
+/* ---------- Ghép vào trang: menu Ôn tập, nút ở Hôm nay, Cẩm nang ---------- */
+VIEWS["on-tap"] = renderHocReview; VIEWS["cai-dat"] = renderHocSettings;
+renderView = (orig => function () { if ((location.hash || "").slice(1) !== "on-tap") HOC_RV = null; orig(); })(renderView);
+(function () {
+  const nav = $(".nav");
+  if (nav) nav.innerHTML = `<a href="#hom-nay">Hôm nay</a><a href="#hoc">Buổi học</a><a href="#on-tap">Ôn tập</a><a href="#lich">Lộ trình</a><a href="#tien-do">Tiến độ</a><a href="#bai-tap">Thư viện</a><a href="#cam-nang">Cẩm nang</a><a href="#cai-dat">Cài đặt</a>`;
+  const css = document.createElement("style");
+  css.textContent = `
+.hoc-th h4{margin:16px 0 6px}
+.hoc-q .note,.hoc-vc .note,.hoc-mc .note,.hoc-rvs .note,#sheetBody .note{border-radius:10px;padding:8px 12px;margin-top:8px;color:var(--ink);border:0}
+.hoc-memo{display:flex;flex-direction:column;gap:6px}
+.hoc-mi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4px 12px;border:1px solid var(--rule);border-radius:10px;padding:8px 12px;background:var(--sheet)}
+.hoc-mi span{color:var(--ink)}.hoc-mi small{grid-column:1/-1;font-size:12px}
+.hoc-thbox{border:1px dashed var(--rule);border-radius:12px;padding:8px 12px;margin:6px 0 12px;background:var(--bg)}
+.hoc-thbox>summary{cursor:pointer}
+.hoc-mc textarea{width:100%}
+.hoc-rvs{max-width:720px;margin-inline:auto}
+.hoc-rvtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.hoc-rvtop .hoc-prog{flex:1 1 100%;margin:0}
+.hoc-rvnav{justify-content:space-between;margin-top:12px}
+.hoc-rvs .hoc-vcs{grid-template-columns:1fr}
+.hoc-qr{max-width:220px;background:#fff;padding:8px;border-radius:12px;margin:8px 0}.hoc-qr svg{width:100%;height:auto;display:block}
+[data-r].picked{outline:2px solid var(--ok);outline-offset:1px}
+@media (max-width:640px){.hoc-mi{grid-template-columns:1fr}.nav{overflow-x:auto;flex-wrap:nowrap}.nav a{white-space:nowrap}}`;
+  document.head.appendChild(css);
+})();
+renderHocHome = (orig => function (main) {
+  orig(main);
+  const c = hocReviewCounts(vnToday()), hero = $(".hoc-hero", main);
+  if (hero) hero.insertAdjacentHTML("afterend", `<section class="sheetcard"><h3>Ôn tập lúc rảnh</h3><p>Đến hạn hôm nay: <b class="num">${c.m}</b> thẻ lý thuyết · <b class="num">${c.v}</b> từ vựng. 5–10 phút, làm được trên điện thoại.</p><div class="row wrap"><a class="btn ghost" href="#on-tap">Mở Ôn tập</a></div></section>`);
+})(renderHocHome);
+VIEWS["hom-nay"] = renderHocHome;
+GUIDES.start.html = GUIDES.start.html.replace(/<h3>Thấy mình tiến bộ ở đâu<\/h3>/, `<h3>Cái nào hiểu, cái nào ghi vở, cái nào học thuộc</h3>
+<ul><li><b>Cần hiểu để áp dụng</b>: các bước làm của từng dạng bài. Không cần thuộc từng chữ; hiểu rồi dùng ngay ở Luyện nhanh và bài thật.</li>
+<li><b>Ghi vào vở</b>: mỗi bài một trang: ngày · tên bài · quy tắc bằng lời của bạn · 1 lỗi của bạn → câu đã sửa. Tự viết tay giúp nhớ và là sổ để xem lại trước kỳ thi. Mỗi bước Học ghi rõ cần chép gì.</li>
+<li><b>Học thuộc</b>: những gì phải bật ra ngay khi thi: khung câu Writing, câu mở đầu Speaking, từ báo hiệu, quy tắc ngữ pháp, từ vựng. Mỗi bước Học liệt kê các thẻ này; trang tự nhắc lại theo lịch (ngày mai, 3 ngày, 1 tuần, 2 tuần, 1 tháng). Cách học: đọc to 3 lần, che đi, tự nói hoặc gõ lại.</li>
+<li><b>Ôn tập lúc rảnh</b> (menu Ôn tập): 5–10 phút trên điện thoại khi đi làm. Bật Đồng bộ ở Cài đặt để laptop và điện thoại chung tiến độ.</li></ul>
+<h3>Thấy mình tiến bộ ở đâu</h3>`);
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
