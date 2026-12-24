@@ -13455,6 +13455,7 @@ function renderHocReview(main) {
     <p class="small ${sy.on ? "okt" : "muted"}">${sy.on ? `Đang đồng bộ giữa các máy · lần cuối ${esc(sy.when)}` : `Dữ liệu ôn tập đang ở riêng máy này. Muốn ôn trên điện thoại hay máy ở chỗ làm mà vẫn chung tiến độ: <a href="#cai-dat">bật Đồng bộ</a> (1 lần, khoảng 2 phút).`}</p></section>
     <div data-rv></div>
     <details class="sheetcard"><summary><b>Sổ học thuộc</b>: toàn bộ thẻ của các bài đã tới ngày học</summary><div data-book></div></details>`;
+  HOC_RV = { root: $(".hoc-rvhome", main) };
   $$("[data-go]", main).forEach(b => b.onclick = () => hocReviewRun($("[data-rv]", main), +b.dataset.go));
   const det = $("details", main);
   det.addEventListener("toggle", () => {
@@ -13673,6 +13674,629 @@ GUIDES.start.html = GUIDES.start.html.replace(/<h3>Thấy mình tiến bộ ở 
 <li><b>Học thuộc</b>: những gì phải bật ra ngay khi thi: khung câu Writing, câu mở đầu Speaking, từ báo hiệu, quy tắc ngữ pháp, từ vựng. Mỗi bước Học liệt kê các thẻ này; trang tự nhắc lại theo lịch (ngày mai, 3 ngày, 1 tuần, 2 tuần, 1 tháng). Cách học: đọc to 3 lần, che đi, tự nói hoặc gõ lại.</li>
 <li><b>Ôn tập lúc rảnh</b> (menu Ôn tập): 5–10 phút trên điện thoại khi đi làm. Bật Đồng bộ ở Cài đặt để laptop và điện thoại chung tiến độ.</li></ul>
 <h3>Thấy mình tiến bộ ở đâu</h3>`);
+
+/* ===================================================================
+   Phần 4: gặp từ lạ, dạng đề lạ vẫn đoán được; dịch tiếng Việt ngay khi cần.
+   - Bôi đen hoặc nhấp đúp một từ ở bất kỳ đâu → đoán trước (có gợi ý tiền tố, hậu tố) → nghĩa đúng trong câu.
+   - Bôi đen một câu → bản dịch tiếng Việt + cụm khó.
+   - Bài đọc, đề bài, bài mẫu, lời bài nghe có nút “Tiếng Việt”.
+   - Thứ Bảy có bước “Gặp cái lạ”: đoán từ lạ + một dạng đề lạ. Cẩm nang có bài “Gặp từ lạ, dạng đề lạ”.
+   =================================================================== */
+
+/* ---------- Bộ nhớ đệm bản dịch ---------- */
+function hocHash(s) { let h = 5381; s = String(s); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+const TR_KEY = "ta.tr";
+function trGet(k) { try { const m = JSON.parse(localStorage.getItem(TR_KEY) || "{}"); return m[k] || null; } catch (e) { return null; } }
+function trSet(k, v) { try { const m = JSON.parse(localStorage.getItem(TR_KEY) || "{}"); m[k] = v; const ks = Object.keys(m); if (ks.length > 800) ks.slice(0, ks.length - 800).forEach(x => delete m[x]); localStorage.setItem(TR_KEY, JSON.stringify(m)); } catch (e) { } }
+
+/* ---------- Gợi ý đoán nghĩa từ cấu tạo từ (không cần AI) ---------- */
+const HOC_PRE = [["counter", "chống lại, ngược"], ["inter", "giữa, liên"], ["multi", "nhiều"], ["trans", "xuyên qua, chuyển"], ["under", "dưới, thiếu, chưa đủ"], ["over", "quá mức, trên"], ["anti", "chống"], ["post", "sau"], ["auto", "tự"], ["tele", "xa"], ["mis", "sai"], ["dis", "không, ngược lại"], ["non", "không"], ["mal", "xấu, sai"], ["sub", "dưới, phụ"], ["un", "không"], ["ir", "không"], ["il", "không"], ["im", "không"]];
+const HOC_SUF = [["ization", "danh từ: quá trình làm cho …"], ["ation", "danh từ: hành động, quá trình"], ["tion", "danh từ: hành động, quá trình"], ["sion", "danh từ"], ["ment", "danh từ: kết quả, hành động"], ["ness", "danh từ: tính chất"], ["ity", "danh từ: tính chất"], ["ance", "danh từ"], ["ence", "danh từ"], ["ship", "danh từ: quan hệ, địa vị"], ["ism", "danh từ: chủ nghĩa, học thuyết"], ["ist", "người (làm/theo …)"], ["ian", "người"], ["able", "tính từ: có thể … được"], ["ible", "tính từ: có thể … được"], ["less", "tính từ: không có …"], ["ful", "tính từ: đầy …, có …"], ["ous", "tính từ"], ["ive", "tính từ: có tính …"], ["ical", "tính từ"], ["al", "tính từ: thuộc về …"], ["ic", "tính từ"], ["ize", "động từ: làm cho …"], ["ise", "động từ: làm cho …"], ["ify", "động từ: làm cho …"], ["ate", "động từ (hoặc tính từ)"], ["en", "động từ: làm cho …"], ["ly", "trạng từ: một cách …"], ["er", "người/vật làm … (hoặc: hơn)"], ["or", "người/vật làm …"]];
+function hocWordParts(w) {
+  w = String(w || "").toLowerCase().replace(/[^a-z\-]/g, ""); const out = [];
+  if (w.length < 6) return out;
+  const p = HOC_PRE.find(([x]) => w.startsWith(x) && w.length - x.length >= (x.length <= 3 ? 6 : 4)); if (p) out.push(`nếu ${p[0]}- là tiền tố: ${p[1]}`);
+  const s = HOC_SUF.find(([x]) => w.endsWith(x) && w.length - x.length >= 3 && !["er", "or", "al", "en", "ic", "ate", "ly"].includes(x) || (["al", "ly", "ic"].includes(x) && w.endsWith(x) && w.length >= 8)); if (s) out.push(`đuôi -${s[0]}: ${s[1]}`);
+  return out;
+}
+
+/* ---------- Lấy câu chứa từ được chọn ---------- */
+function hocSentenceAround(range) {
+  try {
+    let node = range.startContainer, blk = node.nodeType === 3 ? node.parentElement : node;
+    while (blk && !/^(P|DIV|LI|ARTICLE|SECTION|TD|BLOCKQUOTE|LABEL|SPAN)$/.test(blk.tagName)) blk = blk.parentElement;
+    while (blk && blk.tagName === "SPAN" && blk.parentElement && (blk.textContent || "").length < 40) blk = blk.parentElement;
+    const full = (blk ? blk.textContent : "").replace(/\s+/g, " ");
+    const sel = range.toString().trim(); const i = full.indexOf(sel); if (i < 0) return sel;
+    const st = Math.max(full.lastIndexOf(". ", i), full.lastIndexOf("? ", i), full.lastIndexOf("! ", i)) + 1;
+    const ends = [". ", "? ", "! "].map(x => full.indexOf(x, i + sel.length)).filter(x => x >= 0), en = ends.length ? Math.min(...ends) + 1 : full.length;
+    return full.slice(st, en).trim().slice(0, 400);
+  } catch (e) { return ""; }
+}
+
+/* ---------- AI dịch ---------- */
+async function hocLookupWord(word, sent) {
+  const k = "w:" + word.toLowerCase() + "|" + hocHash(sent || ""), c = trGet(k); if (c) return c;
+  const j = await SAMPLE.json(`You help a Vietnamese IELTS learner (band 5) understand an English word IN CONTEXT.
+Word or phrase: "${word}"
+Sentence: "${sent || word}"
+Reply with ONLY JSON:
+{"word":"${word}","base":"dictionary form","pos":"noun / verb / adjective / adverb / phrase","ipa":"British IPA","vi":"nghĩa tiếng Việt ĐÚNG TRONG CÂU NÀY, ngắn gọn","more":"1–2 nghĩa phổ biến khác (tiếng Việt), hoặc rỗng","parts":"phân tích tiền tố / gốc / hậu tố bằng tiếng Việt nếu có ích, hoặc rỗng","clue":"chữ nào trong câu giúp đoán nghĩa (định nghĩa, ví dụ, đối lập, nguyên nhân–kết quả), bằng tiếng Việt, hoặc rỗng","ex":"một câu ví dụ tiếng Anh khác, ngắn, kiểu IELTS","ex_vi":"dịch câu ví dụ","sent_vi":"dịch cả câu gốc sang tiếng Việt tự nhiên"}`, { modelTier: "quick" });
+  if (!j || !j.vi) throw { code: "invalid_json" };
+  trSet(k, j); return j;
+}
+async function hocTranslate(texts) {
+  const k = "p:" + hocHash(texts.join("\u0001")), c = trGet(k); if (c) return c;
+  const j = await SAMPLE.json(`Dịch sang tiếng Việt cho người học IELTS (khoảng band 5): tự nhiên, sát nghĩa, giữ nguyên số liệu và tên riêng. Dịch từng đoạn, đúng thứ tự, đúng số đoạn.
+Các đoạn (JSON): ${JSON.stringify(texts)}
+Reply with ONLY JSON: {"vi":["bản dịch đoạn 1", "..."],"notes":[{"en":"cụm từ khó hoặc collocation trong bài","vi":"nghĩa"}]}  (notes: tối đa 6 cụm đáng học nhất)`, { modelTier: "quick" });
+  if (!j || !Array.isArray(j.vi)) throw { code: "invalid_json" };
+  trSet(k, j); return j;
+}
+
+/* ---------- Bảng tra: đoán trước rồi xem nghĩa ---------- */
+let TRP = null;
+function hocTrClose() { if (TRP) { TRP.remove(); TRP = null; } }
+function hocTrPlace(box, rect) {
+  const vw = window.innerWidth, vh = window.innerHeight, narrow = vw < 640;
+  if (narrow || !rect) { box.classList.add("dock"); return; }
+  const w = Math.min(420, vw - 24); box.style.width = w + "px";
+  let left = Math.min(Math.max(12, rect.left), vw - w - 12), top = rect.bottom + 8;
+  if (top + 320 > vh) top = Math.max(12, rect.top - 8 - Math.min(360, box.offsetHeight || 300));
+  box.style.left = left + "px"; box.style.top = top + "px";
+}
+function hocTrWord(word, sent, rect) {
+  hocTrClose();
+  word = word.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "");
+  if (!word) return;
+  const box = document.createElement("div"); box.className = "hoc-trp"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Tra từ");
+  const guessFirst = lsg("ta.guess", true), parts = hocWordParts(word), inTest = hocInTest();
+  box.innerHTML = `<div class="hoc-trh"><b class="en">${esc(word)}</b><button class="btn ghost sm" type="button" data-say>Nghe</button><button class="btn ghost sm icon" type="button" data-x aria-label="Đóng">×</button></div>
+    ${sent && sent !== word ? `<p class="small en muted hoc-trs">${esc(sent).replace(new RegExp("\\b(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")\\b", "i"), "<mark>$1</mark>")}</p>` : ""}
+    <div data-guess ${guessFirst ? "" : "hidden"}>
+      <p class="small"><b>Đoán trước${inTest ? " (đang làm bài: cứ đoán, lúc thi không có từ điển)" : ""}:</b> nhìn cấu tạo từ và chữ xung quanh.</p>
+      ${parts.length ? `<ul class="hoc-ol small">${parts.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="small muted">Gợi ý: tìm định nghĩa (which means, i.e., dấu phẩy), ví dụ (such as), đối lập (but, unlike, instead of), nguyên nhân–kết quả (because, so) quanh từ này.</p>`}
+      <div class="row hoc-vin"><input class="inp" data-g placeholder="Bạn đoán nghĩa là…" autocomplete="off"><button class="btn primary sm" type="button" data-see>Xem nghĩa</button></div>
+      <button class="btn ghost sm" type="button" data-skip>Không đoán, xem luôn</button>
+    </div>
+    <div data-res ${guessFirst ? "hidden" : ""}>${thinkingHTML("Đang tra…")}</div>`;
+  document.body.appendChild(box); TRP = box; hocTrPlace(box, rect);
+  $("[data-x]", box).onclick = hocTrClose; $("[data-say]", box).onclick = () => hocSay(word);
+  let data = null, err = null, want = !guessFirst, typed = "";
+  const show = () => {
+    const res = $("[data-res]", box); res.hidden = false; $("[data-guess]", box).hidden = true;
+    if (err) { res.innerHTML = `<p class="badt small">${esc(aiError(err))}</p>${!GEMINI.key() ? `<p class="small"><a href="#hom-nay">Kết nối Gemini</a> để tra nghĩa đúng trong câu.</p>` : ""}<p class="small"><a href="https://translate.google.com/?sl=en&tl=vi&text=${encodeURIComponent(word)}" target="_blank" rel="noopener">Mở Google Dịch</a></p>`; return; }
+    if (!data) { res.innerHTML = thinkingHTML("Đang tra…"); return; }
+    const close = typed ? hocMeanOK(typed, data.vi) : null;
+    res.innerHTML = `${typed ? `<div class="note ${close ? "good" : "warn"} small">Bạn đoán: “${esc(typed)}” · ${close ? "đúng hướng, giỏi lắm!" : "chưa trúng, xem dấu hiệu bên dưới."}</div>` : ""}
+      <p><span class="small muted">${esc(data.pos || "")} ${data.ipa ? `· <span class="en">${esc(data.ipa)}</span>` : ""}${data.base && data.base.toLowerCase() !== word.toLowerCase() ? ` · gốc: <span class="en">${esc(data.base)}</span>` : ""}</span><br><b class="hoc-trvi">${esc(data.vi)}</b>${data.more ? `<br><span class="small muted">Nghĩa khác: ${esc(data.more)}</span>` : ""}</p>
+      ${data.parts ? `<p class="small"><b>Cấu tạo từ:</b> ${esc(data.parts)}</p>` : ""}${data.clue ? `<p class="small"><b>Dấu hiệu trong câu:</b> ${esc(data.clue)}</p>` : ""}
+      ${data.sent_vi && sent && sent !== word ? `<details class="small"><summary>Dịch cả câu</summary><p>${esc(data.sent_vi)}</p></details>` : ""}
+      ${data.ex ? `<p class="small en">${esc(data.ex)}</p>${data.ex_vi ? `<p class="small muted">${esc(data.ex_vi)}</p>` : ""}` : ""}
+      <div class="row wrap"><button class="btn primary sm" type="button" data-add>Thêm vào thẻ ôn</button><label class="small"><input type="checkbox" data-gf ${lsg("ta.guess", true) ? "checked" : ""}> Luôn đoán trước</label></div>`;
+    const add = $("[data-add]", res);
+    const h = H(), key = wkey(data.base || word);
+    if (h.vocab[key]) { add.textContent = "Đã có trong thẻ ôn"; add.disabled = true; }
+    add.onclick = () => {
+      const ex = sent && sent.toLowerCase().includes(word.toLowerCase()) ? sent.replace(new RegExp("\\b(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")\\b", "i"), "[[$1]]") : (data.ex || "");
+      h.vocab[key] = { w: data.base || word, m: data.vi, ex, box: 0, due: addDays(vnToday(), 1), t: Date.now(), src: "tra" };
+      h.looked = (h.looked || []).concat([{ w: data.base || word, vi: data.vi, d: vnToday() }]).slice(-300);
+      save(); add.textContent = "Đã thêm: ngày mai ôn lại"; add.disabled = true;
+    };
+    $("[data-gf]", res).onchange = e => lss("ta.guess", e.target.checked);
+  };
+  hocLookupWord(word, sent).then(j => { data = j; if (want) show(); }).catch(e => { err = e; if (want) show(); });
+  const go = () => { typed = $("[data-g]", box).value.trim(); want = true; show(); };
+  $("[data-see]", box).onclick = go; $("[data-skip]", box).onclick = () => { typed = ""; want = true; show(); };
+  $("[data-g]", box).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } if (e.key === "Escape") hocTrClose(); };
+  if (guessFirst) setTimeout(() => { const g = $("[data-g]", box); if (g) g.focus(); }, 30);
+}
+function hocTrSentence(text, rect) {
+  hocTrClose();
+  const box = document.createElement("div"); box.className = "hoc-trp"; box.setAttribute("role", "dialog");
+  box.innerHTML = `<div class="hoc-trh"><b>Dịch câu</b><button class="btn ghost sm" type="button" data-say>Nghe</button><button class="btn ghost sm icon" type="button" data-x aria-label="Đóng">×</button></div><p class="small en muted hoc-trs">${esc(text)}</p><div data-res>${thinkingHTML("Đang dịch…")}</div>`;
+  document.body.appendChild(box); TRP = box; hocTrPlace(box, rect);
+  $("[data-x]", box).onclick = hocTrClose; $("[data-say]", box).onclick = () => hocSay(text);
+  hocTranslate([text]).then(j => { $("[data-res]", box).innerHTML = `<p class="hoc-trvi">${esc(j.vi[0] || "")}</p>${(j.notes || []).length ? `<p class="small"><b>Cụm đáng học:</b></p><ul class="hoc-ol small">${j.notes.map(n => `<li><span class="en">${esc(n.en)}</span>: ${esc(n.vi)}</li>`).join("")}</ul>` : ""}<p class="small muted">Muốn tra một từ: nhấp đúp vào từ đó.</p>`; })
+    .catch(e => { $("[data-res]", box).innerHTML = `<p class="badt small">${esc(aiError(e))}</p><p class="small"><a href="https://translate.google.com/?sl=en&tl=vi&text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Mở Google Dịch</a></p>`; });
+}
+function hocInTest() { const s = window.getSelection && window.getSelection(); const n = s && s.anchorNode; const el = n ? (n.nodeType === 3 ? n.parentElement : n) : null; const w = el && el.closest && el.closest(".readwrap"); if (!w) return false; const sc = $(".qscore", w); return !!(sc && !sc.textContent.trim()); }
+
+/* ---------- Bôi đen / nhấp đúp ở bất kỳ đâu ---------- */
+let TRB = null, TR_T = null;
+function hocTrBtnHide() { if (TRB) { TRB.remove(); TRB = null; } }
+function hocSelInfo() {
+  const s = window.getSelection && window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return null;
+  const text = s.toString().replace(/\s+/g, " ").trim(); if (!text || text.length > 700 || !/[A-Za-z]{2}/.test(text)) return null;
+  const r = s.getRangeAt(0), el = r.commonAncestorContainer.nodeType === 3 ? r.commonAncestorContainer.parentElement : r.commonAncestorContainer;
+  if (!el || !el.closest || el.closest("input,textarea,.hoc-trp,.hoc-trbtn,button,select") || !el.closest("#main,#sheetBody")) return null;
+  if (/[À-ỹ]/.test(text) && !/^[\x00-\x7F’'“”–—…]+$/.test(text) && text.replace(/[^A-Za-z]/g, "").length < text.length * 0.5) return null;
+  return { text, range: r, rect: r.getBoundingClientRect() };
+}
+function hocTrOpen(info) {
+  hocTrBtnHide();
+  const words = info.text.split(" ").length;
+  if (words <= 4 && info.text.length <= 40) hocTrWord(info.text, hocSentenceAround(info.range), info.rect);
+  else hocTrSentence(info.text, info.rect);
+}
+function hocTrBtnShow(info) {
+  hocTrBtnHide();
+  const b = document.createElement("button"); b.type = "button"; b.className = "hoc-trbtn"; b.textContent = info.text.split(" ").length <= 4 ? "Tra từ" : "Dịch câu";
+  document.body.appendChild(b); TRB = b;
+  const x = Math.min(window.innerWidth - b.offsetWidth - 8, Math.max(8, info.rect.left)), y = info.rect.bottom + 6 + (window.innerWidth < 640 ? 30 : 0);
+  b.style.left = x + "px"; b.style.top = Math.min(window.innerHeight - 44, y) + "px";
+  b.onmousedown = e => e.preventDefault();
+  b.onclick = () => hocTrOpen(info);
+}
+document.addEventListener("dblclick", e => { if (e.target.closest && e.target.closest("button,input,textarea,select,.hoc-trp")) return; setTimeout(() => { const i = hocSelInfo(); if (i && i.text.split(" ").length <= 3) hocTrOpen(i); }, 10); });
+document.addEventListener("mouseup", e => { if (e.target.closest && e.target.closest(".hoc-trp,.hoc-trbtn")) return; setTimeout(() => { const i = hocSelInfo(); if (i && !TRP) hocTrBtnShow(i); else if (!i) hocTrBtnHide(); }, 20); });
+document.addEventListener("selectionchange", () => { clearTimeout(TR_T); TR_T = setTimeout(() => { if (!("ontouchstart" in window)) return; const i = hocSelInfo(); if (i && !TRP) hocTrBtnShow(i); else if (!i) hocTrBtnHide(); }, 450); });
+document.addEventListener("mousedown", e => { if (TRP && !TRP.contains(e.target) && !(TRB && TRB.contains(e.target))) hocTrClose(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { hocTrClose(); hocTrBtnHide(); } });
+window.addEventListener("scroll", () => hocTrBtnHide(), { passive: true });
+
+/* ---------- Nút “Tiếng Việt” cho bài đọc, đề bài, bài mẫu, lời bài nghe ---------- */
+const TR_SEL = "article.passage:not(.mytext), div.passage.en, .prompt, .transcript, div.en.pre, .callout.en.pre";
+function hocTxt(n) { const c = n.cloneNode(true); c.querySelectorAll(".hoc-trbar,.hoc-vi").forEach(x => x.remove()); return c.textContent.replace(/\s+/g, " ").trim(); }
+function hocParas(el) {
+  if (el.matches(".prompt")) return [...el.querySelectorAll("p.en, .examq")].filter(p => p.textContent.trim().length > 8);
+  const ps = [...el.querySelectorAll(":scope > p")].filter(p => p.textContent.trim().length > 15);
+  return ps.length ? ps : [el];
+}
+function hocAddTrBar(el) {
+  if (el.dataset.trbar) return; if (el.closest(".hoc-trp")) return;
+  const txt = el.textContent.trim(); if (txt.length < 30 || !/[A-Za-z]{3}/.test(txt)) return;
+  el.dataset.trbar = 1;
+  const bar = document.createElement("div"); bar.className = "hoc-trbar";
+  bar.innerHTML = `<button class="btn ghost sm" type="button" data-vi>Tiếng Việt</button><span class="small muted">Tra từ: nhấp đúp vào từ · Dịch câu: bôi đen câu</span>`;
+  if (el.matches(".prompt")) el.appendChild(bar); else el.prepend(bar);
+  const b = $("[data-vi]", bar);
+  let shown = false, warned = false;
+  b.onclick = async () => {
+    const paras = hocParas(el);
+    if (shown) { const vs = document.querySelectorAll(".hoc-vi[data-for='" + el.dataset.trbar + "']"); const hide = !vs[0] || !vs[0].hidden; vs.forEach(x => x.hidden = hide); b.textContent = hide ? "Tiếng Việt" : "Ẩn tiếng Việt"; return; }
+    const w = el.closest(".readwrap"), sc = w && $(".qscore", w);
+    if (sc && !sc.textContent.trim() && !warned) { warned = true; bar.insertAdjacentHTML("beforeend", `<span class="small warnt" data-w> Đang làm bài: nên làm xong rồi xem bản dịch (lúc thi không có tiếng Việt). Bấm lại để vẫn xem.</span>`); return; }
+    const ww = $("[data-w]", bar); if (ww) ww.remove();
+    b.disabled = true; b.textContent = "Đang dịch…";
+    try {
+      const j = await hocTranslate(paras.map(p => hocTxt(p)));
+      const id = el.dataset.trbar = String(Date.now() % 1e9);
+      paras.forEach((p, i) => { const v = document.createElement("div"); v.className = "hoc-vi"; v.dataset.for = id; v.textContent = j.vi[i] || ""; p.after(v); });
+      if ((j.notes || []).length) { const n = document.createElement("div"); n.className = "hoc-vi hoc-vinotes"; n.dataset.for = id; n.innerHTML = `<b>Cụm đáng học:</b> ${j.notes.map(x => `<span class="en">${esc(x.en)}</span> = ${esc(x.vi)}`).join(" · ")}`; (paras[paras.length - 1] === el ? el : paras[paras.length - 1]).after(n); }
+      shown = true; b.textContent = "Ẩn tiếng Việt";
+    } catch (e) { b.textContent = "Tiếng Việt"; bar.insertAdjacentHTML("beforeend", `<span class="small badt"> ${esc(aiError(e))}</span>`); }
+    b.disabled = false;
+  };
+}
+const TR_OBS = new MutationObserver(() => { clearTimeout(TR_OBS.t); TR_OBS.t = setTimeout(() => { document.querySelectorAll(TR_SEL).forEach(el => { if (el.closest("#main,#sheetBody")) hocAddTrBar(el); }); }, 120); });
+TR_OBS.observe(document.body, { childList: true, subtree: true });
+
+/* ---------- Gặp cái lạ: đoán từ lạ + một dạng đề lạ ---------- */
+HOC_TH.guess = {
+  hieu: ["Từ lạ: đừng dừng lại. Đọc hết câu, đoán loại từ (danh, động, tính từ) theo vị trí và đuôi từ.", "Tách cấu tạo từ: tiền tố (un-, dis-, mis-, over-, under-, re-, pre-) + gốc + hậu tố (-tion, -able, -ive, -ize, -ly).", "Tìm dấu hiệu quanh từ: định nghĩa (which means, i.e., dấu phẩy, dấu ngoặc), ví dụ (such as, for example), đối lập (but, unlike, instead of, whereas), nguyên nhân–kết quả (because, so, as a result).", "Chỉ cần nghĩa đủ dùng (tích cực hay tiêu cực, tăng hay giảm) để trả lời câu hỏi, không cần nghĩa chính xác.", "Dạng đề lạ: đọc kỹ yêu cầu: điền gì (chữ cái, số, từ trong bài), tối đa mấy từ, có theo thứ tự không, một lựa chọn dùng được mấy lần. Rồi quy về dạng quen: hỏi thông tin thì scan, hỏi ý chính thì skim, hỏi ý kiến thì làm như YES/NO/NOT GIVEN.", "Không bao giờ để trống: không biết thì đoán."],
+  vo: ["Kẻ bảng tiền tố và hậu tố (trong phần Học thuộc), mỗi cái thêm 1 ví dụ bạn gặp.", "Mỗi tuần chép 3 từ lạ bạn đoán đúng nhờ ngữ cảnh, kèm câu chứa nó."],
+  thuoc: [{ f: "un-, in-, im-, ir-, il-, dis-, non- nghĩa là?", b: "không" }, { f: "mis-, mal- nghĩa là?", b: "sai, xấu" }, { f: "over- / under-", b: "quá mức / thiếu, dưới mức" }, { f: "re- / pre- / post-", b: "lại / trước / sau" }, { f: "Hậu tố danh từ", b: "-tion, -ment, -ness, -ity, -ance/-ence" }, { f: "Hậu tố tính từ", b: "-able/-ible (có thể … được), -ive, -ous, -al, -ful, -less (không có)" }, { f: "Hậu tố động từ", b: "-ize/-ise, -ify, -en" }, { f: "4 loại dấu hiệu đoán nghĩa từ ngữ cảnh", b: "định nghĩa · ví dụ · đối lập · nguyên nhân–kết quả" }, { f: "Gặp dạng đề lạ: 4 câu tự hỏi", b: "Điền gì? Tối đa mấy từ? Có theo thứ tự không? Lựa chọn dùng mấy lần?" }]
+};
+const HOC_GUESS_STATIC = [
+  { q: "The new policy had an [[unprecedented]] effect on house prices: nothing like it had happened before.\nTừ [[…]] nghĩa gần nhất là?", o: ["chưa từng có", "được dự đoán trước", "rất nhỏ"], a: "chưa từng có", why: "un- = không; precedent = tiền lệ. Vế sau “nothing like it had happened before” xác nhận." },
+  { q: "Many rural schools are [[underfunded]], so they lack basic equipment.\nTừ [[…]] nghĩa gần nhất là?", o: ["thiếu kinh phí", "được tài trợ nhiều", "quá đông học sinh"], a: "thiếu kinh phí", why: "under- = thiếu; fund = tiền. “so they lack basic equipment” là kết quả." },
+  { q: "The damage may be [[irreversible]]: once the coral dies, it rarely grows back.\nTừ [[…]] nghĩa gần nhất là?", o: ["không thể đảo ngược", "dễ sửa chữa", "chỉ tạm thời"], a: "không thể đảo ngược", why: "ir- = không; reverse = đảo ngược; -ible = có thể. Vế sau giải thích." },
+  { q: "Unlike her talkative brother, Mai is rather [[reticent]] in class.\nTừ [[…]] nghĩa gần nhất là?", o: ["ít nói, kín đáo", "hay nói", "chăm chỉ"], a: "ít nói, kín đáo", why: "Đối lập: “Unlike her talkative brother” → nghĩa ngược với hay nói." },
+  { q: "[[Deforestation]], the clearing of large areas of trees, threatens many species.\nTừ [[…]] nghĩa gần nhất là?", o: ["phá rừng", "trồng rừng", "săn bắn"], a: "phá rừng", why: "Định nghĩa ngay sau dấu phẩy: “the clearing of large areas of trees”. de- = bỏ đi; forest = rừng." },
+  { q: "The city's population is expected to [[burgeon]], rising from 2 to 5 million by 2040.\nTừ [[…]] nghĩa gần nhất là?", o: ["tăng nhanh", "giảm dần", "giữ nguyên"], a: "tăng nhanh", why: "Số liệu ngay sau: từ 2 lên 5 triệu → tăng nhanh." },
+  { q: "[[Malnutrition]], caused by a lack of healthy food, affects millions of children.\nTừ [[…]] nghĩa gần nhất là?", o: ["suy dinh dưỡng", "béo phì", "ngộ độc"], a: "suy dinh dưỡng", why: "mal- = xấu, sai; nutrition = dinh dưỡng; “caused by a lack of healthy food”." },
+  { q: "Some medicines can [[exacerbate]] the symptoms instead of relieving them.\nTừ [[…]] nghĩa gần nhất là?", o: ["làm trầm trọng thêm", "làm dịu đi", "chữa khỏi"], a: "làm trầm trọng thêm", why: "Đối lập: “instead of relieving them” → ngược với làm dịu." },
+  { q: "Researchers found a [[correlation]] between sleep and exam results: students who slept more tended to score higher.\nTừ [[…]] nghĩa gần nhất là?", o: ["mối tương quan", "sự khác biệt", "lý do chắc chắn"], a: "mối tương quan", why: "co(r)- = cùng; relation = quan hệ. Vế sau tả hai thứ thay đổi cùng nhau." },
+  { q: "Many species are [[endemic]] to Madagascar; they are found nowhere else on Earth.\nTừ [[…]] nghĩa gần nhất là?", o: ["chỉ có ở một nơi", "đã tuyệt chủng", "di cư theo mùa"], a: "chỉ có ở một nơi", why: "Vế sau giải thích: “found nowhere else on Earth”." },
+  { q: "The museum is fully [[accessible]] to wheelchair users, with ramps at every entrance.\nTừ [[…]] nghĩa gần nhất là?", o: ["có thể vào được, tiếp cận được", "đắt tiền", "đóng cửa"], a: "có thể vào được, tiếp cận được", why: "access = lối vào; -ible = có thể. “ramps at every entrance” là ví dụ." },
+  { q: "The two theories are not contradictory; in fact, they [[complement]] each other.\nTừ [[…]] nghĩa gần nhất là?", o: ["bổ sung cho nhau", "mâu thuẫn nhau", "khen ngợi nhau"], a: "bổ sung cho nhau", why: "“not contradictory; in fact” → nghĩa tích cực, hợp nhau. (compliment = khen, khác chính tả.)" }
+];
+const HOC_ODD_FORMATS = ["flow-chart completion (NO MORE THAN TWO WORDS from the passage)", "table completion (ONE WORD AND/OR A NUMBER)", "classification: match each statement to category A, B or C (letters may be used more than once)", "Choose TWO letters A–E (two correct answers for one question)", "diagram labelling (ONE WORD ONLY)", "summary completion using a box of words A–H (more words than gaps)", "matching sentence beginnings with people A–C", "short-answer questions (NO MORE THAN THREE WORDS)"];
+const HOC_ODD_STATIC = { format: "Flow-chart completion", instructions: "Complete the flow-chart below. Choose NO MORE THAN TWO WORDS from the passage for each answer.", text: "Recycling glass bottles begins when they are collected from households and taken to a sorting centre. There, the bottles are separated by colour, because clear and coloured glass cannot be mixed. Next, the glass is crushed into small pieces called cullet. The cullet is then melted in a furnace at about 1,500°C, and the liquid glass is finally poured into moulds to make new bottles.",
+  qs: [{ q: "Đề yêu cầu bạn điền gì?", o: ["Chữ cái A–F", "Từ lấy trong bài", "Số thứ tự đoạn"], a: "Từ lấy trong bài", why: "“Choose … from the passage”: lấy từ trong bài." }, { q: "Mỗi chỗ trống được tối đa mấy từ?", o: ["Một từ", "Hai từ", "Ba từ"], a: "Hai từ", why: "“NO MORE THAN TWO WORDS”." },
+    { q: "Bottles collected from homes → taken to a ___", o: [], a: "sorting centre/sorting center", why: "“taken to a sorting centre”." }, { q: "Bottles separated by ___", o: [], a: "colour/color", why: "“separated by colour”." }, { q: "Glass crushed into small pieces called ___", o: [], a: "cullet", why: "“small pieces called cullet”." }, { q: "Melted in a ___ at about 1,500°C", o: [], a: "furnace", why: "“melted in a furnace”." }] };
+function hocGuessPrompt(n, topic) { return `Write ${n} items that train guessing the meaning of UNKNOWN English words. Each item: one natural academic sentence (IELTS topic "${topic}") containing ONE less common word (C1–C2, unlikely to be known by a band-5 learner) inside [[double brackets]], whose meaning CAN be guessed from word parts (prefix, root, suffix) or from a context clue in the same sentence (definition, example, contrast, cause–result). Vary the clue types. "q" = the sentence (keep the [[ ]]) + "\\nTừ [[…]] nghĩa gần nhất là?"; "o" = 3 short Vietnamese meanings (one right, two plausible); "a" copied exactly from "o"; "why" IN VIETNAMESE names the clue (which word part, or which words in the sentence). Check every answer twice.
+Reply with ONLY JSON: {"items":[{"q":"…","o":["…"],"a":"…","why":"…"}]}`; }
+function hocOddPrompt(fmt, topic) { return `Create ONE short IELTS Academic Reading task in this less common format: "${fmt}". Topic: "${topic}". The learner is about band 5.
+Reply with ONLY JSON: {"format":"short name","instructions":"the exact exam-style instructions in English, including the word limit or letter rule","text":"a 120–160 word passage (for formats with a box of words or categories, put the box or category list at the end of the text after a blank line)","qs":[…]}
+"qs": first 2 items IN VIETNAMESE that check the learner understood the instructions (e.g. what to write, how many words or letters, whether a letter can be used twice), each with "o" = 3 Vietnamese options; then 3–4 real items in this format, written as they would appear in the exam. For completion or short-answer items "o" = [] and "a" = the exact accepted words from the passage (use "/" between accepted variants); for letter items "o" = the letters or options. Every item has "why" IN VIETNAMESE quoting the passage. Check answers twice.`; }
+function hocQA(el, qs, st, key) {
+  st.a = st.a || {};
+  el.innerHTML = qs.map((q, i) => `<div class="hoc-q" data-i="${i}"><p><b class="num">${i + 1}.</b> <span class="hoc-pre">${mkHTML(q.q)}</span></p>${(q.o || []).length ? `<div class="hoc-opts">${q.o.map((o, j) => `<button type="button" class="hoc-opt" data-o="${j}">${esc(o)}</button>`).join("")}</div>` : `<div class="row hoc-vin"><input class="inp en" data-in placeholder="Gõ câu trả lời" autocomplete="off"><button class="btn ghost sm" type="button" data-sub>Kiểm tra</button></div>`}<div data-fb></div></div>`).join("");
+  const judge = (box, q, i, ans) => {
+    const ok = (q.o || []).length ? keyMatch(String(q.a), String(ans)) || norm(ans) === norm(q.a) : keyMatch(String(q.a), String(ans));
+    if (st.a[i] == null) { st.a[i] = ans; hocTally(key, ok); save(); }
+    $$("[data-o]", box).forEach(b => { b.disabled = true; const t = q.o[+b.dataset.o]; b.classList.toggle("on", keyMatch(String(q.a), t) || norm(t) === norm(q.a)); b.classList.toggle("bad", t === ans && !ok); });
+    const inp = $("[data-in]", box); if (inp) { inp.value = ans; inp.disabled = true; $("[data-sub]", box).disabled = true; }
+    $("[data-fb]", box).innerHTML = `<div class="note ${ok ? "good" : "err"}"><b>${ok ? "Đúng." : `Đáp án: ${esc(String(q.a).split("/")[0])}.`}</b> ${esc(q.why || "")}</div>`;
+  };
+  qs.forEach((q, i) => {
+    const box = $(`.hoc-q[data-i="${i}"]`, el);
+    if (st.a[i] != null) judge(box, q, i, st.a[i]);
+    $$("[data-o]", box).forEach(b => b.onclick = () => judge(box, q, i, q.o[+b.dataset.o]));
+    const sb = $("[data-sub]", box); if (sb) { const go = () => { const v = $("[data-in]", box).value.trim(); if (v) judge(box, q, i, v); }; sb.onclick = go; $("[data-in]", box).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } }; }
+  });
+}
+async function hocStrange(el, ctx, opt = {}) {
+  const P = ctx.P, day = ctx.day, sid = opt.sid || ctx.s.id; day.la = day.la || {};
+  const st = day.la[sid] = day.la[sid] || { g: {}, o: { a: {} } };
+  hocMemoRegister(hocTheory({ skill: "X", g: null, key: "guess", name: "Gặp cái lạ" }), P.d);
+  const T = { key: "guess", hieu: HOC_TH.guess.hieu, vo: HOC_TH.guess.vo, thuoc: HOC_TH.guess.thuoc };
+  el.innerHTML = `<details class="hoc-thbox" open><summary><b>Cách đoán khi gặp cái lạ</b> (đọc trước khi làm)</summary>${hocTheoryHTML(T, { vo: false, thuoc: false, hieuTitle: "Các bước" })}</details>
+    <h4>Phần 1: đoán nghĩa 6 từ lạ</h4><p class="small muted">Đây là những từ khó bạn chưa học. Đừng tra: đoán từ cấu tạo từ và chữ xung quanh.</p><div data-g1>${thinkingHTML("Đang soạn câu…")}</div>
+    <h4>Phần 2: một dạng đề lạ</h4><div data-g2>${thinkingHTML("Đang soạn đề…")}</div>`;
+  const cid = opt.fresh ? null : `hocla-${P.d}-${sid}`;
+  let D = null; if (cid) { try { D = await getDoc(cid); } catch (e) { } }
+  if (!D || !D.words) {
+    D = { kind: "hocla", words: null, odd: null };
+    if (GEMINI.key()) {
+      const fmt = HOC_ODD_FORMATS[(P.wk.w + (opt.fresh ? Math.floor(Math.random() * 8) : 0)) % HOC_ODD_FORMATS.length];
+      const [a, b] = await Promise.allSettled([SAMPLE.json(hocGuessPrompt(6, P.wk.topic), { cache: false }), SAMPLE.json(hocOddPrompt(fmt, P.wk.topic), { cache: false })]);
+      if (a.status === "fulfilled") { const it = hocNormItems((a.value || {}).items || a.value); if (it.length >= 4) D.words = it.map(x => Object.assign({}, x, { a: x.o[x.a] })); }
+      if (b.status === "fulfilled" && b.value && b.value.text && Array.isArray(b.value.qs) && b.value.qs.length >= 3) D.odd = b.value;
+    }
+    if (!D.words) { const s = HOC_GUESS_STATIC.slice(), seed = (P.wk.w * 7) % s.length; D.words = s.slice(seed).concat(s.slice(0, seed)).slice(0, 6); D.fb = true; }
+    if (!D.odd) { D.odd = HOC_ODD_STATIC; D.fb = true; }
+    if (cid) putDoc(cid, D);
+  }
+  if (!document.body.contains(el)) return;
+  const g1 = $("[data-g1]", el), g2 = $("[data-g2]", el);
+  hocQA(g1, D.words, st.g, "GUESS");
+  const O = D.odd;
+  g2.innerHTML = `<p class="small muted">Dạng: <b>${esc(O.format || "")}</b>. Trước khi làm, trả lời 2 câu đầu: đề muốn gì?</p><div class="callout small en">${esc(O.instructions || "")}</div><div class="callout en hoc-pre small">${esc(O.text || "")}</div><div data-oq></div>`;
+  hocQA($("[data-oq]", g2), O.qs, st.o, "ODD");
+  if (D.fb && GEMINI.key() === "") g2.insertAdjacentHTML("beforeend", `<p class="small muted">Đang dùng bài có sẵn. Kết nối Gemini để mỗi tuần có từ lạ và dạng đề mới.</p>`);
+  st.n = D.words.length + O.qs.length; save();
+}
+hocDetect = (orig => function (P, s, day) {
+  const det = s.det || {};
+  if (det.t === "strange") { const st = ((day.la || {})[s.id]) || {}; const n = Object.keys((st.g || {}).a || {}).length + Object.keys((st.o || {}).a || {}).length; return st.n && n >= st.n ? { done: true } : { done: false, msg: `Làm hết hai phần đã (${n}/${st.n || "…"}).` }; }
+  return orig(P, s, day);
+})(hocDetect);
+hocPlan = (orig => function (d) {
+  const P = orig(d);
+  if (P.kind === "sat") {
+    P.steps = P.steps.filter(s => s.id !== "er");
+    P.steps.forEach(s => { if (s.id === "rv") s.min = 10; if (s.id === "sp") s.min = 20; });
+    const i = P.steps.findIndex(s => s.id === "wrap");
+    P.steps.splice(i < 0 ? P.steps.length : i, 0, { id: "la", kind: "quiz", min: 12, title: "Gặp cái lạ: đoán 6 từ lạ + một dạng đề lạ", why: "Lúc thi chắc chắn gặp từ chưa học và dạng đề chưa quen. Luyện đoán mỗi tuần để không hoảng.", how: "Đọc cách đoán ở trên. Phần 1: đoán nghĩa từ lạ, không tra. Phần 2: trả lời 2 câu “đề muốn gì” trước, rồi làm bài.", done: "Làm hết hai phần.", det: { t: "strange" }, render: (el, ctx) => hocStrange(el, ctx) });
+    P.minutes = P.steps.reduce((a, s) => a + (s.min || 0), 0);
+  }
+  if (P.kind === "study") {
+    const t = P.steps.find(s => s.id === "A.task" && s.L && s.L.skill === "R") || P.steps.find(s => s.id === "B.task" && s.L && s.L.skill === "R");
+    if (t) t.how = (t.how || "").replace("Không tra từ điển khi làm.", "Gặp từ lạ: nhấp đúp vào từ để đoán trước rồi xem nghĩa (đừng tra quá 5 từ). Nộp xong bấm “Tiếng Việt” trên bài để đọc bản dịch.");
+  }
+  return P;
+})(hocPlan);
+hocTheory = (orig => function (L) { if (L && L.key === "guess") return { key: "guess", title: "Gặp cái lạ", hieu: HOC_TH.guess.hieu, vo: HOC_TH.guess.vo, thuoc: HOC_TH.guess.thuoc }; return orig(L); })(hocTheory);
+
+/* Làm thêm: đoán từ lạ, dạng đề lạ */
+hocExtrasHTML = (orig => function (P) { return orig(P).replace(`<div class="hoc-extra">`, `<div class="hoc-extra"><button class="btn ghost" type="button" data-x="la">Gặp cái lạ: 6 từ lạ + 1 dạng đề lạ</button>`); })(hocExtrasHTML);
+hocOpenExtra = (orig => function (id, P) {
+  if (id !== "la") return orig(id, P);
+  const d = vnToday(), wk = P ? P.wk : hocWk(d < HOC.start ? HOC.start : d), body = openSheet("Gặp cái lạ", "Đoán từ lạ và một dạng đề lạ");
+  hocStrange(body, { P: P || { d, wk }, day: hocDay(d), s: { id: "x" + Date.now() } }, { fresh: true, sid: "x" + Date.now() });
+})(hocOpenExtra);
+
+/* Cẩm nang: Gặp từ lạ, dạng đề lạ */
+GUIDES.la = { title: "Gặp từ lạ, dạng đề lạ", html: `<p class="lead">Lúc thi chắc chắn có từ bạn chưa học và dạng câu hỏi bạn chưa gặp. Người được 7.0 cũng gặp; khác ở chỗ họ có cách đoán.</p>
+<h3>Gặp từ lạ</h3><ol>
+<li><b>Đừng dừng lại.</b> Đọc hết câu. Nhiều từ lạ không cần hiểu vẫn trả lời được câu hỏi.</li>
+<li><b>Đoán loại từ</b> theo vị trí và đuôi: sau a/the là danh từ; trước danh từ là tính từ; đuôi -ly là trạng từ.</li>
+<li><b>Tách cấu tạo từ:</b> un-/in-/im-/ir-/il-/dis-/non- = không · mis-/mal- = sai, xấu · over- = quá · under- = thiếu · re- = lại · pre- = trước · post- = sau · -tion/-ment/-ness/-ity = danh từ · -able/-ible = có thể … được · -less = không có · -ize/-ify/-en = làm cho.</li>
+<li><b>Tìm dấu hiệu quanh từ:</b> định nghĩa (which means, i.e., dấu phẩy, ngoặc) · ví dụ (such as) · đối lập (but, unlike, instead of, whereas) · nguyên nhân–kết quả (because, so, as a result).</li>
+<li><b>Chỉ cần nghĩa đủ dùng:</b> tốt hay xấu, tăng hay giảm, người hay vật.</li></ol>
+<h3>Gặp dạng đề lạ</h3><ol>
+<li>Đọc kỹ yêu cầu, tự hỏi 4 câu: <b>Điền gì?</b> (chữ cái, số, từ trong bài) · <b>Tối đa mấy từ?</b> · <b>Có theo thứ tự bài không?</b> · <b>Một lựa chọn dùng được mấy lần?</b></li>
+<li>Quy về dạng quen: hỏi thông tin → scan như điền từ; hỏi ý chính → skim như Headings; hỏi ý kiến → làm như YES/NO/NOT GIVEN; nối với người → như Matching Features.</li>
+<li>Không bao giờ để trống.</li></ol>
+<h3>Trên trang này</h3><ul>
+<li><b>Tra từ:</b> nhấp đúp vào bất kỳ từ tiếng Anh nào (điện thoại: nhấn giữ rồi bấm Tra từ). Trang cho bạn đoán trước, kèm gợi ý cấu tạo từ, rồi mới hiện nghĩa đúng trong câu. Bấm “Thêm vào thẻ ôn” để ngày mai ôn lại.</li>
+<li><b>Dịch câu:</b> bôi đen cả câu → Dịch câu.</li>
+<li><b>Bản dịch cả bài:</b> nút “Tiếng Việt” trên bài đọc, đề bài, bài mẫu, lời bài nghe. Đang làm bài thì nên làm xong rồi mới xem.</li>
+<li><b>Thứ Bảy</b> có bước “Gặp cái lạ”: 6 từ lạ + 1 dạng đề lạ mỗi tuần. Muốn thêm: Làm thêm → Gặp cái lạ.</li></ul>` };
+
+/* ---------- Giao diện ---------- */
+(function () {
+  const css = document.createElement("style");
+  css.textContent = `
+.hoc-trp{position:fixed;z-index:60;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.25);padding:12px 14px;max-height:min(70vh,520px);overflow:auto;display:flex;flex-direction:column;gap:6px}
+.hoc-trp.dock{left:8px!important;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));top:auto!important;width:auto!important;max-height:65vh}
+.hoc-trp p{margin:2px 0}
+.hoc-trh{display:flex;align-items:center;gap:8px}.hoc-trh b{font-size:18px;flex:1;min-width:0}
+.hoc-trs mark{background:var(--warn-soft);color:inherit}
+.hoc-trvi{font-size:16px}
+.hoc-trp .note{border-radius:10px;padding:6px 10px;color:var(--ink);border:0}
+.hoc-trbtn{position:fixed;z-index:59;background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:6px 14px;font:inherit;font-weight:600;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer}
+.hoc-trbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px;font-family:var(--f-body);white-space:normal}
+.prompt .hoc-trbar{margin-top:8px}
+.hoc-vi{border-left:3px solid var(--accent);background:var(--bg);color:var(--ink2);padding:6px 10px;margin:4px 0 12px;border-radius:0 8px 8px 0;font-size:.95em}
+.hoc-vinotes{border-left-color:var(--ok)}
+mark.kp{cursor:help}`;
+  document.head.appendChild(css);
+})();
+
+/* ===================================================================
+   Phần 5: từ vựng IELTS hay lặp lại phải thuộc; Listening/Reading luyện nhiều hơn;
+   Speaking/Writing mỗi ngày một chút cho bớt sợ.
+   =================================================================== */
+
+/* ---------- 3 bộ từ IELTS hay gặp (soạn riêng cho bạn) ---------- */
+/* 1. Listening: từ hay phải nghe và viết đúng chính tả (Part 1–4) */
+const CORE_SPELL = [["accommodation", "chỗ ở"], ["apartment", "căn hộ"], ["appointment", "cuộc hẹn"], ["available", "có sẵn, còn chỗ"], ["brochure", "tờ quảng cáo"], ["calendar", "lịch"], ["campus", "khuôn viên trường"], ["certificate", "chứng chỉ"], ["colleague", "đồng nghiệp"], ["committee", "ủy ban"], ["conference", "hội nghị"], ["convenient", "tiện lợi"], ["deposit", "tiền đặt cọc"], ["discount", "giảm giá"], ["dormitory", "ký túc xá"], ["emergency", "khẩn cấp"], ["entrance", "lối vào"], ["environment", "môi trường"], ["equipment", "thiết bị"], ["exhibition", "triển lãm"], ["facilities", "cơ sở vật chất"], ["February", "tháng Hai"], ["Wednesday", "thứ Tư"], ["Thursday", "thứ Năm"], ["government", "chính phủ"], ["guarantee", "bảo hành, bảo đảm"], ["insurance", "bảo hiểm"], ["journey", "chuyến đi"], ["laboratory", "phòng thí nghiệm"], ["leisure", "giải trí, thời gian rảnh"], ["library", "thư viện"], ["licence/license", "giấy phép"], ["luggage", "hành lý"], ["maintenance", "bảo trì"], ["medicine", "thuốc"], ["museum", "bảo tàng"], ["necessary", "cần thiết"], ["neighbourhood/neighborhood", "khu phố"], ["occupation", "nghề nghiệp"], ["opportunity", "cơ hội"], ["passport", "hộ chiếu"], ["pharmacy", "hiệu thuốc"], ["postcode", "mã bưu điện"], ["questionnaire", "bảng câu hỏi khảo sát"], ["receipt", "biên lai"], ["recommend", "giới thiệu, khuyên"], ["reference", "thư giới thiệu, tham khảo"], ["refund", "hoàn tiền"], ["registration", "đăng ký"], ["restaurant", "nhà hàng"], ["schedule", "lịch trình"], ["souvenir", "quà lưu niệm"], ["stadium", "sân vận động"], ["temperature", "nhiệt độ"], ["theatre/theater", "nhà hát"], ["timetable", "thời gian biểu"], ["tutorial", "buổi học nhóm nhỏ"], ["assignment", "bài tập lớn"], ["vegetarian", "người ăn chay"], ["volunteer", "tình nguyện viên"], ["workshop", "hội thảo thực hành"], ["aquarium", "thủy cung"], ["parking", "bãi đỗ xe"], ["surname", "họ"], ["address", "địa chỉ"]];
+/* 2. Reading/Listening: từ đồng nghĩa IELTS hay dùng để diễn đạt lại (paraphrase) */
+const CORE_SYN = [["approximately", "roughly, about, around", "khoảng"], ["increase", "rise, grow, go up", "tăng"], ["decrease", "decline, fall, drop", "giảm"], ["important", "crucial, essential, vital, significant", "quan trọng"], ["large", "substantial, considerable, huge", "lớn"], ["small", "minor, slight, tiny", "nhỏ"], ["show", "indicate, demonstrate, reveal", "cho thấy"], ["help", "assist, aid, support", "giúp"], ["need", "require, demand", "cần"], ["enough", "sufficient, adequate", "đủ"], ["problem", "issue, difficulty, challenge", "vấn đề"], ["reason", "cause, factor", "lý do"], ["result", "outcome, consequence, effect", "kết quả"], ["improve", "enhance, boost, upgrade", "cải thiện"], ["reduce", "cut, lower, decrease", "giảm bớt"], ["start", "begin, commence, launch", "bắt đầu"], ["finish", "complete, end, conclude", "kết thúc"], ["buy", "purchase, acquire", "mua"], ["use", "utilise, utilize, employ, apply", "sử dụng"], ["make", "create, produce, manufacture", "làm ra"], ["build", "construct, erect", "xây"], ["change", "alter, modify, transform", "thay đổi"], ["choose", "select, pick, opt for", "chọn"], ["allow", "permit, enable, let", "cho phép"], ["prevent", "stop, avoid, hinder", "ngăn chặn"], ["often", "frequently, regularly", "thường xuyên"], ["rare", "uncommon, unusual, scarce", "hiếm"], ["common", "widespread, prevalent, typical", "phổ biến"], ["job", "occupation, profession, career, employment", "công việc"], ["money", "funds, finance, capital", "tiền"], ["cost", "expense, price, fee", "chi phí"], ["cheap", "inexpensive, affordable, low-cost", "rẻ"], ["expensive", "costly, pricey, high-priced", "đắt"], ["fast", "rapid, quick, swift", "nhanh"], ["slow", "gradual, steady", "chậm"], ["main", "major, primary, principal, key", "chính"], ["whole", "entire, complete, total", "toàn bộ"], ["area", "region, zone, district", "khu vực"], ["famous", "well-known, renowned, celebrated", "nổi tiếng"], ["difficult", "challenging, demanding, hard", "khó"], ["easy", "simple, straightforward", "dễ"], ["advantage", "benefit, merit, upside", "lợi ích"], ["disadvantage", "drawback, downside, shortcoming", "bất lợi"], ["danger", "risk, threat, hazard", "nguy hiểm"], ["harmful", "damaging, detrimental, destructive", "có hại"], ["study", "research, investigate, examine", "nghiên cứu"], ["idea", "concept, notion, view", "ý tưởng"], ["think", "believe, consider, argue", "nghĩ"], ["say", "state, claim, mention, suggest", "nói, cho rằng"], ["because of", "due to, owing to, as a result of", "bởi vì"], ["however", "nevertheless, nonetheless, yet", "tuy nhiên"], ["also", "in addition, moreover, furthermore", "ngoài ra"], ["for example", "for instance, such as", "ví dụ"], ["similar", "alike, comparable, equivalent", "giống"], ["different", "distinct, diverse, varied", "khác"], ["happen", "occur, take place", "xảy ra"], ["try", "attempt, strive, endeavour", "cố gắng"], ["get", "obtain, gain, acquire", "có được"], ["give", "provide, offer, supply", "cung cấp"], ["keep", "maintain, retain, preserve", "giữ"], ["find out", "discover, learn, determine", "tìm ra"], ["deal with", "tackle, handle, address", "giải quyết"], ["go up sharply", "soar, rocket, surge", "tăng vọt"], ["go down sharply", "plummet, plunge, slump", "giảm mạnh"], ["children", "kids, youngsters, minors", "trẻ em"], ["old people", "the elderly, senior citizens, older adults", "người già"]];
+/* 3. Từ học thuật hay gặp trong bài đọc và bài viết */
+const CORE_AWL = [["analyse", "phân tích", "Scientists [[analysed]] the data from 500 schools."], ["approach", "cách tiếp cận", "A new [[approach]] to teaching maths was tested."], ["assess", "đánh giá", "Teachers [[assess]] students' progress every term."], ["assume", "cho rằng, giả định", "Many people [[assume]] that online learning is easier."], ["benefit", "lợi ích; có lợi", "Regular exercise [[benefits]] both body and mind."], ["concept", "khái niệm", "The [[concept]] of working from home is not new."], ["consist of", "gồm có", "The course [[consists of]] ten short lessons."], ["context", "bối cảnh", "Words are easier to guess in [[context]]."], ["data", "dữ liệu", "The [[data]] show a steady rise in prices."], ["define", "định nghĩa", "It is hard to [[define]] success."], ["distribute", "phân phát, phân bổ", "Food was [[distributed]] to families in need."], ["economy", "nền kinh tế", "Tourism is vital to the local [[economy]]."], ["establish", "thành lập, xác lập", "The university was [[established]] in 1911."], ["estimate", "ước tính", "It is [[estimated]] that 30% of food is wasted."], ["evidence", "bằng chứng", "There is little [[evidence]] that the policy works."], ["factor", "yếu tố", "Cost is a key [[factor]] in choosing a university."], ["finance", "tài chính; cấp vốn", "The project was [[financed]] by the government."], ["function", "chức năng", "The main [[function]] of the roots is to absorb water."], ["identify", "xác định, nhận ra", "Researchers [[identified]] three main causes."], ["income", "thu nhập", "Families with a low [[income]] receive support."], ["indicate", "cho thấy", "The results [[indicate]] a link between sleep and memory."], ["individual", "cá nhân", "Each [[individual]] learns at a different speed."], ["interpret", "giải thích, hiểu", "The chart can be [[interpreted]] in two ways."], ["involve", "bao gồm, liên quan", "The job [[involves]] a lot of travel."], ["issue", "vấn đề", "Pollution is a serious [[issue]] in big cities."], ["labour", "lao động", "The factory relies on cheap [[labour]]."], ["major", "lớn, chủ yếu", "Traffic is a [[major]] problem in Hanoi."], ["method", "phương pháp", "This [[method]] is cheaper and faster."], ["occur", "xảy ra", "Most accidents [[occur]] at night."], ["percentage", "tỷ lệ phần trăm", "The [[percentage]] of students who own a laptop rose."], ["period", "giai đoạn", "Prices doubled over the [[period]] shown."], ["policy", "chính sách", "The new [[policy]] aims to reduce traffic."], ["principle", "nguyên tắc", "The basic [[principle]] is simple."], ["process", "quá trình", "The [[process]] begins with cleaning the bottles."], ["require", "yêu cầu, cần", "The course [[requires]] two hours of study a day."], ["research", "nghiên cứu", "Recent [[research]] shows that bilingual children switch tasks easily."], ["respond", "phản hồi, đáp lại", "Few people [[responded]] to the survey."], ["role", "vai trò", "Parents play a key [[role]] in education."], ["significant", "đáng kể", "There was a [[significant]] increase in sales."], ["source", "nguồn", "Solar power is a clean [[source]] of energy."], ["specific", "cụ thể", "Give a [[specific]] example."], ["structure", "cấu trúc", "The [[structure]] of the essay is clear."], ["theory", "lý thuyết", "The [[theory]] was tested in several countries."], ["vary", "thay đổi, khác nhau", "Prices [[vary]] from city to city."], ["impact", "tác động", "Social media has a huge [[impact]] on young people."], ["access", "sự tiếp cận", "Many villages still lack [[access]] to clean water."], ["sustainable", "bền vững", "We need more [[sustainable]] ways to travel."], ["urban", "thuộc đô thị", "[[Urban]] areas are growing quickly."], ["rural", "thuộc nông thôn", "Life in [[rural]] areas is quieter."], ["affordable", "giá phải chăng", "Housing is no longer [[affordable]] for young people."]];
+function coreItems() {
+  const out = [], n = Math.max(CORE_SPELL.length, CORE_SYN.length, CORE_AWL.length);
+  for (let i = 0; i < n; i++) {
+    if (CORE_SPELL[i]) out.push({ t: "sp", id: "sp:" + CORE_SPELL[i][0], w: CORE_SPELL[i][0], vi: CORE_SPELL[i][1] });
+    if (CORE_SYN[i]) out.push({ t: "sy", id: "sy:" + CORE_SYN[i][0], w: CORE_SYN[i][0], syn: CORE_SYN[i][1], vi: CORE_SYN[i][2] });
+    if (CORE_AWL[i]) out.push({ t: "aw", id: "aw:" + CORE_AWL[i][0], w: CORE_AWL[i][0], vi: CORE_AWL[i][1], ex: CORE_AWL[i][2] });
+  }
+  return out;
+}
+const CORE_ALL = coreItems();
+function coreSt(id) { const h = H(); h.core = h.core || {}; return h.core[id] || null; }
+function coreRate(id, ok, d) { const h = H(); h.core = h.core || {}; const v = Object.assign({ box: 0 }, h.core[id] || {}); v.box = ok ? Math.min(5, (v.box || 0) + 1) : 1; v.due = addDays(d, [1, 1, 3, 7, 14, 30][v.box] || 1); v.last = d; v.t = Date.now(); h.core[id] = v; hocTally("CORE", ok); save(); }
+function coreDue(d) { return CORE_ALL.filter(x => { const s = coreSt(x.id); return s && s.due <= d && s.last !== d; }).sort((a, b) => coreSt(a.id).due < coreSt(b.id).due ? -1 : 1); }
+function coreNew(d, n) { const h = H(); h.coreNew = h.coreNew || {}; const used = h.coreNew[d] || 0; return CORE_ALL.filter(x => !coreSt(x.id)).slice(0, Math.max(0, n - used)); }
+function coreMarkNew(d) { const h = H(); h.coreNew = h.coreNew || {}; h.coreNew[d] = (h.coreNew[d] || 0) + 1; }
+function coreLearned() { return CORE_ALL.filter(x => { const s = coreSt(x.id); return s && s.box >= 3; }).length; }
+/* Một thẻ từ IELTS hay gặp */
+function coreCard(box, it, d, onDone) {
+  const isNew = !coreSt(it.id);
+  const fin = ok => { if (isNew) coreMarkNew(d); coreRate(it.id, ok, d); onDone && onDone(ok); };
+  if (it.t === "sp") {
+    box.innerHTML = `<p class="small muted">Listening · nghe và viết đúng chính tả${isNew ? " · từ mới" : ""}</p>
+      <div class="row"><button class="btn primary sm" type="button" data-play>▶ Nghe từ</button><button class="btn ghost sm" type="button" data-slow>Nghe chậm</button><span class="small muted">Gợi ý: ${esc(it.vi)}</span></div>
+      <div class="row hoc-vin"><input class="inp en" data-in placeholder="Gõ đúng chính tả từ vừa nghe" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn ghost sm" type="button" data-chk>Kiểm tra</button></div><div data-fb></div>`;
+    const say = r => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(it.w.split("/")[0]); u.lang = "en-GB"; u.rate = r; const v = speechSynthesis.getVoices().find(v => /en-GB/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { } };
+    $("[data-play]", box).onclick = () => say(0.9); $("[data-slow]", box).onclick = () => say(0.6);
+    setTimeout(() => say(0.9), 200);
+    let tries = 0;
+    const go = () => {
+      const v = $("[data-in]", box).value.trim(); if (!v) return;
+      const ok = it.w.split("/").some(x => x.toLowerCase() === v.toLowerCase()); tries++;
+      if (ok || tries >= 2) { $("[data-in]", box).disabled = true; $("[data-chk]", box).disabled = true; $("[data-fb]", box).innerHTML = `<div class="note ${ok && tries === 1 ? "good" : "warn"}"><b class="en">${esc(it.w.replace("/", " / "))}</b> = ${esc(it.vi)}${ok ? (tries === 1 ? " · đúng ngay" : " · đúng ở lần 2") : " · gõ lại một lần cho nhớ"}</div>`; fin(ok && tries === 1); }
+      else { $("[data-fb]", box).innerHTML = `<div class="note err">Chưa đúng chính tả. Nghe lại (bấm Nghe chậm) rồi gõ lần nữa.</div>`; $("[data-in]", box).select(); }
+    };
+    $("[data-chk]", box).onclick = go; $("[data-in]", box).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+  } else if (it.t === "sy") {
+    const list = it.syn.split(",").map(s => s.trim());
+    box.innerHTML = `<p class="small muted">Paraphrase · đề IELTS hay thay từ này bằng từ đồng nghĩa${isNew ? " · từ mới" : ""}</p><p><b class="en">${esc(it.w)}</b> <span class="small muted">(${esc(it.vi)})</span></p>
+      <div class="row hoc-vin"><input class="inp en" data-in placeholder="Gõ 1 từ đồng nghĩa bạn nhớ" autocomplete="off" autocapitalize="off"><button class="btn ghost sm" type="button" data-chk>Kiểm tra</button><button class="btn ghost sm" type="button" data-idk>Chưa biết</button></div><div data-fb></div>`;
+    const go = idk => {
+      const v = idk ? "" : $("[data-in]", box).value.trim(); if (!v && !idk) return;
+      const ok = !!v && list.some(x => x.toLowerCase() === v.toLowerCase() || keyMatch(x, v));
+      $("[data-in]", box).disabled = true; $$("[data-chk],[data-idk]", box).forEach(b => b.disabled = true);
+      $("[data-fb]", box).innerHTML = `<div class="note ${ok ? "good" : "warn"}">${ok ? "<b>Đúng.</b> " : ""}Đề hay dùng: <b class="en">${esc(list.join(" · "))}</b>${ok ? "" : ". Đọc to cả nhóm 2 lần."}</div>`;
+      fin(ok);
+    };
+    $("[data-chk]", box).onclick = () => go(false); $("[data-idk]", box).onclick = () => go(true); $("[data-in]", box).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(false); } };
+  } else {
+    const vc = {}, inner = document.createElement("div"); box.innerHTML = `<p class="small muted">Từ học thuật hay gặp trong bài đọc, bài viết${isNew ? " · từ mới" : ""}</p>`; box.appendChild(inner);
+    hocVocabTyping(inner, [{ w: it.w, m: it.vi, ex: it.ex, old: !isNew }], vc, d, () => fin(!!(vc[0] && vc[0].ok)));
+    const hd = $("h4", inner); if (hd) hd.remove(); const p = $("p.small.muted", inner); if (p) p.remove();
+  }
+  const f = $("input:not([disabled])", box); if (f) setTimeout(() => f.focus(), 30);
+}
+
+/* ---------- Khởi động: thêm 4 thẻ “Từ IELTS hay gặp” ---------- */
+hocWarm = (orig => function (el, ctx) {
+  const d = ctx.P.d, day = ctx.day;
+  if (!day.core) { const du = coreDue(d).slice(0, 2).map(x => x.id); day.core = du.concat(coreNew(d, 4 - du.length).map(x => x.id)); save(); }
+  day.coreR = day.coreR || {};
+  orig(el, ctx);
+  if (!day.core.length) return;
+  const sec = document.createElement("div");
+  sec.innerHTML = `<h4>Từ IELTS hay gặp (${day.core.length} thẻ)</h4><p class="small muted">Từ lặp lại nhiều trong đề thật: viết đúng chính tả khi nghe, nhận ra từ đồng nghĩa khi đọc. Phải thuộc. Thẻ quay lại theo lịch.</p>${day.core.map((id, i) => `<div class="hoc-q" data-core="${i}"></div>`).join("")}`;
+  const voc = $("[data-voc]", el); if (voc) voc.after(sec); else el.prepend(sec);
+  day.core.forEach((id, i) => {
+    const it = CORE_ALL.find(x => x.id === id), box = $(`[data-core="${i}"]`, sec); if (!it) return;
+    if (day.coreR[id] != null) { box.innerHTML = `<p><b class="en">${esc(it.w)}</b> = ${esc(it.vi)}${it.syn ? ` · <span class="en">${esc(it.syn)}</span>` : ""}</p><div class="note ${day.coreR[id] ? "good" : "warn"} small">${day.coreR[id] ? "đã nhớ" : "ôn lại ngày mai"}</div>`; return; }
+    coreCard(box, it, d, ok => { day.coreR[id] = ok ? 1 : 0; save(); });
+  });
+})(hocWarm);
+hocDetect = (orig => function (P, s, day) {
+  const det = s.det || {};
+  if (det.t === "warm") { const r = orig(P, s, day); if (!r.done) return r; if ((day.core || []).some(id => (day.coreR || {})[id] == null)) return { done: false, msg: "Làm nốt phần Từ IELTS hay gặp." }; return r; }
+  if (det.t === "shadow") { const x = (day.sh || {})[s.id] || {}; const n = Object.keys(x.rec || {}).length; return n >= (x.need || 3) ? { done: true } : { done: false, msg: `Thu âm nói theo đủ ${x.need || 3} câu đã (${n}).` }; }
+  return orig(P, s, day);
+})(hocDetect);
+/* Bước Viết 2 câu */
+hocDetect = (orig => function (P, s, day) {
+  const det = s.det || {};
+  if (det.t === "wsent") { const x = (day.ws || {})[s.id] || {}; return x.done ? { done: true } : { done: false, msg: "Viết 2 câu rồi bấm Nhờ AI sửa (hoặc So với câu mẫu)." }; }
+  return orig(P, s, day);
+})(hocDetect);
+
+/* ---------- Ôn tập: thêm thẻ Từ IELTS + luyện nhanh Listening/Reading ---------- */
+hocReviewQueue = (orig => function (today, size) {
+  const q = orig(today, Math.max(1, size - Math.ceil(size * 0.4)));
+  const due = coreDue(today), fresh = coreNew(today, 8);
+  const want = size - q.length, core = due.slice(0, want).concat(fresh.slice(0, Math.max(0, want - due.length)));
+  core.forEach(it => q.push({ t: "c", it }));
+  for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+  return q.slice(0, size);
+})(hocReviewQueue);
+hocReviewCounts = (orig => function (today) { const c = orig(today); c.c = coreDue(today).length; c.cn = coreNew(today, 8).length; return c; })(hocReviewCounts);
+renderHocReview = (orig => function (main) {
+  const was = HOC_RV && HOC_RV.root && main.contains(HOC_RV.root);
+  orig(main);
+  if (was) return;
+  const c = hocReviewCounts(vnToday()), hero = $(".hoc-rvhome", main); if (!hero) return;
+  const h2 = $("h2", hero); if (h2) h2.textContent = `Hôm nay cần ôn ${c.m + c.v + c.c} thẻ`;
+  const p = $("p", hero); if (p) p.innerHTML = `Lý thuyết: <b class="num">${c.m}</b> · từ vựng: <b class="num">${c.v}</b> · từ IELTS hay gặp: <b class="num">${c.c}</b> đến hạn + <b class="num">${c.cn}</b> từ mới hôm nay · lỗi chưa sửa xong: <b class="num">${c.e}</b>`;
+  hero.insertAdjacentHTML("afterend", `<section class="sheetcard"><h3>Luyện thêm Listening và Reading (dễ lên band nhất)</h3><p class="small muted">Mỗi phần 3–8 phút. Đeo tai nghe cho phần Listening.</p>
+    <div class="hoc-extra"><button class="btn ghost" type="button" data-px="ln">Nghe nhanh 6 câu</button><button class="btn ghost" type="button" data-px="dict">Chép chính tả 6 câu</button><button class="btn ghost" type="button" data-px="num">Nghe số, tên, ngày</button><button class="btn ghost" type="button" data-px="rd">Đọc nhanh 6 câu</button><button class="btn ghost" type="button" data-px="la">Đoán từ lạ</button></div>
+    <p class="small">Đã thuộc chắc <b class="num">${coreLearned()}/${CORE_ALL.length}</b> từ IELTS hay gặp.</p></section>
+    <details class="sheetcard" ${Object.keys(H().myans || {}).length ? "" : "open"}><summary><b>Speaking: câu trả lời của bạn cho các chủ đề hay lặp lại</b> <span class="small muted">(đã soạn ${Object.keys(H().myans || {}).length}/${HOC_P1TOP.length})</span></summary><p class="small muted">Part 1 hỏi đi hỏi lại vài chủ đề. Soạn sẵn ý của bạn một lần (gõ tiếng Việt cũng được), AI viết thành câu trả lời tiếng Anh tự nhiên giữ ý của bạn. Thẻ vào Ôn tập để bạn nói lại hằng ngày: thuộc ý, không học vẹt.</p><div data-myans></div></details>`);
+  $$("[data-px]", main).forEach(b => b.onclick = () => hocPractice(b.dataset.px));
+  hocMyAnsList($("[data-myans]", main));
+})(renderHocReview);
+VIEWS["on-tap"] = renderHocReview;
+function hocPractice(id) {
+  const d = vnToday(), base = d < HOC.start ? HOC.start : d, P = { d, wk: hocWk(base) }, ctx = { P, day: hocDay(d), s: { id: "px" + Date.now() } };
+  if (id === "ln") { const part = 1 + (Math.floor(Date.now() / 6e5) % 4), L = { key: "L:" + part, skill: "L", part, name: `Listening · Part ${part}`, can: HOC_CAN.L[part] }; const body = openSheet("Nghe nhanh 6 câu", L.name); hocQuick(body, ctx, L, 6, { fresh: true, sid: ctx.s.id }); return; }
+  if (id === "rd") { const w = hocWeakKey(); const t = w && w.skill === "R" ? w.t : hocReadType(P.wk, Math.floor(Date.now() / 6e5) % 2); const L = { key: "R:" + t, skill: "R", t, name: `Reading · ${RTYPES[t] || t}`, can: HOC_CAN.R[t] || "" }; const body = openSheet("Đọc nhanh 6 câu", L.name); hocQuick(body, ctx, L, 6, { fresh: true, sid: ctx.s.id }); return; }
+  if (id === "dict") { const body = openSheet("Chép chính tả", "6 câu"); renderDictDrill(body, {}); return; }
+  if (id === "num") { const body = openSheet("Nghe số, tên, ngày", "10 câu"); renderNumbers(body); return; }
+  if (id === "la") { const body = openSheet("Gặp cái lạ", "Đoán từ lạ và một dạng đề lạ"); hocStrange(body, ctx, { fresh: true, sid: ctx.s.id }); return; }
+}
+/* Vẽ thẻ loại "c" (Từ IELTS) trong phiên ôn: chèn vào hàm chạy phiên */
+hocReviewRun = function (box, size) {
+  const today = vnToday(), q = hocReviewQueue(today, size);
+  if (!q.length) { box.innerHTML = `<section class="sheetcard"><p>Hết thẻ đến hạn. Giỏi lắm! Muốn làm thêm thì bấm các nút Luyện thêm ở trên.</p></section>`; return; }
+  let i = 0, ok = 0;
+  const sec = document.createElement("section"); sec.className = "sheetcard hoc-rvs"; box.innerHTML = ""; box.appendChild(sec);
+  HOC_RV = { root: sec };
+  const label = it => ({ m: "Lý thuyết", v: "Từ vựng", e: "Lỗi của bạn", g: "Ngữ pháp", c: it.it ? { sp: "Listening", sy: "Paraphrase", aw: "Từ học thuật" }[it.it.t] : "Từ IELTS", a: "Speaking của bạn" })[it.t] || "";
+  const next = () => {
+    if (i >= q.length) {
+      const c = hocReviewCounts(addDays(today, 1));
+      sec.innerHTML = `<h3>Xong ${q.length} thẻ · nhớ ${ok}</h3><p class="small">Ngày mai khoảng ${c.m + c.v + c.c} thẻ đến hạn.</p><div class="row wrap"><button class="btn primary" type="button" data-more>Ôn thêm ${size} thẻ</button><a class="btn ghost" href="#hom-nay">Về Hôm nay</a></div>`;
+      $("[data-more]", sec).onclick = () => hocReviewRun(box, size); HOC_RV = { root: sec }; return;
+    }
+    const it = q[i];
+    sec.innerHTML = `<div class="hoc-rvtop"><span class="small muted">Thẻ <b class="num">${i + 1}/${q.length}</b></span><span class="tag">${esc(label(it))}</span><div class="hoc-prog"><i style="width:${Math.round(i / q.length * 100)}%"></i></div></div><div data-card></div><div class="row hoc-rvnav"><button class="btn ghost sm" type="button" data-skip>Bỏ qua</button><button class="btn primary" type="button" data-next hidden>Tiếp ›</button></div>`;
+    const card = $("[data-card]", sec), nb = $("[data-next]", sec);
+    const done = good => { if (good) ok++; nb.hidden = false; $("[data-skip]", sec).hidden = true; nb.focus(); };
+    nb.onclick = () => { i++; next(); }; $("[data-skip]", sec).onclick = () => { i++; next(); };
+    if (it.t === "c") coreCard(card, it.it, today, done);
+    else if (it.t === "m") hocMemoCard(card, it.id, today, done);
+    else if (it.t === "v") { const vc = {}; hocVocabTyping(card, [it.c], vc, today, () => done(!!(vc[0] && vc[0].ok))); const hd = $("h4", card); if (hd) hd.remove(); const p = $("p.small.muted", card); if (p) p.remove(); }
+    else if (it.t === "g") { const st = {}; hocMCQ(card, hocNormItems([{ q: it.x.q, o: it.x.o, a: it.x.a, why: it.x.e }]), st, { noSum: true, key: "G:" + it.g, meta: { name: "Ngữ pháp", skill: "G" }, onChange: s => { if (s.n >= 1) done(s.ok >= 1); } }); card.insertAdjacentHTML("afterbegin", `<p class="small muted">${esc(QUIZ[it.g].title)}</p>`); }
+    else if (it.t === "e") {
+      const e = it.e, h = H();
+      card.innerHTML = `<p class="small muted">${esc(e.sk || "")} · ${esc(fmtDM(e.d))}</p><p>Câu bạn từng viết hoặc nói sai:</p><p class="en"><span class="said">${esc(e.wr)}</span></p><div class="row hoc-vin"><input class="inp en" data-in placeholder="Viết lại câu đúng" autocomplete="off"><button class="btn ghost sm" type="button" data-chk>Kiểm tra</button></div><div data-fb></div>`;
+      const go = () => { const v = $("[data-in]", card).value.trim(); if (!v) return; const good = norm(v) === norm(e.rt) || hocSim(norm(v), norm(e.rt)) > .85; hocTally("ERR", good); if (good) h.fix[e.id] = (h.fix[e.id] || 0) + 1; save(); $("[data-fb]", card).innerHTML = `<div class="note ${good ? "good" : "warn"}">${good ? "Đúng rồi." : "Câu đúng:"} <span class="better en">${esc(e.rt)}</span>${e.why ? `<span class="why">${esc(e.why)}</span>` : ""}</div>`; $("[data-chk]", card).disabled = true; done(good); };
+      $("[data-chk]", card).onclick = go; $("[data-in]", card).onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); go(); } };
+    }
+    const f = $("input:not([disabled]),textarea:not([disabled])", card); if (f) setTimeout(() => f.focus(), 30);
+  };
+  next();
+};
+
+/* ---------- Speaking: ngân hàng câu trả lời của bạn (chủ đề Part 1 hay lặp lại) ---------- */
+const HOC_P1TOP = [["Hometown", "Where is your hometown? What do you like about it?"], ["Work or study", "Do you work or are you a student? What do you like about it?"], ["Home", "Do you live in a house or an apartment? What is your favourite room?"], ["Free time", "What do you usually do in your free time?"], ["Food", "What kind of food do you like? Do you often cook?"], ["Weather", "What kind of weather do you like? Why?"], ["Music", "What kind of music do you listen to?"], ["Reading", "Do you like reading? What do you read?"], ["Sport and exercise", "Do you do any sport or exercise?"], ["Travel", "Do you like travelling? Where did you go recently?"], ["Technology", "How often do you use your phone? What for?"], ["Friends", "Do you prefer spending time with one friend or a group of friends?"], ["Shopping", "Do you like shopping? Where do you usually shop?"], ["Mornings", "Are you a morning person? What do you do in the morning?"], ["Learning English", "Why are you learning English? What is difficult about it?"]];
+function hocMyAnsList(el) {
+  const h = H(); h.myans = h.myans || {};
+  if (!el.dataset.init) { el.dataset.init = 1; el.innerHTML = `<div data-list></div><div data-edit></div>`; }
+  const root = el; el = $("[data-list]", root);
+  el.innerHTML = `<div class="hoc-memo">${HOC_P1TOP.map(([t, q], i) => { const a = h.myans[i]; return `<div class="hoc-mi hoc-ma" data-i="${i}"><b>${esc(t)}<br><span class="small en muted">${esc(q)}</span></b><span>${a ? `<span class="en small">${esc(a.en)}</span><br><button class="btn ghost sm" type="button" data-ed>Sửa</button> <button class="btn ghost sm" type="button" data-say>Nghe</button>` : `<button class="btn primary sm" type="button" data-ed>Soạn câu trả lời</button>`}</span></div>`; }).join("")}</div>`;
+  $$(".hoc-ma", el).forEach(row => {
+    const i = +row.dataset.i, sb = $("[data-say]", row); if (sb) sb.onclick = () => hocSay(h.myans[i].en);
+    $("[data-ed]", row).onclick = () => {
+      const box = $("[data-edit]", root), [t, q] = HOC_P1TOP[i], a = h.myans[i];
+      box.innerHTML = `<div class="hoc-q"><p><b>${esc(t)}</b> · <span class="en">${esc(q)}</span></p><label class="lbl">Ý của bạn (tiếng Việt hoặc tiếng Anh, 2–4 ý thật về bạn)</label><textarea class="inp" rows="3" data-ideas placeholder="Ví dụ: quê ở Vũng Tàu, gần biển, thích đồ ăn hải sản rẻ, nhưng mùa hè đông khách">${esc(a ? a.ideas : "")}</textarea><div class="row"><button class="btn primary sm" type="button" data-mk>AI viết thành câu trả lời</button></div><div data-out></div></div>`;
+      box.scrollIntoView({ block: "center" });
+      $("[data-mk]", box).onclick = async () => {
+        const ideas = $("[data-ideas]", box).value.trim(); if (!ideas) return;
+        if (!GEMINI.key()) { hocKeyCard($("[data-out]", box), () => { }); return; }
+        $("[data-out]", box).innerHTML = thinkingHTML("AI đang viết câu trả lời từ ý của bạn…");
+        try {
+          const j = await SAMPLE.json(`A Vietnamese IELTS learner (speaking about band ${spkLevelNowSafe()}, target 7.0) gives these REAL ideas about themselves for the IELTS Speaking Part 1 question "${q}":
+"${ideas}"
+Write a natural spoken answer (3–4 sentences, about 20–25 seconds) at band 6.5: keep ONLY their ideas (do not invent new facts), follow Point → Illustration → Comment, use simple clear words they can remember and say. Also give 3 key phrases worth memorising.
+Reply with ONLY JSON: {"en":"the answer","keys":[{"en":"phrase","vi":"nghĩa"}],"vi":"bản dịch tiếng Việt của câu trả lời"}`, { cache: false });
+          if (!j || !j.en) throw { code: "invalid_json" };
+          h.myans[i] = { ideas, en: j.en, keys: j.keys || [], vi: j.vi || "", t: Date.now() };
+          h.memo = h.memo || {}; if (!h.memo["my:" + i]) h.memo["my:" + i] = { box: 0, due: addDays(vnToday(), 1), t: Date.now() };
+          HOC_MDECK = null; save();
+          $("[data-out]", box).innerHTML = `<div class="note good"><p class="en">${esc(j.en)}</p><p class="small">${esc(j.vi || "")}</p>${(j.keys || []).length ? `<p class="small"><b>Cụm nên thuộc:</b> ${j.keys.map(k => `<span class="en">${esc(k.en)}</span> (${esc(k.vi)})`).join(" · ")}</p>` : ""}</div><div class="row"><button class="btn ghost sm" type="button" data-say2>Nghe</button></div><p class="small muted">Đã thêm vào Ôn tập: mỗi lần gặp thẻ này, nói to câu trả lời trước rồi mới xem.</p>`;
+          $("[data-say2]", box).onclick = () => hocSay(j.en);
+          setTimeout(() => hocMyAnsList(root), 50);
+        } catch (e) { $("[data-out]", box).innerHTML = `<p class="badt">${esc(aiError(e))}</p>`; }
+      };
+    };
+  });
+}
+hocMemoAll = (orig => function () { const out = orig(), h = H(); for (const k in (h.myans || {})) { const t = HOC_P1TOP[+k]; if (t && h.myans[k] && h.myans[k].en) out["my:" + k] = { id: "my:" + k, key: "my", f: `Speaking Part 1 · ${t[0]}: ${t[1]} (nói to trước, rồi xem)`, b: h.myans[k].en }; } return out; })(hocMemoAll);
+hocMemoDeck = (orig => function (today) { const ids = orig(today), h = H(); Object.keys(h.myans || {}).forEach(k => { if (!ids.includes("my:" + k)) ids.push("my:" + k); }); return ids; })(hocMemoDeck);
+
+/* ---------- Speaking mỗi ngày: “Nói theo” 5 phút vào thứ Hai, thứ Tư ---------- */
+function hocShadowSents(wk) {
+  const s = SP[wk.sp] || SP[1], txt = [s.model2, s.model3].filter(Boolean).join(" ");
+  const ss = (txt.match(/[^.!?]+[.!?]/g) || []).map(x => x.trim()).filter(x => x.split(" ").length >= 6 && x.split(" ").length <= 18);
+  return ss.slice(0, 3).length ? ss.slice(0, 3) : ["I'd like to talk about a teacher who helped me a lot.", "What I remember most is how patient she was.", "Looking back, she changed the way I learn."];
+}
+function hocShadow(el, ctx) {
+  const day = ctx.day, sid = ctx.s.id; day.sh = day.sh || {};
+  const st = day.sh[sid] = day.sh[sid] || { rec: {} }, sents = hocShadowSents(ctx.P.wk); st.need = sents.length;
+  el.innerHTML = `<p class="small muted">Nói theo (shadowing) là cách nhanh nhất để bớt sợ nói và sửa phát âm, ngữ điệu: nghe câu mẫu, nói lại y hệt nhịp và âm cuối, nghe lại giọng mình để so.</p>${sents.map((t, i) => `<div class="hoc-q" data-i="${i}"><p class="en"><b class="num">${i + 1}.</b> ${esc(t)}</p><div class="row wrap"><button class="btn ghost sm" type="button" data-m>▶ Nghe mẫu</button><button class="btn ghost sm" type="button" data-ms>Mẫu chậm</button><button class="btn primary sm" type="button" data-r>Thu</button><button class="btn ghost sm" type="button" data-p hidden>▶ Nghe lại mình</button><span class="small muted" data-s></span></div></div>`).join("")}
+    <p class="small muted">Mẹo: nhấn vào từ quan trọng, đọc rõ âm cuối (-s, -ed, -t), nối âm giữa các từ. Thu đủ ${sents.length} câu là xong.</p>`;
+  let stream = null, rec = null, chunks = [], cur = -1, timer = null; const urls = {};
+  const stop = () => { if (rec && rec.state === "recording") rec.stop(); clearTimeout(timer); };
+  $$(".hoc-q", el).forEach(box => {
+    const i = +box.dataset.i, t = sents[i];
+    $("[data-m]", box).onclick = () => hocSay(t);
+    $("[data-ms]", box).onclick = () => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "en-GB"; u.rate = 0.7; speechSynthesis.speak(u); } catch (e) { } };
+    if (st.rec[i]) $("[data-s]", box).textContent = "✓ đã thu";
+    $("[data-r]", box).onclick = async () => {
+      const b = $("[data-r]", box);
+      if (cur === i && rec && rec.state === "recording") { stop(); return; }
+      stop();
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { $("[data-s]", box).textContent = "Chưa được dùng micro: bấm ổ khóa cạnh địa chỉ trang → cho phép Micro."; return; }
+      chunks = []; cur = i; rec = new MediaRecorder(stream); rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+      rec.onstop = () => { if (stream) { stream.getTracks().forEach(x => x.stop()); stream = null; } const bl = new Blob(chunks, { type: rec.mimeType || "audio/webm" }); if (urls[i]) URL.revokeObjectURL(urls[i]); urls[i] = URL.createObjectURL(bl); b.textContent = "Thu lại"; b.classList.remove("on"); const pb = $("[data-p]", box); pb.hidden = false; pb.onclick = () => new Audio(urls[i]).play(); st.rec[i] = 1; save(); $("[data-s]", box).textContent = "✓ đã thu · nghe lại để so với mẫu"; };
+      rec.start(); b.textContent = "Dừng"; b.classList.add("on"); $("[data-s]", box).textContent = "Đang thu… (tự dừng sau 15 giây)";
+      timer = setTimeout(stop, 15000);
+    };
+  });
+}
+
+/* ---------- Writing mỗi ngày: “Viết 2 câu” 5 phút vào thứ Ba, thứ Năm ---------- */
+function hocWsentWords(P, day) { const cards = (day.cards || []).filter(c => c && c.w); const ws = cards.slice(0, 2).map(c => stripMk(c.w)); return ws.length >= 2 ? ws : deckItems(P.wk.vocab).slice(0, 2).map(x => stripMk(x[0])); }
+function hocWsent(el, ctx) {
+  const day = ctx.day, sid = ctx.s.id; day.ws = day.ws || {};
+  const st = day.ws[sid] = day.ws[sid] || {}, words = hocWsentWords(ctx.P, day), topic = ctx.P.wk.topic;
+  el.innerHTML = `<p class="small muted">Mỗi ngày viết một chút cho quen tay. Viết 2 câu của chính bạn về chủ đề tuần (${esc(topic)}), mỗi câu dùng 1 từ dưới. Viết sai cũng được: AI sửa trên câu của bạn, rồi nâng một bậc.</p>
+    ${words.map((w, i) => `<label class="lbl">Câu ${i + 1} (dùng <b class="en">${esc(w)}</b>)</label><textarea class="inp en" rows="2" data-s="${i}" placeholder="Viết một câu tiếng Anh dùng “${esc(w)}”">${esc((st.s || [])[i] || "")}</textarea>`).join("")}
+    <div class="row wrap"><button class="btn primary sm" type="button" data-ai>Nhờ AI sửa</button><button class="btn ghost sm" type="button" data-self>So với câu mẫu</button></div><div data-out></div>`;
+  const read = () => words.map((w, i) => $(`[data-s="${i}"]`, el).value.trim());
+  $$("[data-s]", el).forEach(t => t.oninput = () => { st.s = read(); save(); });
+  const showOut = r => { $("[data-out]", el).innerHTML = r.map((x, i) => `<div class="hoc-q"><p class="en"><span class="${x.ok ? "" : "said"}">${esc(x.yours)}</span></p>${x.ok ? `<p class="small okt">Câu đúng.</p>` : `<p class="en"><span class="better">${esc(x.fixed)}</span></p>`}${x.why ? `<p class="small">${esc(x.why)}</p>` : ""}${x.better ? `<p class="small"><b>Nâng một bậc:</b> <span class="en">${esc(x.better)}</span></p>` : ""}</div>`).join(""); };
+  if (st.res) showOut(st.res);
+  $("[data-ai]", el).onclick = async () => {
+    const s = read(); if (s.some(x => !x)) { $("[data-out]", el).innerHTML = `<p class="warnt small">Viết đủ 2 câu đã.</p>`; return; }
+    if (!GEMINI.key()) { hocKeyCard($("[data-out]", el), () => { }); return; }
+    $("[data-out]", el).innerHTML = thinkingHTML("AI đang sửa câu của bạn…");
+    try {
+      const j = await SAMPLE.json(`A Vietnamese IELTS learner (writing about band ${fmtBand(hocSkillNow("W").now)}) wrote these sentences, each meant to use a target word, on the topic "${topic}":
+${s.map((x, i) => `${i + 1}. (target: ${words[i]}) ${x}`).join("\n")}
+For each sentence: say if it is correct; give the corrected version that changes as little as possible; explain the main error IN VIETNAMESE (one sentence; say if the target word is used wrongly); give an upgraded version about one band higher that keeps the learner's idea.
+Reply with ONLY JSON: {"items":[{"yours":"…","ok":true,"fixed":"…","why":"…","better":"…"}]}`, { cache: false });
+      const r = (j && j.items || []).slice(0, s.length); if (!r.length) throw { code: "invalid_json" };
+      r.forEach(x => { if (!x.ok && x.yours && x.fixed && norm(x.yours) !== norm(x.fixed)) addError("Writing", x.yours, x.fixed, x.why || "Viết 2 câu"); hocTally("W:sent", !!x.ok); });
+      st.res = r; st.done = true; save(); showOut(r);
+    } catch (e) { $("[data-out]", el).innerHTML = `<p class="badt">${esc(aiError(e))}</p>`; }
+  };
+  $("[data-self]", el).onclick = () => {
+    const s = read(); if (s.some(x => !x)) { $("[data-out]", el).innerHTML = `<p class="warnt small">Viết đủ 2 câu đã.</p>`; return; }
+    const deck = deckItems(ctx.P.wk.vocab), ex = words.map(w => { const x = deck.find(d => wkey(d[0]) === wkey(w)) || (day.cards || []).find(c => wkey(c.w) === wkey(w)); return x ? stripMk(x[2] || x.ex || "") : ""; });
+    $("[data-out]", el).innerHTML = words.map((w, i) => `<div class="hoc-q"><p class="en">${esc(s[i])}</p>${ex[i] ? `<p class="small">Câu mẫu: <span class="en">${esc(ex[i])}</span></p>` : ""}<p class="small muted">Tự so: đúng thì chưa, dùng “${esc(w)}” đúng chỗ chưa, có chủ ngữ và động từ chưa?</p></div>`).join("");
+    st.done = true; save();
+  };
+}
+
+/* ---------- Gắn hai bước mới vào lịch (tổng khoảng 2 tiếng) ---------- */
+hocPlan = (orig => function (d) {
+  const P = orig(d);
+  if (P.kind !== "study" || d === HOC.start) return P;
+  const dow = dowOf(d), ck = P.steps.findIndex(s => s.id === "check");
+  const trim = () => P.steps.forEach(s => { if (s.id === "A.try") s.min = 6; if (s.id === "B.fix" || s.id === "A.fix") s.min = Math.min(s.min, 4); });
+  if (dow === 0 || dow === 2) { trim(); P.steps.splice(ck, 0, { id: "sh", kind: "task", min: 5, title: "Speaking mỗi ngày: nói theo 3 câu", why: "Bạn sợ Speaking nhất: nói một chút mỗi ngày, cả những ngày không có bài nói, để quen miệng và bớt sợ.", how: "Nghe câu mẫu, bấm Thu, nói lại y hệt, nghe lại giọng mình. Làm đủ 3 câu.", done: "Thu đủ 3 câu.", det: { t: "shadow" }, render: (el, ctx) => hocShadow(el, ctx) }); }
+  if (dow === 1 || dow === 3) { trim(); P.steps.splice(ck, 0, { id: "ws", kind: "task", min: 5, title: "Writing mỗi ngày: viết 2 câu", why: "Bạn sợ Writing: viết một chút mỗi ngày, cả những ngày không có bài viết, để quen tay.", how: "Viết 2 câu của bạn với 2 từ hôm nay, bấm Nhờ AI sửa, đọc câu đã sửa và bản nâng cấp.", done: "Viết 2 câu và xem phần sửa.", det: { t: "wsent" }, render: (el, ctx) => hocWsent(el, ctx) }); }
+  P.minutes = P.steps.reduce((a, s) => a + (s.min || 0), 0);
+  return P;
+})(hocPlan);
+/* Thứ Bảy: phần luyện bù luôn dành cho Listening hoặc Reading (dễ lên band nhất) */
+hocBehind = (orig => function (d) { const L = hocTarget("L", d) - hocSkillNow("L").now, R = hocTarget("R", d) - hocSkillNow("R").now; return L >= R ? "L" : "R"; })(hocBehind);
+
+GUIDES.start.html = GUIDES.start.html.replace(/<h3>Một tuần<\/h3>/, `<h3>Ưu tiên của bạn</h3><ul><li><b>Listening và Reading</b> dễ lên band nhất: ngoài các buổi học, thứ Bảy luôn có thêm một bài nghe hoặc bài đọc đầy đủ, và trang Ôn tập có Nghe nhanh, Chép chính tả, Đọc nhanh để làm lúc rảnh.</li><li><b>Speaking và Writing</b> (sợ nhất): ngày nào cũng có một chút. Thứ Hai, thứ Tư: nói theo 3 câu. Thứ Ba, thứ Năm: viết 2 câu, AI sửa. Ở trang Ôn tập, soạn sẵn câu trả lời của bạn cho các chủ đề Part 1 hay lặp lại để nói lại hằng ngày.</li><li><b>Từ IELTS hay lặp lại</b> (phải thuộc): ${CORE_ALL.length} từ chia 3 nhóm: Listening hay phải viết đúng chính tả, từ đồng nghĩa đề hay dùng để paraphrase, từ học thuật hay gặp. Mỗi buổi có 4 thẻ ở Khởi động; trang Ôn tập thêm tới 8 từ mới mỗi ngày.</li></ul><h3>Một tuần</h3>`);
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
