@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Thu âm IELTS">
+<meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
+<title>Thu âm Speaking</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#f6f3ee; --card:#fffdf9; --ink:#1d1f24; --muted:#6b6862; --line:#e4ded4; --soft:#efe9df;
+  --rec:#d6362f; --rec-soft:#fbe4e1; --ok:#1f7a4d; --ok-soft:#e1f2e8; --warn:#9a5b00; --warn-soft:#fbefd9;
+  --accent:#23415f; --accent-soft:#e3ebf3;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#16181d; --card:#1f2228; --ink:#eceae6; --muted:#a29e97; --line:#33363d; --soft:#272a31;
+  --rec:#ff5a4f; --rec-soft:#3a2221; --ok:#5fcf95; --ok-soft:#1d3329; --warn:#f0b357; --warn-soft:#3a2f1d;
+  --accent:#9cc0e6; --accent-soft:#223244; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) calc(32px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:640px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px 6px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 4px var(--rec-soft);flex:none}
+h1{font-size:19px;margin:0;letter-spacing:.01em;font-weight:700}
+.sub{color:var(--muted);font-size:13px;margin:0}
+h2{font-size:17px;margin:0 0 8px;text-wrap:balance}
+h3{font-size:15px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;font-size:15px;
+  border-radius:12px;padding:10px 14px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--card)}
+.btn.sm{min-height:36px;padding:6px 11px;font-size:14px;border-radius:10px}
+.btn:disabled{opacity:.5}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--soft);padding:4px;border-radius:12px}
+.tabs button{border:0;background:transparent;font:inherit;font-weight:600;font-size:14px;color:var(--muted);padding:9px 4px;border-radius:9px;min-height:40px}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.setnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 4px}
+.setnav span{font-size:13px;color:var(--muted);text-align:center;min-width:0}
+.qs{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.q{text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;border-radius:12px;padding:10px 12px;line-height:1.4}
+.q.on{border-color:var(--accent);background:var(--accent-soft)}
+.cue{border:1px dashed var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.cue b{display:block;margin-bottom:4px}
+.cue ul{margin:6px 0 0;padding-left:20px}
+input.inp,textarea.inp{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+textarea.inp{resize:vertical}
+.recbox{display:flex;flex-direction:column;align-items:center;gap:10px;padding-block:10px 4px}
+.recbtn{width:112px;height:112px;border-radius:50%;border:6px solid var(--rec-soft);background:var(--rec);color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:transform .15s}
+.recbtn:active{transform:scale(.96)}
+.recbtn.on{border-radius:28px;animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 var(--rec-soft)}50%{box-shadow:0 0 0 14px transparent}}
+.clock{font-variant-numeric:tabular-nums;font-size:28px;font-weight:700;letter-spacing:.02em}
+.meter{width:min(240px,80%);height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--rec);transition:width .08s}
+.hint{color:var(--muted);font-size:13px;text-align:center;margin:0}
+.prep{text-align:center}
+.prep .clock{color:var(--accent)}
+audio{width:100%;margin-top:6px}
+.bands{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.band{background:var(--soft);border-radius:12px;padding:8px 4px;text-align:center}
+.band small{display:block;color:var(--muted);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.band b{font-size:20px;font-variant-numeric:tabular-nums}
+.band.all{background:var(--accent-soft)}
+.note{border-radius:12px;padding:10px 12px;font-size:15px;margin-top:10px}
+.note.good{background:var(--ok-soft)}
+.note.warn{background:var(--warn-soft)}
+.note.err{background:var(--rec-soft)}
+.list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.list li{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.pw{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.pw .w{font-weight:700;font-size:17px}
+.time{font-variant-numeric:tabular-nums;font-size:13px;color:var(--accent);background:var(--accent-soft);border:0;border-radius:8px;padding:2px 8px;font-weight:600;font:inherit;font-size:13px}
+.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+.said{color:var(--rec);text-decoration:line-through;text-decoration-thickness:1px}
+.better{color:var(--ok);font-weight:600}
+.why{color:var(--muted);font-size:14px;display:block;margin-top:2px}
+.en{font-size:16px;line-height:1.6}
+.tr mark{background:var(--warn-soft);color:inherit;border-radius:4px;padding:0 3px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+details summary{cursor:pointer;font-weight:600;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:" ›";color:var(--muted)}
+details[open] summary::after{content:" ⌄"}
+.hist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.hi{display:flex;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;border-radius:12px;padding:9px 12px}
+.hi span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hi b{flex:none;font-variant-numeric:tabular-nums}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--soft);border-top-color:var(--accent);animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.wait{display:flex;align-items:center;gap:10px;justify-content:center;padding:14px 0;color:var(--muted)}
+ol.steps{padding-left:22px;margin:8px 0}
+ol.steps li{margin:4px 0}
+a{color:var(--accent)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><span class="dot" aria-hidden="true"></span><div><h1>Thu âm Speaking</h1><p class="sub" id="weekLabel">IELTS · bấm thu, nói, nghe nhận xét</p></div></div>
+  <button class="btn sm" id="gear" type="button" aria-label="Cài đặt">Cài đặt</button>
+</header>
+
+<section class="card" id="setup" hidden>
+  <h2>Dán khóa Gemini (làm một lần)</h2>
+  <ol class="steps small">
+    <li>Mở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, đăng nhập tài khoản Google.</li>
+    <li>Bấm <b>Create API key</b>, sao chép khóa.</li>
+    <li>Dán vào ô dưới, bấm Lưu.</li>
+  </ol>
+  <input class="inp" id="keyIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Dán khóa vào đây">
+  <div class="row" style="margin-top:10px"><button class="btn primary" id="keySave" type="button">Lưu và kiểm tra</button><span class="small" id="keyMsg"></span></div>
+  <p class="small muted">Khóa chỉ lưu trên máy này, trang gửi bài nói thẳng tới Google. Với khóa miễn phí, Google có thể dùng dữ liệu gửi lên để cải thiện sản phẩm; số lượt mỗi ngày có giới hạn.</p>
+  <p class="small muted">Trên iPhone: mở trang bằng Safari → nút Chia sẻ → <b>Thêm vào MH chính</b> để có biểu tượng như ứng dụng.</p>
+</section>
+
+<section class="card" id="settings" hidden>
+  <h2>Cài đặt</h2>
+  <h3>Khóa Gemini</h3>
+  <p class="small" id="keyState"></p>
+  <div class="row"><button class="btn sm" id="keyChange" type="button">Đổi khóa</button><button class="btn sm" id="modelReset" type="button">Chọn lại mô hình</button></div>
+  <h3>Về bạn (Gemini đọc phần này để nhận xét đúng trình độ)</h3>
+  <textarea class="inp" id="profileIn" rows="5"></textarea>
+  <div class="row" style="margin-top:8px"><button class="btn sm primary" id="profileSave" type="button">Lưu</button><span class="small" id="profileMsg"></span></div>
+  <h3>Lịch sử</h3>
+  <div class="row"><button class="btn sm" id="histClear" type="button">Xóa lịch sử trên máy này</button><span class="small" id="histMsg"></span></div>
+  <div class="row" style="margin-top:14px"><button class="btn" id="settingsClose" type="button">Xong</button></div>
+</section>
+
+<section class="card" id="pick">
+  <div class="tabs" role="tablist">
+    <button type="button" data-part="p1">Part 1</button>
+    <button type="button" data-part="p2">Part 2</button>
+    <button type="button" data-part="p3">Part 3</button>
+  </div>
+  <div class="setnav"><button class="btn sm" id="setPrev" type="button" aria-label="Bộ đề trước">‹</button><span id="setLabel"></span><button class="btn sm" id="setNext" type="button" aria-label="Bộ đề sau">›</button></div>
+  <div id="qArea"></div>
+  <details style="margin-top:10px"><summary class="small">Câu hỏi khác (tự gõ)</summary><input class="inp" id="customQ" placeholder="Gõ câu hỏi tiếng Anh" style="margin-top:8px"></details>
+</section>
+
+<section class="card" id="recCard">
+  <div class="prep" id="prepBox" hidden>
+    <p class="small muted" style="margin:0">Chuẩn bị: ghi vài từ khóa</p>
+    <div class="clock" id="prepClock">1:00</div>
+    <textarea class="inp" id="notes" rows="3" placeholder="Từ khóa (không viết cả câu)"></textarea>
+    <div class="row" style="justify-content:center;margin-top:8px"><button class="btn sm" id="prepSkip" type="button">Thu luôn</button></div>
+  </div>
+  <div class="recbox" id="recBox">
+    <button class="recbtn" id="recBtn" type="button" aria-label="Bắt đầu thu">Thu</button>
+    <div class="clock" id="clock">0:00</div>
+    <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
+    <p class="hint" id="recHint">Bấm để thu. Bấm lần nữa để dừng.</p>
+    <div class="row" id="prepRow" hidden><button class="btn sm" id="prepBtn" type="button">Chuẩn bị 1 phút rồi tự thu</button></div>
+  </div>
+  <div id="playBox" hidden><audio id="player" controls playsinline preload="auto"></audio></div>
+</section>
+
+<section class="card" id="fbCard" hidden></section>
+
+<section class="card" id="histCard" hidden>
+  <details id="histDet"><summary>Các lần thu trước</summary><div class="hist" id="histList"></div></details>
+</section>
+<p class="small muted" style="text-align:center;margin-top:18px">Danh sách “câu đã sửa” dán được vào ô Lưu câu đã sửa của trang Giáo trình IELTS 7.0.</p>
+</div>
+
+<script>
+"use strict";
+const DATA = {"start":"2026-11-23","weeks":[1,1,2,3,4,5,6,7,8,9,13,13,10,12,11,14,15,16,17,18,19,21,22,23,24,25,26,27,29,20,24,23,24],"sets":{"1":{"topic":"Education","p1":["Do you work or are you a student?","What subjects did you like at school?","Do you prefer studying in the morning or in the evening?","Would you like to take another course in the future?"],"cue":{"title":"Describe a teacher who had a positive influence on you.","points":["who this teacher was","what subject they taught","what they did that was special","and explain why this teacher influenced you"]},"p3":["What makes a good teacher?","Should students be allowed to evaluate their teachers?","Do you think teachers should be paid more?"]},"2":{"topic":"Work & Careers","p1":["What do you do in a typical working day?","What do you find most difficult about your job or studies?","Do you prefer working alone or in a team?","Would you like to change jobs in the future?"],"cue":{"title":"Describe a job you would like to do in the future.","points":["what the job is","how you became interested in it","what skills it requires","and explain why you would like to do it"]},"p3":["Is it better to have a job you enjoy or a job that pays well?","How will technology change jobs in the future?","Should young people take a gap year before they start work?"]},"3":{"topic":"Technology","p1":["How much time do you spend online each day?","What apps do you use most?","Do you think you use your phone too much?","Do you prefer reading on a screen or on paper?"],"cue":{"title":"Describe a piece of technology you find useful.","points":["what it is","how long you have had it","what you use it for","and explain why you find it useful"]},"p3":["Do you think people rely too much on technology?","Should children be allowed to have smartphones?","How has technology changed the way people communicate?"]},"4":{"topic":"Environment","p1":["What's the weather like where you live?","Does the weather affect your mood?","Do you recycle at home?","Do you prefer the mountains or the sea?"],"cue":{"title":"Describe a place with beautiful natural scenery that you have visited.","points":["where it is","when you went there","what you did there","and explain why you think it is beautiful"]},"p3":["Who should be responsible for protecting the environment, governments or individuals?","Why do some people not care about the environment?","Will people live more environmentally friendly lives in the future?"]},"5":{"topic":"Health","p1":["Do you do any exercise?","How do you usually relax after work?","Do you think you eat healthily?","Did you play sport when you were a child?"],"cue":{"title":"Describe a healthy habit you have.","points":["what it is","when you started it","how you keep it up","and explain why it is good for you"]},"p3":["Why do some people find it hard to live healthily?","Should governments tax unhealthy food?","Is mental health as important as physical health?"]},"6":{"topic":"Cities & Transport","p1":["How do you usually travel to work or school?","Is public transport good in your city?","Do you like cycling?","Would you like to live in a bigger city?"],"cue":{"title":"Describe a journey you remember well.","points":["where you went","how you travelled","who you were with","and explain why you remember this journey"]},"p3":["How can cities reduce traffic congestion?","Should public transport be free?","What makes a city a good place to live?"]},"7":{"topic":"Crime & Law","p1":["Do you feel safe in your neighbourhood?","Have you ever lost something valuable?","Do you enjoy watching crime films or series?","Do you always follow rules?"],"cue":{"title":"Describe a time when you saw someone break a rule.","points":["what the rule was","who broke it","what happened","and explain how you felt about it"]},"p3":["Why do some young people commit crimes?","Is prison the best punishment for most crimes?","Should there be cameras in all public places?"]},"8":{"topic":"Media & Advertising","p1":["How do you usually get the news?","Do you still read newspapers?","Do you like watching advertisements?","What kind of videos do you watch online?"],"cue":{"title":"Describe an advertisement that you remember.","points":["what it advertised","where you saw it","what it showed","and explain why you remember it"]},"p3":["Do advertisements influence what people buy?","Should advertising aimed at children be controlled?","Is social media a reliable source of news?"]},"9":{"topic":"Globalisation & Economy","p1":["Do you like buying foreign products?","Have you ever worked with people from other countries?","What is a popular brand in your country?","Do you enjoy shopping?"],"cue":{"title":"Describe a successful business you know about.","points":["what the business is","how you know about it","what it sells or does","and explain why you think it is successful"]},"p3":["Why do many small businesses fail?","Are international companies good for local economies?","What qualities does a good business leader need?"]},"10":{"topic":"Family & Society","p1":["Do you have a large family?","Who are you closest to in your family?","How often do you see your relatives?","What do you usually do with your family at weekends?"],"cue":{"title":"Describe a family member you admire.","points":["who this person is","what they do","what they are like","and explain why you admire them"]},"p3":["How have families changed in your country in recent years?","Should elderly parents live with their children?","Who should do the housework in a family?"]},"11":{"topic":"Culture & Tourism","p1":["Do you like travelling?","Where did you go on your last holiday?","Do you prefer travelling alone or with other people?","What do tourists like to see in your country?"],"cue":{"title":"Describe a city you visited that you would like to go back to.","points":["where it is","when you went there","what you did there","and explain why you would like to go back"]},"p3":["How does tourism affect local culture?","Should historical sites charge high entry fees?","Why do people like to travel abroad?"]},"12":{"topic":"Public Services","p1":["Is there a public library near where you live?","Do you often go to public parks?","What public facilities would you like to have more of?","Do you think your city is well organised?"],"cue":{"title":"Describe a public facility that has been improved in your area.","points":["what it is","how it has been improved","who uses it","and explain how you feel about the improvement"]},"p3":["Should the government or private companies run public transport?","Is it more important to spend money on health or on education?","How can governments encourage people to use public facilities?"]},"13":{"topic":"Science & Research","p1":["Did you like science subjects at school?","Are you interested in space?","Do you read about science in the news?","What invention do you use every day?"],"cue":{"title":"Describe an invention that has changed people's lives.","points":["what the invention is","when it was invented","how people use it","and explain how it has changed people's lives"]},"p3":["Should governments spend money on scientific research?","Is space exploration worth the money?","How can we encourage more young people to study science?"]},"14":{"topic":"Business & Management","p1":["Would you like to run your own business one day?","What do you enjoy about your MBA?","Would you rather work for a large or a small company?","What makes a good manager?"],"cue":{"title":"Describe a time when you had to lead a team or a group project.","points":["what the project was","who was in the team","what you did as the leader","and explain how you felt about the experience"]},"p3":["What skills do managers need today?","Is it a good idea to work in a family business?","Should companies allow flexible working hours?"]},"15":{"topic":"Housing & Architecture","p1":["Do you live in a house or an apartment?","What is your favourite room at home?","Would you like to move to a different home?","What is the most beautiful building in your city?"],"cue":{"title":"Describe your ideal home.","points":["where it would be","what it would look like","who you would live there with","and explain why it would be ideal for you"]},"p3":["Why is housing so expensive in big cities?","Should old buildings be protected or replaced?","Will people live in smaller homes in the future?"]},"16":{"topic":"Food","p1":["What is your favourite food?","Do you enjoy cooking?","How often do you eat out?","Has your diet changed since you were a child?"],"cue":{"title":"Describe a meal you remember well.","points":["where you had it","who you were with","what you ate","and explain why you remember it"]},"p3":["Why do people eat more fast food nowadays?","Should schools teach children how to cook?","Do you think people will eat less meat in the future?"]},"17":{"topic":"Sport & Leisure","p1":["Do you play any sports?","Did you do much sport at school?","What do you usually do in your free time?","Do you watch sport on TV?"],"cue":{"title":"Describe a sporting event you watched or took part in.","points":["what the event was","when and where it happened","who you were with","and explain why it was memorable"]},"p3":["Why do some athletes earn so much money?","Should sport be compulsory at school?","What are the benefits of hosting international sports events?"]},"18":{"topic":"Language & Communication","p1":["How many languages can you speak?","Why are you learning English?","Do you prefer texting or calling people?","Do you still write by hand much?"],"cue":{"title":"Describe a time when you had difficulty communicating with someone.","points":["who the person was","where you were","why it was difficult","and explain how you solved the problem"]},"p3":["Why is it harder for adults to learn languages than children?","Will translation apps replace language learning?","Is it important to keep minority languages alive?"]},"19":{"topic":"Ageing & Population","p1":["Do you spend much time with older people?","What have you learned from your grandparents?","Would you like to live to 100?","At what age would you like to retire?"],"cue":{"title":"Describe an older person you know who has an interesting life.","points":["who this person is","how you know them","what they have done","and explain why you find their life interesting"]},"p3":["What problems can an ageing population cause?","Should people retire later than they do now?","How can young people help elderly people in their community?"]},"20":{"topic":"Hobbies","p1":["Do you have a hobby?","What hobby did you have as a child?","Do you prefer staying in or going out in the evening?","Do you like listening to music?"],"cue":{"title":"Describe a hobby you enjoy.","points":["what it is","when you started it","how often you do it","and explain why you enjoy it"]},"p3":["Why do people need hobbies?","Do people's hobbies change as they get older?","Can a hobby become a career?"]},"21":{"topic":"Books & Reading","p1":["Do you enjoy reading?","What did you read when you were a child?","Do you prefer printed books or e-books?","Where do you usually read?"],"cue":{"title":"Describe a book you read recently.","points":["what the book was","why you read it","what it was about","and explain what you learned from it"]},"p3":["Why do fewer young people read books today?","Should schools make students read classic literature?","Will printed books disappear in the future?"]},"22":{"topic":"People who helped you","p1":["Do you often ask others for help?","Who do you usually go to for advice?","Do you like helping other people?","Have you ever helped a stranger?"],"cue":{"title":"Describe a person who helped you achieve something.","points":["who this person is","what you achieved","how they helped you","and explain how you felt about their help"]},"p3":["Why do some people find it hard to ask for help?","Should people be paid for volunteer work?","Do people help each other less in big cities?"]},"23":{"topic":"Decisions","p1":["Are you good at making decisions?","Do you ask others before you make a decision?","What was the last important decision you made?","Do you make decisions quickly or slowly?"],"cue":{"title":"Describe an important decision you made.","points":["what the decision was","when you made it","how you made it","and explain why it was important"]},"p3":["Should parents make important decisions for their teenage children?","Why do some people regret their decisions?","Do people have too many choices nowadays?"]},"24":{"topic":"Goals","p1":["Do you set goals for yourself?","What goal did you have as a child?","Do you write down your plans?","How do you stay motivated?"],"cue":{"title":"Describe a goal you want to achieve in the future.","points":["what the goal is","when you set it","what you are doing to achieve it","and explain why it is important to you"]},"p3":["Is it important for young people to have long-term goals?","Why do many people give up on their goals?","Is success mainly the result of hard work or luck?"]},"25":{"topic":"Busy times","p1":["Are you usually busy?","When are you busiest during the week?","What do you do when you have free time?","Do you use a calendar or planner?"],"cue":{"title":"Describe a time when you were very busy.","points":["when it was","why you were busy","what you had to do","and explain how you managed it"]},"p3":["Why are people busier today than in the past?","Is it good to be busy all the time?","How can people manage their time better?"]},"26":{"topic":"Apps & Websites","p1":["Which website do you visit most often?","Do you use apps to study?","Have you ever deleted an app because you used it too much?","Do you shop online?"],"cue":{"title":"Describe a website or app that you use often.","points":["what it is","how you found it","what you use it for","and explain why you use it so often"]},"p3":["Do people trust information on the internet too easily?","Should young children use the internet without supervision?","How will the internet change education?"]},"27":{"topic":"Advice","p1":["Do you often give advice to friends?","Who gave you the best advice when you were young?","Do you prefer advice from family or friends?","Do you read advice online?"],"cue":{"title":"Describe a piece of good advice you received.","points":["who gave you the advice","what the advice was","whether you followed it","and explain why it was good advice"]},"p3":["Is it better to get advice from older people or from experts?","Why do some people refuse to take advice?","Should professionals such as doctors give advice online?"]},"28":{"topic":"Learning outside school","p1":["Have you learned anything new recently?","Do you prefer learning alone or with others?","Do you watch online tutorials?","What skill would you like to learn?"],"cue":{"title":"Describe something you learned outside school or university.","points":["what you learned","how you learned it","how long it took","and explain how it has been useful to you"]},"p3":["Is learning from experience better than learning from books?","Should employers pay for staff training?","Will online courses replace universities?"]},"29":{"topic":"Celebrations","p1":["What is the most important festival in your country?","How do you usually celebrate your birthday?","Do you like big parties?","Have celebrations changed since you were a child?"],"cue":{"title":"Describe a celebration that is important in your country.","points":["what the celebration is","when it takes place","what people do","and explain why it is important"]},"p3":["Why are traditional festivals important?","Are festivals becoming too commercial?","Should people celebrate festivals from other countries?"]},"30":{"topic":"Changing your mind","p1":["Do you often change your mind?","Have your tastes in food or music changed?","Do you like to try new things?","Are you easily persuaded by others?"],"cue":{"title":"Describe a time when you changed your opinion about something.","points":["what your original opinion was","what made you change it","what your opinion is now","and explain how you felt about changing your mind"]},"p3":["Why do people find it hard to change their opinions?","Can the media change people's opinions?","Is it a sign of weakness to change your mind?"]}}};
+const API = "https://generativelanguage.googleapis.com/v1beta";
+const DEFAULT_PROFILE = "I am a Vietnamese adult learner preparing for IELTS Academic. My speaking is about band 4.5 and my goal is 7.0. I often drop final sounds (-s, -ed, -t, -k), my intonation is flat, I pause a lot and I translate from Vietnamese in my head.";
+const LIMIT = { p1: 90, p2: 120, p3: 120 };
+const STRUCT = { p1: "Point (direct answer) → Illustration (reason or example) → Comment (my feeling or opinion)", p2: "Context (when, where, who) → Content (main description, one specific moment, details) → Conclusion (result, my feelings)", p3: "opinion → reason → example → the other side" };
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem("ta." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("ta." + k, JSON.stringify(v)); } catch (e) { } }
+};
+let key = LS.get("key", ""), model = LS.get("model", ""), profile = LS.get("profile", DEFAULT_PROFILE);
+let part = LS.get("part", "p2"), qIdx = 0;
+const weekNo = (() => { const s = new Date(DATA.start + "T00:00:00"), n = new Date(); const d = Math.floor((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - s) / 86400000); return Math.max(0, Math.min(DATA.weeks.length - 1, Math.floor(d / 7))); })();
+const setKeys = Object.keys(DATA.sets).map(Number).sort((a, b) => a - b);
+let setNo = DATA.weeks[weekNo] || 1;
+
+/* ---------- Câu hỏi ---------- */
+function curSet() { return DATA.sets[setNo] || DATA.sets[setKeys[0]]; }
+function curQuestion() {
+  const c = $("#customQ").value.trim(); if (c) return { text: c, cue: null };
+  const s = curSet();
+  if (part === "p2") return { text: s.cue.title, cue: s.cue };
+  const list = part === "p1" ? s.p1 : s.p3;
+  return { text: list[Math.min(qIdx, list.length - 1)], cue: null };
+}
+function drawPick() {
+  document.querySelectorAll("[data-part]").forEach(b => b.classList.toggle("on", b.dataset.part === part));
+  const s = curSet();
+  $("#setLabel").textContent = `Bộ ${setNo} · ${s.topic}${setNo === DATA.weeks[weekNo] ? " · tuần này" : ""}`;
+  $("#weekLabel").textContent = `Tuần ${weekNo} · bấm thu, nói, nghe nhận xét`;
+  if (part === "p2") {
+    $("#qArea").innerHTML = `<div class="cue en"><b>${esc(s.cue.title)}</b>You should say:<ul>${s.cue.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>`;
+  } else {
+    const list = part === "p1" ? s.p1 : s.p3;
+    if (qIdx >= list.length) qIdx = 0;
+    $("#qArea").innerHTML = `<div class="qs" role="radiogroup">${list.map((q, i) => `<button type="button" class="q en ${i === qIdx ? "on" : ""}" data-q="${i}" role="radio" aria-checked="${i === qIdx}">${esc(q)}</button>`).join("")}</div>`;
+    document.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { qIdx = +b.dataset.q; $("#customQ").value = ""; drawPick(); });
+  }
+  $("#prepRow").hidden = part !== "p2";
+  $("#recHint").textContent = `Bấm để thu, bấm lần nữa để dừng (tự dừng sau ${Math.round(LIMIT[part] / 60 * 10) / 10} phút).`;
+}
+document.querySelectorAll("[data-part]").forEach(b => b.onclick = () => { part = b.dataset.part; LS.set("part", part); qIdx = 0; drawPick(); });
+$("#setPrev").onclick = () => { const i = setKeys.indexOf(setNo); setNo = setKeys[(i - 1 + setKeys.length) % setKeys.length]; qIdx = 0; drawPick(); };
+$("#setNext").onclick = () => { const i = setKeys.indexOf(setNo); setNo = setKeys[(i + 1) % setKeys.length]; qIdx = 0; drawPick(); };
+
+/* ---------- Thu âm ---------- */
+let lastSecs = 0, stream = null, rec = null, chunks = [], t0 = 0, tick = null, actx = null, analyser = null, raf = 0, lastUrl = "", lastBlob = null, prepTimer = null, recording = false;
+const fmt = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+async function getMic() {
+  if (stream && stream.getTracks().some(t => t.readyState === "live")) return stream;
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  return stream;
+}
+function stopMic() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
+function meter(on) {
+  cancelAnimationFrame(raf);
+  if (!on) { $("#lvl").style.width = "0"; return; }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!actx) actx = new AC();
+    if (actx.state === "suspended") actx.resume();
+    const src = actx.createMediaStreamSource(stream); analyser = actx.createAnalyser(); analyser.fftSize = 512; src.connect(analyser);
+    const buf = new Uint8Array(analyser.fftSize);
+    const loop = () => { analyser.getByteTimeDomainData(buf); let m = 0; for (let i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128)); $("#lvl").style.width = Math.min(100, m / 128 * 160) + "%"; raf = requestAnimationFrame(loop); };
+    loop();
+  } catch (e) { }
+}
+function beep() { try { const AC = window.AudioContext || window.webkitAudioContext; if (!actx) actx = new AC(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; g.gain.value = .08; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + .18); } catch (e) { } }
+function pickMime() { const c = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"]; if (window.MediaRecorder && MediaRecorder.isTypeSupported) for (const m of c) if (MediaRecorder.isTypeSupported(m)) return m; return ""; }
+async function startRec() {
+  if (!key) { showSetup(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { showError("Trình duyệt này không thu âm được. Trên iPhone hãy mở trang bằng Safari."); return; }
+  try { await getMic(); } catch (e) { showError("Chưa được dùng micro. Khi Safari hỏi, bấm Cho phép. Nếu đã lỡ chặn: Cài đặt → Safari → Micro → Cho phép."); return; }
+  clearPrep();
+  const mime = pickMime();
+  try { rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e) { rec = new MediaRecorder(stream); }
+  chunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = onStopped;
+  rec.start();
+  recording = true; t0 = Date.now(); $("#clock").textContent = "0:00";
+  $("#recBtn").classList.add("on"); $("#recBtn").textContent = "Dừng"; $("#recBtn").setAttribute("aria-label", "Dừng thu");
+  $("#playBox").hidden = true; $("#fbCard").hidden = true;
+  meter(true);
+  tick = setInterval(() => { const s = (Date.now() - t0) / 1000; $("#clock").textContent = fmt(s); if (s >= LIMIT[part]) stopRec(); }, 250);
+}
+function stopRec() { if (!rec || !recording) return; recording = false; clearInterval(tick); try { rec.stop(); } catch (e) { onStopped(); } }
+async function onStopped() {
+  meter(false); stopMic();
+  $("#recBtn").classList.remove("on"); $("#recBtn").textContent = "Thu"; $("#recBtn").setAttribute("aria-label", "Bắt đầu thu");
+  const type = (rec && rec.mimeType) || (chunks[0] && chunks[0].type) || "audio/mp4";
+  lastBlob = new Blob(chunks, { type });
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  lastUrl = URL.createObjectURL(lastBlob);
+  $("#player").src = lastUrl; $("#playBox").hidden = false;
+  const secs = (Date.now() - t0) / 1000; lastSecs = secs;
+  if (secs < 3) { showError("Bài thu ngắn quá (dưới 3 giây). Thu lại nhé."); return; }
+  await sendForFeedback(lastBlob, secs);
+}
+$("#recBtn").onclick = () => { recording ? stopRec() : startRec(); };
+
+/* Chuẩn bị 1 phút (Part 2) */
+function clearPrep() { clearInterval(prepTimer); prepTimer = null; $("#prepBox").hidden = true; $("#recBox").hidden = false; }
+$("#prepBtn").onclick = async () => {
+  if (!key) { showSetup(); return; }
+  try { await getMic(); } catch (e) { showError("Chưa được dùng micro. Khi Safari hỏi, bấm Cho phép."); return; }
+  $("#recBox").hidden = true; $("#prepBox").hidden = false; $("#fbCard").hidden = true;
+  let left = 60; $("#prepClock").textContent = fmt(left);
+  prepTimer = setInterval(() => { left--; $("#prepClock").textContent = fmt(left); if (left <= 0) { clearPrep(); beep(); startRec(); } }, 1000);
+};
+$("#prepSkip").onclick = () => { clearPrep(); startRec(); };
+
+/* ---------- Chuyển sang WAV 16 kHz một kênh ---------- */
+async function toWav(blob) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = actx || new AC(); actx = ctx;
+  const ab = await blob.arrayBuffer();
+  const audio = await new Promise((res, rej) => { const p = ctx.decodeAudioData(ab.slice(0), res, rej); if (p && p.then) p.then(res, rej); });
+  const sr = 16000, inSr = audio.sampleRate, n = audio.length, chs = audio.numberOfChannels;
+  const mono = new Float32Array(n);
+  for (let c = 0; c < chs; c++) { const d = audio.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / chs; }
+  const outN = Math.floor(n * sr / inSr), pcm = new Int16Array(outN), ratio = inSr / sr;
+  for (let i = 0; i < outN; i++) {
+    const x = i * ratio, i0 = Math.floor(x), f = x - i0, a = mono[i0] || 0, b = mono[i0 + 1] || a;
+    let v = a + (b - a) * f; v = Math.max(-1, Math.min(1, v)); pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+  }
+  const hdr = new ArrayBuffer(44), dv = new DataView(hdr), w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); dv.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, pcm.length * 2, true);
+  return { blob: new Blob([hdr, pcm.buffer], { type: "audio/wav" }), seconds: audio.duration };
+}
+function b64(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => rej(r.error); r.readAsDataURL(blob); }); }
+
+/* ---------- Gemini ---------- */
+function apiErr(status, body) {
+  let m = ""; try { m = (JSON.parse(body).error || {}).message || ""; } catch (e) { m = String(body || "").slice(0, 200); }
+  const e = new Error(m || ("HTTP " + status)); e.status = status; return e;
+}
+async function listModels() {
+  const r = await fetch(`${API}/models?pageSize=200`, { headers: { "x-goog-api-key": key } });
+  const t = await r.text(); if (!r.ok) throw apiErr(r.status, t);
+  const ms = (JSON.parse(t).models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent")).map(m => String(m.name).replace(/^models\//, ""));
+  const score = n => { const v = parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0); let s = v * 10; if (/flash/.test(n)) s += 6; if (/lite/.test(n)) s -= 4; if (/pro/.test(n)) s -= 3; if (/(preview|exp)/.test(n)) s -= 1; if (/latest/.test(n)) s += 2; if (/(live|tts|image|embedding|native|robotics|computer|learnlm|gemma|nano|veo|imagen)/.test(n)) s -= 1000; return s; };
+  return ms.filter(n => /^gemini-/.test(n) && score(n) > -500).sort((a, b) => score(b) - score(a)).slice(0, 5);
+}
+function buildPrompt(q, secs, prev) {
+  const cue = q.cue ? ` You should say: ${q.cue.points.join("; ")}.` : "";
+  const partName = part === "p1" ? "Part 1" : part === "p2" ? "Part 2 (one-minute preparation, then up to two minutes)" : "Part 3";
+  return `You are a strict but kind IELTS Speaking examiner and pronunciation coach for Vietnamese learners.
+The attached audio is ME answering this IELTS Speaking ${partName} question: "${q.text}"${cue}
+The recording is about ${Math.round(secs)} seconds long.
+ABOUT ME: ${profile}
+${prev ? `This is a new try of the same question. My previous try was: "${prev.transcript}" (estimated overall ${prev.overall}). In "compare", say honestly what improved and what did not.\n` : ""}Listen to the AUDIO carefully and judge pronunciation from the sound, not from the words you expect. Base every correction on MY words; never replace my ideas with your own model answer.
+Reply with ONLY a JSON object of this shape (Vietnamese where it says Vietnamese, English elsewhere):
+{"transcript":"exactly what I said, word for word, keeping my mistakes, fillers (uh, um), repetitions and self-corrections; mark pauses over 2 seconds like [pause 3s] and words you could not understand as [unclear]",
+"seconds":0,"wpm":0,
+"fluency":"Vietnamese, 1–2 sentences on speed, pauses and hesitation",
+"pron":[{"t":"mm:ss","word":"the word","heard":"what it sounded like","issue":"final consonant / -s ending / -ed ending / vowel / word stress / other","fix":"Vietnamese, one short sentence on how to say it"}],
+"intonation":"Vietnamese, one sentence: flat or natural, where",
+"errors":[{"said":"my exact words","better":"the corrected version","why":"Vietnamese, short reason"}],
+"upgraded":"my whole answer improved by about one band: same ideas, same examples, same order; better words, grammar and linking",
+"structure":"Vietnamese, one sentence: did my answer follow ${STRUCT[part]}",
+"good":"Vietnamese: one specific thing I did well, quoting my words",
+"band":{"fc":0,"lr":0,"gra":0,"p":0,"overall":0},
+"next":["Vietnamese: the first thing to focus on next time","Vietnamese: the second"],
+"compare":"${prev ? "Vietnamese comparison with my previous try" : ""}"}
+Rules: "pron" has at most 6 items and only problems you really heard ([] if none). "errors" has at most 5 items, the most important first. Bands are honest half bands for IELTS (fc = Fluency and Coherence, lr = Lexical Resource, gra = Grammatical Range and Accuracy, p = Pronunciation). If the audio has no speech or is too unclear to judge, reply {"error":"Vietnamese explanation"}.`;
+}
+function parseJSON(t) {
+  t = String(t || "").replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  try { return JSON.parse(t); } catch (e) { }
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { } }
+  return null;
+}
+async function callGemini(m, parts) {
+  const r = await fetch(`${API}/models/${encodeURIComponent(m)}:generateContent`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } })
+  });
+  const t = await r.text(); if (!r.ok) throw apiErr(r.status, t);
+  const j = JSON.parse(t), c = (j.candidates || [])[0];
+  const txt = c && c.content && c.content.parts ? c.content.parts.map(p => p.text || "").join("") : "";
+  if (!txt) { const e = new Error(c && c.finishReason ? "Gemini dừng: " + c.finishReason : "Gemini không trả lời."); e.status = 0; throw e; }
+  return txt;
+}
+async function sendForFeedback(blob, secs) {
+  const q = curQuestion();
+  const fb = $("#fbCard"); fb.hidden = false;
+  fb.innerHTML = `<div class="wait"><span class="spin"></span><span>Gemini đang nghe bài của bạn…</span></div>`;
+  fb.scrollIntoView({ behavior: "smooth", block: "start" });
+  let audioPart;
+  try { const w = await toWav(blob); audioPart = { inlineData: { mimeType: "audio/wav", data: await b64(w.blob) } }; secs = w.seconds || secs; }
+  catch (e) { audioPart = { inlineData: { mimeType: (blob.type || "audio/mp4").split(";")[0], data: await b64(blob) } }; }
+  const prev = lastAttempt(q.text);
+  const parts = [audioPart, { text: buildPrompt(q, secs, prev) }];
+  let models;
+  try { models = model ? [model] : await listModels(); } catch (e) { return showError(errText(e)); }
+  if (!models.length) return showError("Khóa này chưa dùng được mô hình Gemini nào. Thử tạo khóa mới ở aistudio.google.com/apikey.");
+  let lastE = null;
+  for (const m of models) {
+    try {
+      const txt = await callGemini(m, parts);
+      const res = parseJSON(txt);
+      if (!res) throw Object.assign(new Error("Gemini trả lời không đúng dạng. Bấm Gửi lại."), { status: 0 });
+      if (!model) { model = m; LS.set("model", m); }
+      if (res.error) return showError(res.error);
+      const id = Date.now().toString(36);
+      const item = { id, d: new Date().toISOString(), part, set: setNo, q: q.text, sec: Math.round(secs), fb: res };
+      saveHist(item, blob);
+      return showFeedback(item);
+    } catch (e) {
+      lastE = e;
+      if (model && (e.status === 404 || e.status === 400 && /model/i.test(e.message))) { model = ""; LS.set("model", ""); }
+      if (e.status === 401 || e.status === 403 && /key/i.test(e.message) || e.status === 400 && /API key/i.test(e.message)) break;
+      if (e.status === 429 && models.indexOf(m) === models.length - 1) break;
+    }
+  }
+  showError(errText(lastE), true);
+}
+function errText(e) {
+  if (!e) return "Có lỗi, thử lại nhé.";
+  if (e.status === 400 && /API key/i.test(e.message) || e.status === 401 || e.status === 403 && /key/i.test(e.message)) return "Khóa Gemini không đúng hoặc đã bị xóa. Vào Cài đặt → Đổi khóa.";
+  if (e.status === 429) return "Hết lượt miễn phí lúc này. Chờ một phút rồi bấm Gửi lại; nếu vẫn báo, lượt trong ngày đã hết, mai dùng tiếp.";
+  if (e instanceof TypeError) return "Không kết nối được tới Google. Kiểm tra mạng rồi bấm Gửi lại.";
+  return "Gemini báo lỗi: " + e.message;
+}
+function showError(msg, retry) {
+  const fb = $("#fbCard"); fb.hidden = false;
+  fb.innerHTML = `<div class="note err">${esc(msg)}</div>${retry && lastBlob ? `<div class="row" style="margin-top:10px"><button class="btn primary" id="resend" type="button">Gửi lại</button></div>` : ""}`;
+  const r = $("#resend"); if (r) r.onclick = () => sendForFeedback(lastBlob, lastSecs);
+}
+
+/* ---------- Hiện nhận xét ---------- */
+const nb = v => { const x = parseFloat(v); return isNaN(x) ? "–" : x.toFixed(1); };
+function secOf(t) { const m = String(t || "").match(/(\d+):(\d{1,2})/); return m ? +m[1] * 60 + +m[2] : null; }
+function say(text) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "en-GB"; u.rate = .9; const v = speechSynthesis.getVoices().find(v => /en-GB/i.test(v.lang)) || speechSynthesis.getVoices().find(v => /^en/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { } }
+function corrLines(f) { return (f.errors || []).filter(e => e && e.said && e.better).map(e => `I said: ${e.said} → Better: ${e.better}`).concat((f.pron || []).filter(p => p && p.word).map(p => `I said: ${p.heard || p.word} → Better: ${p.word} (${p.fix || p.issue || "phát âm"})`)); }
+function showFeedback(item) {
+  const f = item.fb || {}, b = f.band || {}, fb = $("#fbCard"); fb.hidden = false;
+  const tr = esc(f.transcript || "").replace(/\[(pause[^\]]*|unclear)\]/gi, m => `<mark>${m}</mark>`);
+  fb.innerHTML = `<h2>Nhận xét bài nói</h2>
+  <p class="small muted" style="margin-top:-4px">${esc(item.q)} · ${item.part === "p1" ? "Part 1" : item.part === "p2" ? "Part 2" : "Part 3"} · ${fmt(item.sec)}${f.wpm ? ` · khoảng ${Math.round(f.wpm)} từ/phút` : ""}</p>
+  <div class="bands">${[["fc", "Trôi chảy"], ["lr", "Từ vựng"], ["gra", "Ngữ pháp"], ["p", "Phát âm"]].map(([k, l]) => `<div class="band"><small>${l}</small><b>${nb(b[k])}</b></div>`).join("")}<div class="band all"><small>Ước lượng</small><b>${nb(b.overall)}</b></div></div>
+  ${f.good ? `<div class="note good"><b>Làm tốt:</b> ${esc(f.good)}</div>` : ""}
+  ${f.compare ? `<div class="note warn"><b>So với lần trước:</b> ${esc(f.compare)}</div>` : ""}
+  <h3>Phát âm</h3>
+  ${(f.pron || []).length ? `<ul class="list">${f.pron.map(p => `<li><div class="pw">${secOf(p.t) != null ? `<button class="time" type="button" data-seek="${secOf(p.t)}">▶ ${esc(p.t)}</button>` : ""}<span class="w en">${esc(p.word)}</span>${p.heard ? `<span class="small muted">nghe như “${esc(p.heard)}”</span>` : ""}${p.issue ? `<span class="tag">${esc(p.issue)}</span>` : ""}</div><div class="small" style="margin-top:4px">${esc(p.fix || "")}</div><div class="row" style="margin-top:6px"><button class="btn sm" type="button" data-say="${esc(p.word)}">Nghe mẫu</button></div></li>`).join("")}</ul>` : `<p class="small muted">Gemini không nghe thấy lỗi phát âm rõ ràng nào.</p>`}
+  ${f.intonation ? `<p class="small"><b>Ngữ điệu:</b> ${esc(f.intonation)}</p>` : ""}
+  ${f.fluency ? `<p class="small"><b>Độ trôi chảy:</b> ${esc(f.fluency)}</p>` : ""}
+  <h3>Lỗi trong câu của bạn</h3>
+  ${(f.errors || []).length ? `<ul class="list">${f.errors.map(e => `<li class="en"><span class="said">${esc(e.said)}</span><br><span class="better">${esc(e.better)}</span><span class="why">${esc(e.why || "")}</span></li>`).join("")}</ul>` : `<p class="small muted">Không có lỗi lớn.</p>`}
+  <h3>Bài của bạn, nâng một bậc</h3>
+  <p class="en" id="upText">${esc(f.upgraded || "")}</p>
+  <div class="row"><button class="btn sm" type="button" id="sayUp">Nghe bản nâng cấp</button></div>
+  ${f.structure ? `<p class="small"><b>Cấu trúc:</b> ${esc(f.structure)}</p>` : ""}
+  <h3>Bạn đã nói</h3>
+  <p class="en tr">${tr}</p>
+  ${(f.next || []).length ? `<h3>Lần thu sau chú ý</h3><ul class="list">${f.next.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+  <div class="row" style="margin-top:16px"><button class="btn primary" type="button" id="again">Thu lại câu này</button><button class="btn" type="button" id="copyC">Sao chép câu đã sửa</button></div>
+  <p class="small" id="copyMsg"></p>`;
+  fb.querySelectorAll("[data-say]").forEach(x => x.onclick = () => say(x.dataset.say));
+  fb.querySelectorAll("[data-seek]").forEach(x => x.onclick = () => { const p = $("#player"); if (!p.src) return; p.currentTime = Math.max(0, +x.dataset.seek - 1); p.play().catch(() => { }); });
+  $("#sayUp").onclick = () => say(f.upgraded || "");
+  $("#again").onclick = () => { window.scrollTo({ top: $("#recCard").offsetTop - 12, behavior: "smooth" }); };
+  $("#copyC").onclick = async () => {
+    const t = corrLines(f).join("\n"); if (!t) { $("#copyMsg").textContent = "Không có câu nào cần lưu."; return; }
+    try { await navigator.clipboard.writeText(t); $("#copyMsg").textContent = "Đã sao chép. Dán vào ô Lưu câu đã sửa trên trang Giáo trình."; }
+    catch (e) { $("#copyMsg").innerHTML = `<textarea class="inp small" rows="4" readonly>${esc(t)}</textarea>`; const ta = $("#copyMsg textarea"); ta.focus(); ta.select(); }
+  };
+}
+
+/* ---------- Lịch sử (trên máy này) ---------- */
+const IDB = {
+  db() { return new Promise((res, rej) => { try { const r = indexedDB.open("thuam", 1); r.onupgradeneeded = () => r.result.createObjectStore("audio"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); },
+  async put(k, v) { try { const d = await this.db(); d.transaction("audio", "readwrite").objectStore("audio").put(v, k); } catch (e) { } },
+  async get(k) { try { const d = await this.db(); return await new Promise(res => { const r = d.transaction("audio").objectStore("audio").get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } },
+  async del(k) { try { const d = await this.db(); d.transaction("audio", "readwrite").objectStore("audio").delete(k); } catch (e) { } },
+  async clear() { try { const d = await this.db(); d.transaction("audio", "readwrite").objectStore("audio").clear(); } catch (e) { } }
+};
+function hist() { return LS.get("hist", []); }
+function saveHist(item, blob) {
+  const h = hist(); h.push(item);
+  while (h.length > 40) { const old = h.shift(); IDB.del(old.id); }
+  LS.set("hist", h); IDB.put(item.id, blob); drawHist();
+}
+function lastAttempt(q) { const h = hist().filter(x => x.q === q && x.fb && x.fb.transcript); const x = h[h.length - 1]; return x ? { transcript: x.fb.transcript, overall: nb((x.fb.band || {}).overall) } : null; }
+function drawHist() {
+  const h = hist().slice().reverse();
+  $("#histCard").hidden = !h.length;
+  $("#histList").innerHTML = h.map(x => `<button class="hi" type="button" data-h="${x.id}"><span>${new Date(x.d).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })} · ${x.part.toUpperCase()} · ${esc(x.q)}</span><b>${nb(((x.fb || {}).band || {}).overall)}</b></button>`).join("");
+  document.querySelectorAll("[data-h]").forEach(b => b.onclick = async () => {
+    const x = hist().find(y => y.id === b.dataset.h); if (!x) return;
+    const blob = await IDB.get(x.id);
+    if (blob) { if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = URL.createObjectURL(blob); lastBlob = blob; $("#player").src = lastUrl; $("#playBox").hidden = false; }
+    showFeedback(x); $("#fbCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+/* ---------- Khóa, cài đặt ---------- */
+function showSetup() { $("#setup").hidden = false; $("#settings").hidden = true; $("#setup").scrollIntoView({ behavior: "smooth", block: "start" }); }
+$("#keySave").onclick = async () => {
+  const k = $("#keyIn").value.trim(); if (!k) { $("#keyMsg").textContent = "Dán khóa trước đã."; return; }
+  $("#keyMsg").textContent = "Đang kiểm tra…"; const old = key; key = k;
+  try { const ms = await listModels(); if (!ms.length) throw new Error("no models"); LS.set("key", k); model = ""; LS.set("model", ""); $("#keyMsg").innerHTML = `<span style="color:var(--ok)">Khóa dùng được.</span>`; setTimeout(() => { $("#setup").hidden = true; $("#keyIn").value = ""; }, 700); }
+  catch (e) { key = old; $("#keyMsg").innerHTML = `<span style="color:var(--rec)">${esc(errText(e))}</span>`; }
+};
+$("#gear").onclick = () => {
+  const s = $("#settings"); s.hidden = !s.hidden; if (s.hidden) return;
+  $("#setup").hidden = true;
+  $("#keyState").textContent = key ? `Đã có khóa (…${key.slice(-4)}). Mô hình: ${model || "tự chọn ở lần gửi tới"}.` : "Chưa có khóa.";
+  $("#profileIn").value = profile; $("#profileMsg").textContent = ""; $("#histMsg").textContent = "";
+};
+$("#settingsClose").onclick = () => { $("#settings").hidden = true; };
+$("#keyChange").onclick = () => { showSetup(); };
+$("#modelReset").onclick = () => { model = ""; LS.set("model", ""); $("#keyState").textContent = key ? `Đã có khóa (…${key.slice(-4)}). Mô hình: tự chọn ở lần gửi tới.` : "Chưa có khóa."; };
+$("#profileSave").onclick = () => { profile = $("#profileIn").value.trim() || DEFAULT_PROFILE; LS.set("profile", profile); $("#profileMsg").textContent = "Đã lưu."; };
+$("#histClear").onclick = async () => { LS.set("hist", []); await IDB.clear(); drawHist(); $("#histMsg").textContent = "Đã xóa."; };
+$("#customQ").oninput = () => { if ($("#customQ").value.trim()) document.querySelectorAll(".q.on").forEach(b => b.classList.remove("on")); else drawPick(); };
+
+drawPick(); drawHist();
+if (!key) showSetup();
+</script>
+</body>
+</html>
