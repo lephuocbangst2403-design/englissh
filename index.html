@@ -11591,6 +11591,7 @@ const VIEWS = { "hom-nay": renderToday, "lich": renderSchedule, "bai-tap": rende
    Cuối buổi có Kiểm tra (đạt mới tính là đã học được) và Tổng kết (thấy mình tiến bộ).
    =================================================================== */
 const HOC = { start: "2026-12-25", w0: "2026-12-21" };
+satBusyTo = function () { return "2026-11-01"; };   /* đã nghỉ học MBA thứ Bảy (24/12): thứ Bảy nào cũng học */
 function H() {
   if (!S.hoc || typeof S.hoc !== "object") S.hoc = {};
   const h = S.hoc;
@@ -11775,7 +11776,7 @@ function lessonL(wk, part, withTry) {
   L.steps = [
     { id: "learn", kind: "learn", min: withTry ? 8 : 5, title: `Học cách nghe Part ${part}`, why: L.can + ".", how: "Đọc 4 mẹo của phần này. Lát nữa khi nghe, áp dụng ít nhất 2 mẹo.", done: "Bạn chọn được 2 mẹo sẽ dùng.", render: el => hocLearnL(el, part) },
     withTry ? { id: "try", kind: "try", min: 10, title: part <= 2 ? "Khởi động tai: nghe số, ngày, tên" : "Khởi động tai: chép chính tả ngắn", why: "Tai quen tốc độ trước khi làm bài thật.", how: "Làm vài câu, sai câu nào nghe lại câu đó.", done: "Làm xong một lượt.", render: el => part <= 2 || typeof renderDictDrill !== "function" ? renderNumbers(el) : renderDictDrill(el, {}) } : null,
-    { id: "task", kind: "task", min: withTry ? 25 : 30, title: `Bài nghe Part ${part}`, why: "Làm một Part đầy đủ, chấm điểm, xem lời bài ở chỗ sai.", how: "Đọc câu hỏi trước khi bấm nghe. Nghe một lần như thi thật, chấm, rồi mở lời bài ở câu sai và nghe lại đoạn đó.", done: "Bài nghe được chấm điểm.", det: { t: "quiz", pre: "LS-" }, sk: "L", render: el => renderLGen(el, { part, topic: wk.topic }) },
+    { id: "task", kind: "task", min: withTry ? 25 : 30, title: `Bài nghe Part ${part}`, why: "Làm một Part đầy đủ, chấm điểm, xem lời bài ở chỗ sai.", how: "Đọc câu hỏi trước khi bấm nghe. Nghe một lần như thi thật, chấm, rồi mở lời bài ở câu sai và nghe lại đoạn đó.", done: "Bài nghe được chấm điểm.", det: { t: "quiz", pre: "LS-" }, sk: "L", render: el => { const st = Object.keys(LISTEN).find(id => LISTEN[id].sec === part && !S.quiz["LS-" + id]); if (st) renderListening(el, st); else if (!GEMINI.key()) hocKeyCard(el, () => renderLGen(el, { part, topic: wk.topic })); else renderLGen(el, { part, topic: wk.topic }); } },
     { id: "fix", kind: "fix", min: withTry ? 7 : 5, title: "Rút ra một bài học", why: "Mỗi lần sai Listening thường do một lý do lặp lại.", how: "Viết 1–2 câu: sai vì nghe không ra từ, không biết từ, lỡ nhịp hay bị bẫy?", done: "Viết xong một câu rút kinh nghiệm.", render: (el, ctx) => hocReflect(el, ctx, ["Nghe không ra từ (âm, tốc độ)", "Không biết từ", "Lỡ nhịp, mất chỗ", "Bị bẫy (phương án bị gạt)", "Sai chính tả, số chữ"]) }
   ].filter(Boolean);
   return L;
@@ -11834,7 +11835,7 @@ function hocLessons(d, wk) {
 function hocPlan(d) {
   const kind = hocKind(d), wk = hocWk(d), hw = hocWeek(d);
   const P = { d, kind, hw, wk, no: hocNo(d), steps: [], A: null, B: null };
-  const warm = { id: "warm", kind: "warm", min: 10, title: "Khởi động: từ vựng và lỗi cũ", why: "Ôn đúng lúc thì nhớ lâu: từ mới hôm trước và lỗi cũ quay lại hôm nay.", how: "Lật từng thẻ, tự nhớ nghĩa trước rồi mới bấm Hiện. Sau đó viết lại cho đúng 1–2 câu bạn từng sai.", done: "Lật hết thẻ và làm phần lỗi cũ.", det: { t: "warm" }, render: (el, ctx) => hocWarm(el, ctx) };
+  const warm = { id: "warm", kind: "warm", min: 10, title: "Khởi động: từ vựng và lỗi cũ", why: "Ôn đúng lúc thì nhớ lâu: từ mới hôm trước và lỗi cũ quay lại hôm nay.", how: "Gõ nghĩa tiếng Việt của từng từ. Từ nào sai thì gõ lại từ tiếng Anh vào câu. Sau đó viết lại cho đúng 1–2 câu bạn từng sai.", done: "Xong hết các từ và phần lỗi cũ.", det: { t: "warm" }, render: (el, ctx) => hocWarm(el, ctx) };
   const brk = { id: "br", kind: "break", min: 5, title: "Nghỉ 5 phút", why: "Não cần nghỉ ngắn để học tiếp phần hai.", how: "Đứng dậy, uống nước, không lướt mạng xã hội.", done: "Hết 5 phút.", render: el => hocBreak(el) };
   const ck = { id: "check", kind: "check", min: 10, title: "Kiểm tra cuối buổi", why: "Đúng từ 5/6 câu là bạn đã thật sự học được bài hôm nay.", how: "Trả lời 6 câu, không xem lại bài. Câu sai có giải thích.", done: "Nộp bài kiểm tra.", det: { t: "check" }, render: (el, ctx) => hocCheck(el, ctx) };
   const wrap = { id: "wrap", kind: "wrap", min: 5, title: "Tổng kết buổi học", why: "Nhìn lại tối nay học được gì và thay đổi ra sao.", how: "Đọc tổng kết, xem việc của buổi sau.", done: "Bấm Hoàn thành buổi.", render: (el, ctx) => hocWrap(el, ctx) };
@@ -11846,6 +11847,7 @@ function hocPlan(d) {
     P.steps = [warm,
       { id: "wq", kind: "task", min: 20, title: "Ôn tuần: quiz tổng hợp", why: "Gom lại từ vựng và ngữ pháp cả tuần.", how: "Làm hết quiz, đọc giải thích câu sai.", done: "Quiz được chấm.", det: { t: "quizid", id: "WQ-" + wk.w }, render: el => renderWeekQuiz(el, wk.w) },
       { id: "rv", kind: "try", min: 15, title: "Làm lại phần chưa đạt trong tuần", why: "Bài nào kiểm tra chưa đạt thì hôm nay học lại.", how: "Làm lại các câu kiểm tra của những bài chưa đạt.", done: "Làm xong.", render: (el, ctx) => hocReviewCheck(el, ctx) },
+      { id: "lx", kind: "task", min: 30, title: "Luyện thêm: một bài nghe đầy đủ", why: "Thứ Bảy có thời gian: nghe thêm một Part để tai quen tốc độ thi.", how: "Đọc câu hỏi trước, nghe một lần như thi thật, chấm, mở lời bài ở câu sai và nghe lại đoạn đó.", done: "Bài nghe được chấm điểm.", det: { t: "quiz", pre: "LS-" }, sk: "L", render: el => { const st = Object.keys(LISTEN).find(id => !S.quiz["LS-" + id]); if (st) renderListening(el, st); else if (!GEMINI.key()) hocKeyCard(el, () => renderLGen(el, {})); else renderLGen(el, { topic: wk.topic }); } },
       { id: "sp", kind: "task", min: 25, title: "Thu âm Part 2 của tuần", why: "Mỗi tuần một bài nói dài để thấy mình tiến bộ.", how: "Chuẩn bị 1 phút, nói tối đa 2 phút, đọc nhận xét, thu lại.", done: "Có một lần thu được nhận xét.", det: { t: "spk", n: 1 }, sk: "S", render: (el, ctx) => hocRec(el, { part: 2, set: wk.sp, ctx }) },
       { id: "er", kind: "fix", min: 10, title: "Dọn sổ lỗi", why: "Lỗi nào đã sửa được thì đánh dấu, lỗi nào còn thì ôn.", how: "Đọc các lỗi trong tuần, tự nói lại câu đúng.", done: "Đọc xong.", render: el => renderErrors(el) },
       Object.assign({}, wrap)];
@@ -11885,7 +11887,7 @@ function hocDetect(P, s, day) {
   }
   if (det.t === "spk") { const n = H().spk.filter(x => x.at >= t0 && x.d === P.d).length; return n >= det.n ? { done: true } : { done: false, msg: `Mới có ${n} lần thu được nhận xét, cần ${det.n}.` }; }
   if (det.t === "drill") { const x = (day.drill || {})[s.id]; return x && x.n >= 3 ? { done: true, ok: x.ok, tot: x.n } : { done: false, msg: "Trả lời đủ 3 câu đã." }; }
-  if (det.t === "warm") return day.warm ? { done: true } : { done: false, msg: "Lật hết thẻ từ vựng đã." };
+  if (det.t === "warm") return day.warm ? { done: true } : { done: false, msg: "Gõ nghĩa hết các từ đã (từ sai thì gõ lại từ tiếng Anh)." };
   if (det.t === "check") return day.ck ? { done: true, ok: day.ck.ok, tot: day.ck.n } : { done: false, msg: "Nộp bài kiểm tra đã." };
   return { done: true };
 }
@@ -11913,20 +11915,18 @@ function hocSkillNow(k) {
 
 /* ---------- Các phần học ---------- */
 function hocLearnR(el, t) {
-  const steps = RGUIDE[t] || [], m = typeof C75_RT !== "undefined" ? C75_RT[t] : null;
+  const steps = RGUIDE[t] || [];
   el.innerHTML = `<p class="lead">${esc(HOC_CAN.R[t] || "")}</p>
     <h4>Các bước làm</h4><ol class="hoc-ol">${steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
-    ${m ? `<div class="callout small"><p>Bài đầy đủ trong tài liệu 7.5 của bạn: <b>${esc(C75[m[0]].no)}</b>, phần ${esc(m[2])} (trang ${m[3]}).</p><div class="row wrap">${btn75({ k: "c75", id: m[0], sec: m[1] }, "Mở bài trong tài liệu")}</div></div>` : ""}
     <details class="rg"><summary>Xem cách làm chi tiết</summary><div data-rg></div></details>`;
   wireActs(el);
   const d = $("details", el); d.addEventListener("toggle", () => { const b = $("[data-rg]", el); if (d.open && !b.innerHTML) renderRGuide(b, t); });
 }
 function hocLearnL(el, part) {
-  const c = HOC_LC75[part], LG = (typeof LGEN_PARTS !== "undefined" && LGEN_PARTS[part]) || {};
+  const LG = (typeof LGEN_PARTS !== "undefined" && LGEN_PARTS[part]) || {};
   el.innerHTML = `<p class="lead">${esc(HOC_CAN.L[part])}</p><p class="small muted">${esc(LG.name || "")}</p>
     <h4>Bốn mẹo cho Part ${part}</h4><ol class="hoc-ol">${HOC_LTIPS[part].map(x => `<li>${esc(x)}</li>`).join("")}</ol>
-    <p class="small"><b>Chọn 2 mẹo bạn sẽ dùng tối nay:</b></p><div class="row wrap" data-tips>${HOC_LTIPS[part].map((x, i) => `<label class="chip"><input type="checkbox" value="${i}"> Mẹo ${i + 1}</label>`).join("")}</div>
-    ${c && typeof C75 !== "undefined" ? `<div class="callout small"><p>Học kỹ hơn: tài liệu 7.5 của bạn, <b>${esc(C75[c[0]].no)}</b>.</p><div class="row wrap">${btn75({ k: "c75", id: c[0], sec: c[1] }, "Mở bài trong tài liệu")}</div></div>` : ""}`;
+    <p class="small"><b>Chọn 2 mẹo bạn sẽ dùng tối nay:</b></p><div class="row wrap" data-tips>${HOC_LTIPS[part].map((x, i) => `<label class="chip"><input type="checkbox" value="${i}"> Mẹo ${i + 1}</label>`).join("")}</div>`;
   wireActs(el);
 }
 function hocLearnW(el, task, type, wc) {
@@ -11980,19 +11980,74 @@ const HOC_DRILL_SPEC = {
   note: "a 100–130 word paragraph, then 3 note-completion gaps, ONE WORD ONLY from the paragraph. No options.",
   diag: "a 100–130 word paragraph describing how a device works, then 3 label gaps, ONE WORD ONLY from the paragraph. No options."
 };
+
+const HOC_DRILL_STATIC = {
+  tfng: { text: "In Finland, children do not start formal schooling until the age of seven. Before that, most attend kindergarten, where the focus is on play rather than reading and writing. Finnish pupils also have fewer hours of lessons per week than pupils in many other European countries, and homework is usually light. Despite this, Finland has often scored near the top of international tests such as PISA, although its results have fallen slightly since 2012. Many researchers link this success to the high status of teachers, who must hold a master's degree.", qs: [
+    { q: "Finnish children begin formal school at the age of six.", o: TF, a: "FALSE", why: "Bài: “do not start formal schooling until the age of seven” (bảy tuổi, không phải sáu) → ngược với câu hỏi." },
+    { q: "Teachers in Finland are required to have a master's degree.", o: TF, a: "TRUE", why: "Bài: “teachers, who must hold a master's degree”. must hold = are required to have." },
+    { q: "Finnish teachers earn more than teachers in other European countries.", o: TF, a: "NOT GIVEN", why: "Bài chỉ nói giáo viên có địa vị cao (high status), không nói lương. Bẫy: suy từ “high status” ra “lương cao” là dùng hiểu biết riêng." }] },
+  ynng: { text: "Many companies now allow staff to work from home two or three days a week. In my view, this arrangement benefits employees far more than it harms businesses. Workers save hours of commuting and can concentrate better without office noise. Some managers claim that creativity suffers when teams rarely meet, but I find this argument unconvincing, since regular online meetings keep people connected. That said, I accept that new employees probably learn faster when they sit next to experienced colleagues. Whether working from home will reduce office rents in big cities is a question I cannot yet answer.", qs: [
+    { q: "Working from home helps employees more than it harms companies.", o: YN, a: "YES", why: "Tác giả: “In my view, this arrangement benefits employees far more than it harms businesses.”" },
+    { q: "Creativity declines when teams rarely meet in person.", o: YN, a: "NO", why: "Đây là ý của một số quản lý; tác giả nói “I find this argument unconvincing” → tác giả không đồng ý." },
+    { q: "Working from home will lower office rents in big cities.", o: YN, a: "NOT GIVEN", why: "Tác giả nói “a question I cannot yet answer” → không có ý kiến." }] },
+  mc: { text: "When smartphones first appeared, many teachers banned them from classrooms. Today, attitudes are more mixed. Some schools use phones for quick quizzes and research, arguing that students need to learn to use technology responsibly. Others still prohibit them, pointing to studies showing that test scores rose after bans were introduced. However, the researchers behind one of the best-known studies admitted that the improvement was largest among weaker students, and that stronger students were hardly affected.", qs: [
+    { q: "What does the writer say about schools' attitudes to phones today?", o: ["A Most schools now ban phones.", "B Schools disagree about phones.", "C Teachers no longer worry about phones.", "D Phones are used in every lesson."], a: "B Schools disagree about phones.", why: "“attitudes are more mixed”: trường cho dùng, trường cấm → B. A chỉ đúng với một số trường." },
+    { q: "According to the study, who gained most from phone bans?", o: ["A All students equally", "B Stronger students", "C Weaker students", "D Teachers"], a: "C Weaker students", why: "“the improvement was largest among weaker students”. B là bẫy: “stronger students were hardly affected”." },
+    { q: "Why do some schools allow phones?", o: ["A Phones are cheaper than computers.", "B Students should learn to use technology responsibly.", "C Parents ask for it.", "D Test scores improve."], a: "B Students should learn to use technology responsibly.", why: "“arguing that students need to learn to use technology responsibly”. D là bẫy: điểm tăng sau khi CẤM." }] },
+  head: { text: "A  In the 1950s, plastic seemed like a miracle material. It was light, cheap and could be shaped into almost anything, from toys to car parts. Manufacturers quickly replaced glass, metal and paper with it, and shoppers welcomed the lower prices.\n\nB  When the UK introduced a small charge for plastic bags in 2015, few people expected much. Yet within a year, the number of bags handed out by large supermarkets fell by more than 80 percent. Other countries soon copied the idea.\n\nC  Scientists have even found plastic inside animals living at the bottom of the ocean, but for many shop owners the main issue is money. Paper bags cost more to produce, and biodegradable plastics can be four times as expensive as ordinary ones.", qs: [
+    { q: "Choose the best heading for paragraph A.", o: ["i The cost of replacing plastic", "ii Why plastic became so popular", "iii A small change with large results", "iv Plastic found in the deep ocean"], a: "ii Why plastic became so popular", why: "Cả đoạn nói vì sao nhựa được ưa chuộng: nhẹ, rẻ, làm được mọi thứ." },
+    { q: "Choose the best heading for paragraph B.", o: ["i The cost of replacing plastic", "ii Why plastic became so popular", "iii A small change with large results", "iv Plastic found in the deep ocean"], a: "iii A small change with large results", why: "“a small charge” → túi giảm “more than 80 percent”: thay đổi nhỏ, kết quả lớn." },
+    { q: "Choose the best heading for paragraph C.", o: ["i The cost of replacing plastic", "ii Why plastic became so popular", "iii A small change with large results", "iv Plastic found in the deep ocean"], a: "i The cost of replacing plastic", why: "Ý chính: “the main issue is money”, giấy và nhựa sinh học đắt hơn. iv là bẫy: chỉ khớp một chi tiết ở câu đầu." }] },
+  minfo: { text: "A  Sleep researchers recommend that adults sleep seven to nine hours a night. Yet surveys in Japan and South Korea show that many office workers sleep fewer than six hours, often because of long working days.\n\nB  Lack of sleep does more than make people tired. It weakens the immune system, raises the risk of heart disease and makes it harder to concentrate. Drivers who sleep less than five hours are about four times more likely to have an accident than those who sleep seven hours.\n\nC  Some companies have started to act. A technology firm in Tokyo, for example, pays staff a bonus if a sleep app shows they sleep at least six hours on most nights of the week.", qs: [
+    { q: "Which paragraph contains an example of an employer encouraging sleep?", o: ["A", "B", "C"], a: "C", why: "“for example, pays staff a bonus…”: ví dụ cụ thể về công ty." },
+    { q: "Which paragraph contains a comparison of risk between two groups?", o: ["A", "B", "C"], a: "B", why: "Tài xế ngủ dưới 5 giờ “four times more likely” so với người ngủ 7 giờ." },
+    { q: "Which paragraph contains a reason why some people sleep too little?", o: ["A", "B", "C"], a: "A", why: "“often because of long working days”: lý do ngủ ít." }] },
+  mfeat: { text: "Three researchers have studied how cities can reduce traffic. Dr Ana Ruiz found that cutting bus fares by half increased passenger numbers by 30 percent within a year. Professor Liam Chen argues that fares matter less than reliability; his surveys show that people stop using buses when they often arrive late. Dr Sara Okafor studied car-free zones and found that, although shop owners first opposed them, sales in those areas rose after two years. Chen has also pointed out that new roads tend to fill with cars quickly.\n\nA Dr Ana Ruiz    B Professor Liam Chen    C Dr Sara Okafor", qs: [
+    { q: "Building more roads does not solve congestion for long.", o: ["A", "B", "C"], a: "B", why: "Câu cuối: “Chen has also pointed out that new roads tend to fill with cars quickly.” Tên Chen xuất hiện hai lần." },
+    { q: "Lower prices attract more public transport users.", o: ["A", "B", "C"], a: "A", why: "Ruiz: giảm nửa giá vé, khách tăng 30%." },
+    { q: "Businesses benefited from a change they had resisted.", o: ["A", "B", "C"], a: "C", why: "Okafor: chủ cửa hàng “first opposed” nhưng “sales… rose”." }] },
+  summ: { text: "Podcasts have grown rapidly in the last decade. Unlike radio, they can be downloaded and played at any time, which suits busy listeners. Most podcasts are free, and producers earn money mainly from advertising. Because recording equipment is cheap, almost anyone can start one, so the number of shows has risen to several million. However, only a small fraction attract a large audience.", qs: [
+    { q: "Summary: Podcasts suit busy people because they can be played at a ___ time.", o: ["fixed", "convenient", "late", "short"], a: "convenient", why: "“played at any time, which suits busy listeners” → lúc nào tiện (convenient)." },
+    { q: "Summary: Producers mainly earn money from ___.", o: ["subscriptions", "advertising", "listeners", "radio"], a: "advertising", why: "“producers earn money mainly from advertising”. subscriptions là bẫy: bài nói phần lớn podcast miễn phí." },
+    { q: "Summary: Because ___ is inexpensive, millions of shows now exist.", o: ["advertising", "equipment", "downloading", "music"], a: "equipment", why: "“Because recording equipment is cheap” → inexpensive = cheap." }] },
+  mend: { text: "Learning a second language has benefits beyond communication. Studies suggest that bilingual children are better at switching between tasks, possibly because they constantly choose which language to use. In older adults, speaking two languages appears to delay the symptoms of dementia by several years, although it does not prevent the disease. Even adults who start learning late can improve their memory, provided they practise regularly.", qs: [
+    { q: "Bilingual children may be good at switching between tasks because…", o: ["they constantly choose which language to use.", "they never develop dementia.", "to delay the symptoms of dementia.", "practise regularly."], a: "they constantly choose which language to use.", why: "Đúng nghĩa và đúng ngữ pháp sau “because”. Hai phương án cuối không ghép thành câu được." },
+    { q: "In old age, speaking two languages…", o: ["prevents dementia completely.", "may delay the signs of dementia.", "because they choose a language.", "adults who start late."], a: "may delay the signs of dementia.", why: "“appears to delay the symptoms”. Phương án đầu đúng ngữ pháp nhưng sai nghĩa: “it does not prevent the disease”." },
+    { q: "Adults who begin learning a language late…", o: ["cannot improve their memory.", "can improve their memory if they practise often.", "delaying the disease.", "which language to use."], a: "can improve their memory if they practise often.", why: "“can improve their memory, provided they practise regularly”: provided = if." }] },
+  sent: { text: "The Great Barrier Reef, off the coast of Australia, is the largest coral reef system in the world. It is home to around 1,500 species of fish. Rising sea temperatures cause a process called coral bleaching, in which corals lose the tiny algae that give them colour and food. Since 2016, several major bleaching events have damaged large areas of the reef. Scientists are now testing heat-resistant corals that could be planted to help the reef recover.", qs: [
+    { q: "Complete the sentence (NO MORE THAN TWO WORDS): When corals lose their algae, the process is called coral ___.", o: [], a: "bleaching", why: "“a process called coral bleaching”." },
+    { q: "Complete the sentence (NO MORE THAN TWO WORDS): Rising ___ are the main cause of this process.", o: [], a: "sea temperatures", why: "“Rising sea temperatures cause…”: hai từ, viết đúng số nhiều." },
+    { q: "Complete the sentence (NO MORE THAN TWO WORDS): Scientists are trying out ___ corals to help the reef.", o: [], a: "heat-resistant", why: "“testing heat-resistant corals”: testing = trying out; từ nối gạch tính là một từ." }] },
+  short: { text: "The first public library in the United States that was paid for by local taxes opened in Peterborough, New Hampshire, in 1833. Before that, most libraries charged a membership fee, so only wealthier citizens could borrow books. In the late nineteenth century, the businessman Andrew Carnegie paid for more than 1,600 library buildings across the country, on the condition that towns provided the land and paid for the staff.", qs: [
+    { q: "Answer (NO MORE THAN TWO WORDS AND/OR A NUMBER): In which year did the first tax-funded public library open?", o: [], a: "1833", why: "“opened in Peterborough, New Hampshire, in 1833”." },
+    { q: "Answer (NO MORE THAN TWO WORDS AND/OR A NUMBER): What did most earlier libraries charge?", o: [], a: "membership fee/a membership fee", why: "“most libraries charged a membership fee”." },
+    { q: "Answer (NO MORE THAN TWO WORDS AND/OR A NUMBER): Apart from paying for staff, what did towns have to provide?", o: [], a: "land/the land", why: "“on the condition that towns provided the land”." }] },
+  note: { text: "Making paper by hand starts with old cotton cloth, which is cut into small pieces and soaked in water. The wet pieces are then beaten until they form a thick liquid called pulp. A frame covered with a fine screen is dipped into the pulp and lifted out, leaving a thin layer of fibres on the screen. This layer is pressed to remove water and finally hung up to dry.", qs: [
+    { q: "Notes (ONE WORD ONLY): Material used: old cotton ___", o: [], a: "cloth", why: "“starts with old cotton cloth”." },
+    { q: "Notes (ONE WORD ONLY): The beaten mixture is called ___", o: [], a: "pulp", why: "“a thick liquid called pulp”." },
+    { q: "Notes (ONE WORD ONLY): Last step: the sheet is hung up to ___", o: [], a: "dry", why: "“finally hung up to dry”." }] },
+  diag: { text: "A simple water filter has three layers inside a plastic bottle. Dirty water is poured in at the top, where a layer of gravel removes large objects such as leaves. The water then passes through sand, which traps smaller particles. At the bottom, a layer of charcoal removes bad smells and some chemicals. Clean water drips out through a small hole in the cap.", qs: [
+    { q: "Label the diagram (ONE WORD ONLY): top layer, removes leaves: ___", o: [], a: "gravel", why: "“a layer of gravel removes large objects such as leaves”." },
+    { q: "Label the diagram (ONE WORD ONLY): middle layer, traps small particles: ___", o: [], a: "sand", why: "“passes through sand, which traps smaller particles”." },
+    { q: "Label the diagram (ONE WORD ONLY): bottom layer, removes smells: ___", o: [], a: "charcoal", why: "“a layer of charcoal removes bad smells”." }] }
+};
 async function hocDrill(el, t, topic, ctx) {
   const day = ctx.day, key = ctx.s.id; day.drill = day.drill || {};
   const cacheId = `hocdrill-${ctx.P.d}-${key}`;
   el.innerHTML = thinkingHTML("AI đang soạn đoạn ngắn đúng dạng câu hỏi…");
   let D = null; try { D = await getDoc(cacheId); D = D && D.qs ? D : null; } catch (e) { }
+  const used = H().drillUsed = H().drillUsed || {};
+  if (!D && HOC_DRILL_STATIC[t] && (!GEMINI.key() || !used[t] || used[t] === ctx.P.d)) { D = HOC_DRILL_STATIC[t]; used[t] = ctx.P.d; save(); }
   if (!D) {
-    if (!aiReady()) { el.innerHTML = noAIHTML("Làm thử"); return; }
+    if (!GEMINI.key()) { D = HOC_DRILL_STATIC[t] || HOC_DRILL_STATIC.tfng; }
+  }
+  if (!D) {
     try {
       D = await SAMPLE.json(`Create a short IELTS Academic Reading practice for a Vietnamese learner (band 5) on the topic "${topic}", question type: ${RTYPES[t] || t}. Write ${HOC_DRILL_SPEC[t] || HOC_DRILL_SPEC.tfng} Use natural academic English. For each question give the correct answer and a short explanation IN VIETNAMESE that quotes the exact words in the passage that decide it and names the trap if there is one.
 Reply with ONLY JSON: {"text":"the passage (use \\n\\n between labelled paragraphs)","qs":[{"q":"question text","o":["option",...] or [],"a":"the correct answer exactly as one option, or the words to write","why":"Vietnamese explanation"}]}`, { cache: false });
       if (!D || !Array.isArray(D.qs) || !D.qs.length) throw { code: "invalid_json" };
       D.qs = D.qs.slice(0, 3); putDoc(cacheId, Object.assign({ kind: "hocdrill" }, D));
-    } catch (e) { el.innerHTML = `<p class="badt">${esc(aiError(e))}</p><button class="btn ghost sm" type="button" data-re>Thử lại</button>`; $("[data-re]", el).onclick = () => hocDrill(el, t, topic, ctx); return; }
+    } catch (e) { if (HOC_DRILL_STATIC[t]) { D = HOC_DRILL_STATIC[t]; } else { el.innerHTML = `<p class="badt">${esc(aiError(e))}</p><button class="btn ghost sm" type="button" data-re>Thử lại</button>`; $("[data-re]", el).onclick = () => hocDrill(el, t, topic, ctx); return; } }
   }
   const res = day.drill[key] = day.drill[key] || { ok: 0, n: 0, a: {} };
   el.innerHTML = `<div class="callout en pre small">${esc(D.text || "")}</div>${D.qs.map((q, i) => `<div class="hoc-q" data-i="${i}"><p><b>${i + 1}.</b> <span class="en">${esc(q.q)}</span></p>${(q.o || []).length ? `<div class="row wrap">${q.o.map(o => `<button class="btn ghost sm" type="button" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : `<div class="row"><input class="inp" style="max-width:260px" data-in placeholder="Gõ câu trả lời"><button class="btn ghost sm" type="button" data-sub>Kiểm tra</button></div>`}<div data-fb></div></div>`).join("")}`;
@@ -12018,25 +12073,77 @@ function hocVocabDue(d, wk) {
   const fresh = deck.filter(x => !h.vocab[wkey(x.w)]).slice(0, 8 - due.length);
   return due.map(v => ({ w: v.w, m: v.m, ex: v.ex, old: true })).concat(fresh);
 }
+function hocMeanOK(typed, mean) {
+  const clean = x => String(x || "").toLowerCase().normalize("NFC").replace(/\(.*?\)/g, " ").replace(/[.,!?;:"“”'’…]/g, " ").replace(/\s+/g, " ").trim();
+  const flat = x => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+  const t = clean(typed); if (!t) return false;
+  const vars = String(mean || "").split(/[,;/]| hoặc /).map(clean).filter(Boolean); vars.push(clean(mean));
+  for (const v of vars) {
+    const ft = flat(t), fv = flat(v);
+    if (ft === fv || hocSim(ft, fv) >= 0.75) return true;
+    const tw = ft.split(" "), vw = fv.split(" "), hit = vw.filter(w => tw.includes(w)).length;
+    if (vw.length >= 2 && hit / vw.length >= 0.6 && tw.length <= vw.length + 3) return true;
+    if (fv.length >= 4 && ft.includes(fv) && ft.length <= fv.length + 12) return true;
+  }
+  return false;
+}
+function hocCloze(c) {
+  const ex = String(c.ex || ""), m = ex.match(/\[\[(.+?)(?:\|.+?)?\]\]/);
+  const ans = m ? m[1] : stripMk(c.w).replace(/\s*\(.*?\)\s*/g, " ").trim();
+  const sent = m ? ex.replace(/\[\[(.+?)(?:\|.+?)?\]\]/, "_____") : "_____";
+  return { ans, sent: stripMk(sent), hint: ans.split(" ").map(w => w[0] + "…").join(" ") };
+}
 function hocWarm(el, ctx) {
   const d = ctx.P.d, day = ctx.day, h = H();
   if (!day.cards) { day.cards = hocVocabDue(d, ctx.P.wk); save(); }
-  const cards = day.cards; day.seen = day.seen || {};
+  const cards = day.cards; day.vc = day.vc || {};
   const errs = (S.errors || []).filter(e => e && e.wr && e.rt && !(h.fix[e.id] >= 2) && e.d < d).slice(-12);
   if (!day.errs) { day.errs = errs.sort(() => Math.random() - .5).slice(0, 2).map(e => e.id); save(); }
   const ex = day.errs.map(id => (S.errors || []).find(e => e.id === id)).filter(Boolean);
-  el.innerHTML = `<h4>Từ vựng <span class="small muted" data-wp></span></h4><div class="hoc-cards">${cards.map((c, i) => `<div class="hoc-card ${day.seen[i] ? "seen" : ""}" data-c="${i}"><div class="en"><b>${esc(stripMk(c.w))}</b>${c.old ? ` <span class="tag">ôn lại</span>` : ""}</div><div class="hoc-back" ${day.seen[i] ? "" : "hidden"}><div>${esc(c.m)}</div>${c.ex ? `<div class="small en muted">${mkHTML(c.ex)}</div>` : ""}<div class="row"><button class="btn ghost sm" type="button" data-say="${esc(stripMk(c.w))}">Nghe</button><button class="btn ghost sm" type="button" data-k="0">Chưa nhớ</button><button class="btn sm primary" type="button" data-k="1">Nhớ rồi</button></div></div><button class="btn ghost sm" type="button" data-show ${day.seen[i] ? "hidden" : ""}>Hiện nghĩa</button></div>`).join("")}</div>
-    ${ex.length ? `<h4>Lỗi cũ: viết lại cho đúng</h4>${ex.map(e => `<div class="hoc-q" data-e="${esc(e.id)}"><p class="small muted">${esc(e.sk || "")} · ${esc(fmtDM(e.d))}</p><p class="en"><span class="said">${esc(e.wr)}</span></p><div class="row"><input class="inp en" data-in placeholder="Viết lại câu đúng" style="flex:1;min-width:0"><button class="btn ghost sm" type="button" data-chk>Kiểm tra</button></div><div data-fb></div></div>`).join("")}` : `<p class="small muted">Chưa có lỗi cũ để ôn. Lỗi bạn ghi trong các bài sẽ quay lại ở đây.</p>`}`;
-  const markWarm = () => { const n = Object.keys(day.seen).length; const wp = $("[data-wp]", el); if (wp) wp.textContent = `· đã lật ${n}/${cards.length}`; $$("[data-c]", el).forEach(bx => { const v = day.seen[bx.dataset.c]; $$("[data-k]", bx).forEach(k => k.classList.toggle("picked", v != null && k.dataset.k === v)); }); if (n >= cards.length && !day.warm) { day.warm = true; save(); } };
-  $$("[data-c]", el).forEach(box => {
-    const i = +box.dataset.c, c = cards[i];
-    $("[data-show]", box).onclick = () => { $(".hoc-back", box).hidden = false; $("[data-show]", box).hidden = true; };
+  el.innerHTML = `<h4>Từ vựng: gõ nghĩa tiếng Việt <span class="small muted" data-wp></span></h4>
+    <p class="small muted">Đọc từ và câu ví dụ, gõ nghĩa theo cách hiểu của bạn rồi bấm Enter. Không biết thì bấm “Chưa biết”. Từ nào sai hoặc chưa biết, bạn gõ lại từ tiếng Anh vào chỗ trống trong câu; ngày mai từ đó quay lại.</p>
+    <div class="hoc-vcs">${cards.map((c, i) => `<div class="hoc-vc" data-c="${i}"><div class="hoc-vw"><b class="en">${esc(stripMk(c.w))}</b><button class="btn ghost sm" type="button" data-say>Nghe</button>${c.old ? `<span class="tag">ôn lại</span>` : `<span class="tag">từ mới</span>`}</div>
+      ${c.ex ? `<div class="small en muted">${mkHTML(c.ex)}</div>` : ""}
+      <div class="row hoc-vin"><input class="inp" data-m placeholder="Nghĩa tiếng Việt là…" autocomplete="off"><button class="btn ghost sm" type="button" data-chk>Kiểm tra</button><button class="btn ghost sm" type="button" data-idk>Chưa biết</button></div>
+      <div data-fb></div></div>`).join("")}</div>
+    ${ex.length ? `<h4>Lỗi cũ: viết lại cho đúng</h4>${ex.map(e => `<div class="hoc-q" data-e="${esc(e.id)}"><p class="small muted">${esc(e.sk || "")} · ${esc(fmtDM(e.d))}</p><p class="en"><span class="said">${esc(e.wr)}</span></p><div class="row"><input class="inp en" data-in placeholder="Viết lại câu đúng" style="flex:1;min-width:0"><button class="btn ghost sm" type="button" data-chk>Kiểm tra</button></div><div data-fb></div></div>`).join("")}` : `<p class="small muted hoc-gap">Chưa có lỗi cũ để ôn. Lỗi trong các bài của bạn sẽ quay lại ở đây.</p>`}`;
+  const leit = (c, ok) => { const k = wkey(c.w), v = h.vocab[k] || { w: c.w, m: c.m, ex: c.ex, box: 0 }; v.box = ok ? Math.min(5, (v.box || 0) + 1) : 1; v.due = addDays(d, [1, 1, 3, 7, 14, 30][v.box] || 1); v.last = d; h.vocab[k] = v; };
+  const prog = () => {
+    const vals = cards.map((c, i) => day.vc[i]), done = vals.filter(v => v && (v.ok || v.re)).length, right = vals.filter(v => v && v.ok).length;
+    const wp = $("[data-wp]", el); if (wp) wp.textContent = `· xong ${done}/${cards.length}, đúng ngay ${right}`;
+    if (done >= cards.length && !day.warm) { day.warm = true; save(); }
+  };
+  const draw = (box, i) => {
+    const c = cards[i], v = day.vc[i], fb = $("[data-fb]", box), inp = $("[data-m]", box);
+    if (!v) return;
+    inp.value = v.m || ""; inp.disabled = true; $$("[data-chk],[data-idk]", box).forEach(b => b.hidden = true);
+    box.classList.toggle("ok", !!(v.ok || v.re)); box.classList.toggle("bad", !v.ok && !v.re);
+    box.classList.toggle("re-on", !v.ok && !v.re);
+    if (v.ok) { fb.innerHTML = `<div class="note good"><b>Đúng.</b> Nghĩa: ${esc(c.m)}${v.self ? " (bạn tự tính đúng)" : ""}</div>`; return; }
+    const cz = hocCloze(c);
+    fb.innerHTML = `<div class="note ${v.re ? "good" : "err"}"><b>${v.m ? "Chưa khớp." : "Nghĩa là:"}</b> ${v.m ? `Nghĩa đúng: <b>${esc(c.m)}</b>` : `<b>${esc(c.m)}</b>`}
+      ${v.m && !v.re ? `<button class="btn ghost sm" type="button" data-self>Ý mình giống, tính đúng</button>` : ""}</div>
+      ${v.re ? `<p class="small okt">✓ Đã gõ lại đúng. Ngày mai từ này quay lại.</p>` : `<p class="small"><b>Gõ lại từ tiếng Anh vào chỗ trống:</b> <span class="en">${esc(cz.sent)}</span> <span class="muted">(${esc(cz.hint)})</span></p><div class="row hoc-vin"><input class="inp en" data-re placeholder="Gõ từ tiếng Anh" autocomplete="off"><button class="btn ghost sm" type="button" data-rechk>Kiểm tra</button></div><p class="small" data-rem></p>`}`;
+    const sb = $("[data-self]", box); if (sb) sb.onclick = () => { v.ok = true; v.self = true; leit(c, true); save(); draw(box, i); prog(); };
+    const ri = $("[data-re]", box);
+    if (ri) {
+      const go = () => { const val = ri.value.trim(); if (!val) return; if (keyMatch(cz.ans, val) || wkey(val) === wkey(c.w)) { v.re = true; save(); draw(box, i); prog(); focusNext(i); } else { $("[data-rem]", box).innerHTML = `<span class="badt">Chưa đúng. Đáp án: <b class="en">${esc(cz.ans)}</b>. Gõ lại một lần cho nhớ.</span>`; ri.select(); } };
+      $("[data-rechk]", box).onclick = go; ri.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+    }
+  };
+  const focusNext = i => { for (let k = i + 1; k < cards.length; k++) { const bx = $(`.hoc-vc[data-c="${k}"]`, el), a = $("[data-m]:not([disabled])", bx) || $("[data-re]", bx); if (a) { a.focus(); return; } } };
+  $$(".hoc-vc", el).forEach(box => {
+    const i = +box.dataset.c, c = cards[i], inp = $("[data-m]", box);
     $("[data-say]", box).onclick = () => hocSay(stripMk(c.w));
-    $$("[data-k]", box).forEach(b => b.onclick = () => {
-      const k = wkey(c.w), v = h.vocab[k] || { w: c.w, m: c.m, ex: c.ex, box: 0 };
-      v.box = b.dataset.k === "1" ? Math.min(5, (v.box || 0) + 1) : 1; v.due = addDays(d, [1, 1, 3, 7, 14, 30][v.box] || 1); v.last = d; h.vocab[k] = v;
-      day.seen[i] = b.dataset.k; box.classList.add("seen"); markWarm(); save();
-    });
+    const verdict = typed => {
+      const ok = !!typed && hocMeanOK(typed, c.m);
+      day.vc[i] = { m: typed, ok }; leit(c, ok); save(); draw(box, i); prog();
+      if (ok) focusNext(i); else { const ri = $("[data-re]", box); if (ri) ri.focus(); }
+    };
+    $("[data-chk]", box).onclick = () => { const t = inp.value.trim(); if (t) verdict(t); else inp.focus(); };
+    $("[data-idk]", box).onclick = () => verdict("");
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); const t = inp.value.trim(); if (t) verdict(t); } };
+    draw(box, i);
   });
   $$("[data-e]", el).forEach(box => {
     const e = ex.find(x => x.id === box.dataset.e);
@@ -12047,7 +12154,8 @@ function hocWarm(el, ctx) {
       $("[data-fb]", box).innerHTML = `<div class="note ${ok ? "good" : "warn"}">${ok ? "Đúng rồi." + (h.fix[e.id] >= 2 ? " Lỗi này đã sửa xong, sẽ không quay lại nữa." : " Đúng thêm một lần nữa là lỗi này được tính đã sửa.") : "Câu đúng:"} <span class="better en">${esc(e.rt)}</span>${e.why ? `<span class="why">${esc(e.why)}</span>` : ""}</div>`;
     };
   });
-  markWarm();
+  prog();
+  const first = $("[data-m]:not([disabled])", el); if (first && !document.activeElement.matches("input,textarea")) setTimeout(() => first.focus(), 50);
 }
 function hocSim(a, b) { if (!a || !b) return 0; const m = a.length, n = b.length; const dp = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) dp[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return 1 - dp[m][n] / Math.max(m, n); }
 
@@ -12135,6 +12243,30 @@ function hocStreak() {
 }
 function hocNextSession(from) { for (let d = from, i = 0; i < 20; i++, d = addDays(d, 1)) { const k = hocKind(d); if (k === "study" || k === "sat" || k === "mock") return hocPlan(d); } return null; }
 
+
+/* ---------- Kết nối Gemini: giải thích + ô dán khóa, dùng ở mọi chỗ cần AI ---------- */
+function hocKeyCard(el, onSaved) {
+  el.innerHTML = `<div class="hoc-key"><h3>Kết nối Gemini (làm 1 lần, khoảng 1 phút)</h3>
+    <p><b>Gemini là gì?</b> Là AI của Google, cùng loại với ứng dụng Gemini bạn dùng để luyện nói. Trang này nhờ Gemini <b>nghe giọng bạn nói</b>, <b>chấm bài viết</b> và <b>soạn bài đọc, bài nghe mới</b>.</p>
+    <p>Để trang được dùng Gemini, bạn cần một <b>khóa</b>: một dãy chữ dài bắt đầu bằng <span class="en">AIza…</span>, giống mật khẩu riêng của bạn. Lấy miễn phí bằng tài khoản Gmail.</p>
+    <ol class="hoc-ol"><li>Bấm <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"><b>Mở trang lấy khóa</b></a> (Google AI Studio), đăng nhập Gmail. Lần đầu Google có thể hỏi đồng ý điều khoản: bấm đồng ý.</li>
+    <li>Bấm nút <b>Create API key</b> (Tạo khóa API). Nếu được hỏi chọn dự án (project), chọn cái có sẵn hoặc để Google tạo mới.</li>
+    <li>Bấm <b>Copy</b> cạnh dãy chữ <span class="en">AIza…</span> vừa hiện ra.</li>
+    <li>Quay lại đây, dán vào ô dưới, bấm <b>Lưu</b>.</li></ol>
+    <div class="row hoc-vin"><input class="inp" type="password" data-kin placeholder="Dán khóa AIza… vào đây" autocomplete="off"><button class="btn primary" type="button" data-ksave>Lưu</button></div>
+    <p class="small" data-kmsg></p>
+    <p class="small muted">Khóa chỉ lưu trên trình duyệt máy này; đừng gửi khóa cho ai, kể cả vào khung chat. Bản miễn phí có giới hạn số lượt mỗi ngày, và Google có thể dùng nội dung gửi lên để cải thiện dịch vụ.</p></div>`;
+  const inp = $("[data-kin]", el), msg = $("[data-kmsg]", el);
+  const go = async () => {
+    const v = inp.value.trim().replace(/\s/g, ""); if (!v) { msg.textContent = "Dán khóa vào ô trước đã."; return; }
+    if (!/^AIza/.test(v)) { msg.innerHTML = `<span class="badt">Khóa thường bắt đầu bằng AIza. Kiểm tra lại xem đã copy đủ chưa.</span>`; }
+    msg.textContent = "Đang kiểm tra khóa…";
+    try { const ms = await GEMINI.listModels(v); if (!ms.length) throw { code: "bad_key" }; GEMINI.setKey(v); SAMPLE_STATE = "on"; msg.innerHTML = `<span class="okt">Kết nối xong. Từ giờ không cần làm lại trên máy này.</span>`; renderHeader(); if (onSaved) setTimeout(onSaved, 700); }
+    catch (e) { msg.innerHTML = `<span class="badt">${esc(e && e.code === "bad_key" ? "Khóa không đúng hoặc chưa dùng được. Copy lại khóa rồi dán lần nữa." : "Không kiểm tra được (mạng?). Thử lại sau vài giây.")}</span>`; }
+  };
+  $("[data-ksave]", el).onclick = go; inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+}
+
 /* ---------- Thu âm Speaking ngay trên trang (AI nghe giọng thật) ---------- */
 function hocProfile() { const b = COURSE.baseline || {}; return H().profile || `I am a Vietnamese adult learner preparing for IELTS Academic (I need every skill at 6.0 or higher; my goal is 7.0). My speaking is about band ${spkLevelNowSafe()} (diagnostic test on 29 November 2026: Listening ${b.L}, Reading ${b.R}, Writing ${b.W}, Speaking ${b.S}). I often drop final sounds (-s, -ed, -t, -k), my intonation is flat, I pause a lot and I translate from Vietnamese in my head.`; }
 function spkLevelNowSafe() { try { return spkLevelNow().toFixed(1); } catch (e) { return "4.5"; } }
@@ -12192,7 +12324,7 @@ function hocRec(el, opt) {
   const mime = () => { const c = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]; if (window.MediaRecorder && MediaRecorder.isTypeSupported) for (const m of c) if (MediaRecorder.isTypeSupported(m)) return m; return ""; };
   const fail = m => { $e("[data-fb]").innerHTML = `<div class="note err">${esc(m)}</div>`; };
   const start = async () => {
-    if (!GEMINI.key()) { fail("Chưa có khóa Gemini. Vào Cài đặt, dán khóa một lần."); return; }
+    if (!GEMINI.key()) { hocKeyCard($e("[data-fb]"), () => { $e("[data-fb]").innerHTML = `<div class="note good">Đã kết nối Gemini. Bấm Thu để bắt đầu.</div>`; }); return; }
     if (!navigator.mediaDevices || !window.MediaRecorder) { fail("Trình duyệt này không thu âm được. Dùng Chrome, Edge hoặc Safari bản mới."); return; }
     try { await getMic(); } catch (e) { fail("Chưa được dùng micro. Bấm vào biểu tượng ổ khóa cạnh địa chỉ trang → cho phép Micro, rồi thử lại."); return; }
     clearInterval(prepT); $e("[data-prep]").hidden = true;
@@ -12298,7 +12430,7 @@ function renderHocHome(main) {
   if (P.kind === "before") {
     const first = hocPlan(HOC.start);
     hero = `<section class="hoc-hero"><span class="eyebrow">Bắt đầu từ thứ Sáu 25/12</span><h2>Chuẩn bị cho Buổi 1</h2>
-      <ol class="hoc-ol"><li>${key ? `<span class="okt">✓</span> Đã có khóa Gemini.` : `Dán khóa Gemini (lấy ở aistudio.google.com/apikey). <a href="#cai-dat">Mở Cài đặt</a>`}</li><li>Thử micro: mở Buổi 1, bước Speaking, bấm Thu vài giây.</li><li>(Tùy chọn) Chọn 4 file PDF khóa 7.5 để mở đúng trang trong bài: ${btn75({ k: "c75" }, "Tài liệu 7.5")}</li><li>Đọc “Cách học trên trang này”: ${btn75({ k: "guide", id: "start" }, "Mở")}</li></ol>
+      <ol class="hoc-ol"><li>${key ? `<span class="okt">✓</span> Đã kết nối Gemini.` : `Kết nối Gemini: làm theo khung bên dưới (1 phút).`}</li><li>Thử micro: mở Buổi 1, bước Speaking, bấm Thu vài giây.</li><li>Đọc “Cách học trên trang này”: ${btn75({ k: "guide", id: "start" }, "Mở")}</li></ol>
       <p>Buổi 1: <b>${esc(first.A.name)}</b> + <b>${esc(first.B.name)}</b>, khoảng ${first.minutes} phút.</p>
       <div class="row wrap"><button class="btn primary" type="button" data-start="${HOC.start}">Xem trước Buổi 1</button></div></section>`;
   } else if (P.steps.length) {
@@ -12308,20 +12440,21 @@ function renderHocHome(main) {
       ${P.A ? `<ul class="hoc-can">${[P.A, P.B].map((L, k) => `<li><span class="tag">${k ? "Bài B" : "Bài A"}</span> <b>${esc(L.name)}</b><br><span>${esc(L.can)}</span></li>`).join("")}</ul>` : ""}
       <div class="hoc-prog"><i style="width:${Math.round(doneN / P.steps.length * 100)}%"></i></div>
       <p class="small muted">${P.steps.length} bước · khoảng ${P.minutes} phút · xong ${doneN}/${P.steps.length}</p>
-      <div class="row wrap"><button class="btn primary" type="button" data-start="${d}">${day.done ? "Xem lại buổi học" : doneN ? `Học tiếp (bước ${cur + 1})` : "Bắt đầu buổi học"}</button>${key ? "" : `<a class="btn ghost" href="#cai-dat">Dán khóa Gemini trước</a>`}</div>
+      <div class="row wrap"><button class="btn primary" type="button" data-start="${d}">${day.done ? "Xem lại buổi học" : doneN ? `Học tiếp (bước ${cur + 1})` : "Bắt đầu buổi học"}</button></div>
       <details class="rg"><summary>Các bước của buổi</summary><ol class="hoc-ol">${P.steps.map(s => `<li class="${st[s.id] ? "okt" : ""}">${st[s.id] ? "✓ " : ""}${s.g ? `<span class="tag">${s.g}</span> ` : ""}${esc(s.title)} <span class="small muted num">${s.min}′</span></li>`).join("")}</ol></details></section>`;
   } else {
-    hero = `<section class="hoc-hero"><h2>${P.kind === "tet" ? "Nghỉ Tết" : P.kind === "after" ? "Đã qua kỳ thi" : "Hôm nay nghỉ"}</h2><p>${P.kind === "sun" ? "Chủ nhật nghỉ. Muốn luyện thêm: thu âm một bài Part 2 trong Thư viện, hoặc lật thẻ từ vựng." : "Không có buổi học."}</p><div class="row wrap"><a class="btn ghost" href="#bai-tap">Thư viện</a></div></section>`;
+    hero = `<section class="hoc-hero"><h2>${P.kind === "tet" ? "Nghỉ Tết" : P.kind === "after" ? "Đã qua kỳ thi" : "Hôm nay nghỉ"}</h2><p>${P.kind === "sun" ? "Chủ nhật nghỉ. Muốn luyện thêm: thu âm một bài Part 2 trong Thư viện." : "Không có buổi học."}</p><div class="row wrap"><a class="btn ghost" href="#bai-tap">Thư viện</a></div></section>`;
   }
   const next = P.kind === "before" ? null : hocNextSession(addDays(d, 1));
   const ms = COURSE.milestones.find(m => m.date >= today);
-  main.innerHTML = `${nav}${hero}
+  main.innerHTML = `${nav}${key ? "" : `<section class="sheetcard hoc-keywrap" data-key></section>`}${hero}
     <section class="sheetcard"><h3>Bạn đang tiến bộ thế nào</h3>${hocBars(["L", "R", "W", "S"].map(k => [k, hocSkillNow(k)]))}
       <p class="small">Chuỗi: <b class="num">${hocStreak()}</b> buổi liền · Bài đã học được: <b class="num">${Object.keys(H().mast).length}</b> · Lỗi đã sửa xong: <b class="num">${Object.values(H().fix).filter(n => n >= 2).length}</b></p>
       <div class="row wrap"><a class="btn ghost sm" href="#tien-do">Xem chi tiết</a><a class="btn ghost sm" href="#lich">Lộ trình</a></div></section>
     ${next ? `<section class="sheetcard"><h3>Buổi sau</h3><p>${esc(DOW_SHORT[dowOf(next.d)])} ${esc(fmtDM(next.d))}: ${esc(next.A ? next.A.name + " + " + next.B.name : next.title || "")}</p></section>` : ""}
     ${ms ? `<section class="sheetcard"><h3>${esc(ms.name)} · ${esc(fmtDate(ms.date))}</h3><p class="small">${esc(ms.rule)}</p></section>` : ""}`;
   wireActs(main);
+  const kw = $("[data-key]", main); if (kw) hocKeyCard(kw, () => renderView());
   $$("[data-dn]", main).forEach(b => b.onclick = () => { UI.date = b.dataset.dn === "0" ? null : addDays(d, +b.dataset.dn); renderView(); window.scrollTo(0, 0); });
   $$("[data-start]", main).forEach(b => b.onclick = () => { UI.date = b.dataset.start === today ? null : b.dataset.start; location.hash = "#hoc"; });
 }
@@ -12342,7 +12475,7 @@ function renderHocMap(main) {
     rows += `<div class="hoc-week ${today >= mon && today <= addDays(mon, 6) ? "now" : ""}"><div class="hoc-wl"><b>Tuần ${w}</b><span class="small muted">${esc(w >= 29 ? "Tuần thi" : wk.topic || "")}</span></div><div class="hoc-tiles">${[0, 1, 2, 3, 4, 5, 6].map(i => tile(addDays(mon, i))).join("")}</div></div>`;
   }
   main.innerHTML = `<section class="sheetcard"><h2>Lộ trình đến kỳ thi</h2><p class="small">Mỗi ô là một buổi. R: Reading · L: Listening · W: Writing · S: Speaking. Xanh: đã xong · vàng: đang dở · đỏ nhạt: đã qua mà chưa học. Bấm vào ô để xem hoặc học buổi đó.</p>
-    <p class="small muted">Thứ Hai–Sáu: 2 tiếng · Thứ Bảy (từ 02/01): ôn tuần hoặc thi thử · Chủ nhật: nghỉ. Ngày thi khoảng 10–17/07/2027.</p></section><div class="hoc-map">${rows}</div>`;
+    <p class="small muted">Thứ Hai–Sáu: 2 tiếng · Thứ Bảy: ôn tuần, nghe thêm, thu âm Part 2 (có tuần là thi thử) · Chủ nhật: nghỉ. Ngày thi khoảng 10–17/07/2027.</p></section><div class="hoc-map">${rows}</div>`;
   $$("[data-d]", main).forEach(b => b.onclick = () => { UI.date = b.dataset.d === today ? null : b.dataset.d; location.hash = "#hom-nay"; });
   const now = $(".hoc-week.now", main); if (now) setTimeout(() => now.scrollIntoView({ block: "center" }), 50);
 }
@@ -12379,6 +12512,7 @@ function renderHocSettings(main) {
   HOCP.root = null;
   const k = GEMINI.key();
   main.innerHTML = `<section class="sheetcard"><h2>Cài đặt</h2>
+    ${k ? "" : `<div data-key></div>`}
     <h3>Khóa Gemini (AI chấm bài, soạn bài, nghe giọng nói)</h3>
     <p class="small">${k ? `Đã có khóa (…${esc(k.slice(-4))}). Mô hình: ${esc(GEMINI.model() || "tự chọn ở lần dùng tới")}.` : "Chưa có khóa."} Lấy khóa miễn phí ở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (Create API key).</p>
     <div class="row"><input class="inp" type="password" id="hs-key" placeholder="Dán khóa vào đây" autocomplete="off" style="flex:1;min-width:0"><button class="btn primary" type="button" data-ks>Lưu và kiểm tra</button></div><p class="small" data-km></p>
@@ -12388,6 +12522,7 @@ function renderHocSettings(main) {
     <h3>Sao lưu tiến độ</h3><p class="small">Tiến độ lưu trong trình duyệt của máy này. Thỉnh thoảng tải file sao lưu về máy; đổi máy hay đổi trình duyệt thì mở file đó ở đây.</p>
     <div class="row wrap"><button class="btn ghost" type="button" data-bk>Tải file sao lưu</button><label class="btn ghost">Khôi phục từ file<input type="file" class="vh" accept="application/json,.json" data-rs></label><span class="small" data-bm></span></div>
     <h3>Tốc độ đọc của giọng máy</h3><div class="row"><input type="range" min="0.6" max="1.1" step="0.05" value="${(S.settings && S.settings.rate) || 0.9}" data-rate><span class="num small" data-rv>${(S.settings && S.settings.rate) || 0.9}</span></div></section>`;
+  const kw = $("[data-key]", main); if (kw) hocKeyCard(kw, () => renderView());
   $("[data-ks]", main).onclick = async () => {
     const v = $("#hs-key", main).value.trim(), m = $("[data-km]", main); if (!v) { m.textContent = "Dán khóa trước đã."; return; }
     m.textContent = "Đang kiểm tra…";
@@ -12404,7 +12539,7 @@ function renderHocSettings(main) {
 /* ---------- Cẩm nang: cách học trên trang này ---------- */
 GUIDES.start = { title: "Cách học trên trang này", html: `<p class="lead">Mỗi tối thứ Hai–thứ Sáu là một <b>Buổi học</b> khoảng 2 tiếng. Mở <b>Hôm nay</b> → bấm <b>Bắt đầu buổi học</b> → làm từng bước, xong bấm <b>Tiếp</b>. Không cần tự nghĩ hôm nay học gì.</p>
 <h3>Một buổi học gồm</h3><ol>
-<li><b>Khởi động</b> (10′): lật thẻ từ vựng (từ cũ tự quay lại đúng lúc) và viết lại 1–2 câu bạn từng sai.</li>
+<li><b>Khởi động</b> (10′): gõ nghĩa 8 từ vựng (từ sai thì gõ lại từ tiếng Anh; từ cũ tự quay lại đúng lúc) và viết lại 1–2 câu bạn từng sai.</li>
 <li><b>Bài A</b> (50′): Học cách làm → Làm thử có hướng dẫn → Làm bài thật → Rút ra một bài học.</li>
 <li><b>Nghỉ</b> 5′.</li>
 <li><b>Bài B</b> (40′): Học → Làm bài thật (Speaking thì thu âm, AI nghe giọng thật) → Ghi lại lỗi.</li>
@@ -12416,7 +12551,7 @@ GUIDES.start = { title: "Cách học trên trang này", html: `<p class="lead">M
 <tr><td>Thứ Tư</td><td>Writing Task 2</td><td>Reading: dạng thứ hai</td></tr>
 <tr><td>Thứ Năm</td><td>Listening Part 3 hoặc 4</td><td>Speaking Part 2 (thu âm)</td></tr>
 <tr><td>Thứ Sáu</td><td>Ngữ pháp tuần + viết lại bài Task 2</td><td>Speaking Part 3 (thu âm)</td></tr>
-<tr><td>Thứ Bảy</td><td colspan="2">Ôn tuần, học lại bài chưa đạt, thu âm Part 2 (từ 02/01). Có tuần là thi thử.</td></tr>
+<tr><td>Thứ Bảy</td><td colspan="2">Ôn tuần, học lại bài chưa đạt, nghe thêm một bài, thu âm Part 2 (khoảng 2 tiếng). Có tuần là thi thử.</td></tr>
 <tr><td>Chủ nhật</td><td colspan="2">Nghỉ</td></tr></tbody></table>
 <h3>Thấy mình tiến bộ ở đâu</h3><ul><li><b>Tiến độ</b>: điểm từng kỹ năng (trung bình 3 bài chấm gần nhất) so với đầu vào 29/11 và mục tiêu 7.0, biểu đồ điểm, danh sách “Bạn đã làm được”.</li><li><b>Lộ trình</b>: mỗi ô một buổi, xanh là xong.</li><li><b>Sổ lỗi</b>: lỗi nào viết lại đúng hai lần là đã sửa xong.</li></ul>
 <h3>Khi thiếu giờ</h3><ul><li>Chỉ có 1 tiếng: làm Khởi động, Bài A và Kiểm tra; Bài B để thứ Bảy.</li><li>Bỏ lỡ một tối: hôm sau cứ học buổi của hôm sau; buổi bỏ lỡ hiện màu đỏ nhạt trong Lộ trình, học bù vào thứ Bảy nếu muốn.</li></ul>
@@ -12427,7 +12562,7 @@ VIEWS["hom-nay"] = renderHocHome; VIEWS["hoc"] = renderHocPlayer; VIEWS["lich"] 
 renderHeader = function () {
   const today = vnToday(), left = Math.max(0, diffDays(today, COURSE.examFrom)), k = GEMINI.key();
   const n = today >= HOC.start ? hocNo(today) : 0;
-  $("#hdrMeta").innerHTML = `<span class="chip solid">${today < HOC.start ? "Bắt đầu 25/12" : `Buổi ${n}/${hocTotal()}`}</span><span class="chip">còn <b class="num">${left}</b> ngày đến kỳ thi</span>${k ? "" : `<a class="chip warn" href="#cai-dat">Chưa có khóa Gemini</a>`}`;
+  $("#hdrMeta").innerHTML = `<span class="chip solid">${today < HOC.start ? "Bắt đầu 25/12" : `Buổi ${n}/${hocTotal()}`}</span><span class="chip">còn <b class="num">${left}</b> ngày đến kỳ thi</span>${k ? "" : `<a class="chip warn" href="#cai-dat">Chưa kết nối Gemini</a>`}`;
   const cur = location.hash || "#hom-nay";
   $$(".nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === cur));
 };
@@ -12468,6 +12603,16 @@ renderHeader = function () {
 .hoc-step .note,.hoc-rec .note,.hoc-wrap .note,.sheetbody .hoc-rec .note{border-radius:10px;padding:8px 12px;margin-top:8px;font-size:.95em;color:var(--ink);border:0}
 .note.good{background:var(--ok-soft)}.note.err{background:var(--bad-soft)}.note.warn{background:var(--warn-soft)}
 .said{color:var(--bad);text-decoration:line-through}.better{color:var(--ok);font-weight:600}.why{display:block;color:var(--ink3);font-size:.9em}
+.hoc-vcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.hoc-vc{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;background:var(--sheet);display:flex;flex-direction:column;gap:6px;min-width:0}
+.hoc-vc.ok{border-color:var(--ok)}.hoc-vc.bad{border-color:var(--bad)}
+.hoc-vc.re-on .hoc-vw b{filter:blur(7px);user-select:none}.hoc-vc.re-on>.small.en{display:none}
+.hoc-vw{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hoc-vw b{font-size:17px}
+.hoc-vin{gap:6px;flex-wrap:nowrap}.hoc-vin .inp{flex:1;min-width:0}
+.hoc-vc .note{margin-top:2px}.hoc-vc .note .btn{margin-left:6px}
+.hoc-gap{margin-top:14px}
+.hoc-key{display:flex;flex-direction:column;gap:6px}.hoc-key h3{margin:0 0 4px}.hoc-key p{margin:2px 0}
+.hoc-keywrap{border:2px solid var(--accent)}
 .hoc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .hoc-card{border:1px solid var(--rule);border-radius:12px;padding:10px;background:var(--sheet);display:flex;flex-direction:column;gap:6px;min-width:0}
 .hoc-card.seen{border-color:var(--ok)}.hoc-card [data-k]{opacity:.75}.hoc-card [data-k].picked{opacity:1;outline:2px solid var(--ok);outline-offset:1px}
@@ -12534,7 +12679,7 @@ renderView = function () {
 VIEWS["bai-tap"] = renderPractice; VIEWS["cam-nang"] = renderGuides;
 aiError = (orig => function (e) {
   const c = e && e.code;
-  if (c === "no_key") return "Chưa có khóa Gemini. Vào Cài đặt, dán khóa một lần.";
+  if (c === "no_key") return "Chưa kết nối Gemini (AI của Google). Mở Hôm nay hoặc Cài đặt, làm theo khung “Kết nối Gemini”, mất 1 phút.";
   if (c === "bad_key") return "Khóa Gemini không dùng được. Vào Cài đặt, dán lại khóa.";
   if (c === "bad_model") return "Mô hình Gemini vừa dùng không còn chạy. Bấm lại, trang sẽ tự chọn mô hình khác.";
   if (c === "rate_limited") return "Hết lượt Gemini miễn phí lúc này (giới hạn theo phút hoặc theo ngày). Đợi một phút rồi bấm lại.";
