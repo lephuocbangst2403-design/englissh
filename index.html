@@ -11944,7 +11944,7 @@ function hocLearnS(el, part, setNo) {
     ${part === 2 ? `<div class="cue en"><b>${esc(s.cue.title)}</b><span class="small">You should say: ${esc(s.cue.points.join("; "))}.</span></div>` : ""}
     <h4>Cấu trúc</h4><ol class="hoc-ol">${struct.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
     <h4>Câu dùng được ngay</h4><div class="row wrap">${phrases.map(p => `<button class="chip en" type="button" data-say="${esc(p)}">${esc(p)}</button>`).join("")}</div>
-    ${model ? `<details class="rg"><summary>Bài mẫu (nghe và đọc theo)</summary><p class="en pre">${esc(model)}</p><div class="row"><button class="btn ghost sm" type="button" data-say="${esc(model)}">Nghe bài mẫu</button></div></details>` : ""}`;
+    ${model ? `<details class="rg"><summary>Bài mẫu (nghe và đọc theo)</summary><p class="en hoc-pre">${esc(model)}</p><div class="row"><button class="btn ghost sm" type="button" data-say="${esc(model)}">Nghe bài mẫu</button></div></details>` : ""}`;
   $$("[data-say]", el).forEach(b => b.onclick = () => hocSay(b.dataset.say));
 }
 function hocSay(text) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "en-GB"; u.rate = (S.settings && S.settings.rate) || .9; const v = speechSynthesis.getVoices().find(v => /en-GB/i.test(v.lang)) || speechSynthesis.getVoices().find(v => /^en/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { } }
@@ -12692,6 +12692,492 @@ noAIHTML = function (what) { return `<div class="callout small"><p><b>${esc(what
 let HOC_LAST_DAY = vnToday();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && HOC_LAST_DAY !== vnToday()) { HOC_LAST_DAY = vnToday(); HOC_NO_RESET(); if ($("#sheet").hidden) renderView(); } });
 function HOC_NO_RESET() { }
+
+/* ===================================================================
+   Phần 2: nhiều bài hơn và buộc phải tiến bộ.
+   - Mỗi bài có bước “Luyện nhanh” 6–8 câu (AI soạn mới mỗi ngày; không có khóa thì dùng câu có sẵn).
+   - Khởi động có thêm 5 câu ngữ pháp (tuần này + các tuần trước).
+   - Kiểm tra cuối buổi 8 câu; sai thì “Làm lại ngay” bằng câu mới; vẫn sai thì bài quay lại thứ Bảy.
+   - “Làm thêm” sau buổi học; đếm số câu đã làm, độ chính xác từng dạng; mục tiêu điểm từng tuần.
+   =================================================================== */
+
+/* ---------- Đếm câu đã làm ---------- */
+function hocTally(key, ok, meta) {
+  const h = H(), d = vnToday();
+  h.log = h.log || {}; const l = h.log[d] = h.log[d] || { n: 0, ok: 0 }; l.n++; if (ok) l.ok++;
+  if (key) { h.acc = h.acc || {}; const a = h.acc[key] = h.acc[key] || { n: 0, ok: 0 }; a.n++; if (ok) a.ok++; if (meta) { h.accMeta = h.accMeta || {}; h.accMeta[key] = meta; } }
+}
+function hocLessonMeta(L) { return { key: L.key, name: L.name, can: L.can, skill: L.skill, t: L.t, part: L.part, g: L.g }; }
+function hocToday() { const l = (H().log || {})[vnToday()]; return l || { n: 0, ok: 0 }; }
+
+/* ---------- Danh sách câu trắc nghiệm, có giải thích ngay ---------- */
+function hocNormItems(arr) {
+  return (Array.isArray(arr) ? arr : []).map(x => {
+    if (!x || !Array.isArray(x.o) || x.o.length < 2) return null;
+    const o = x.o.map(v => String(v)).slice(0, 5);
+    let a = typeof x.a === "number" ? x.a : o.findIndex(v => keyMatch(String(x.a), v) || norm(v).startsWith(norm(String(x.a)) + " ") || norm(v) === norm(String(x.a)));
+    if (a < 0 || a >= o.length) return null;
+    return { q: String(x.q || ""), o, a, why: String(x.why || x.e || ""), say: x.say ? String(x.say) : "" };
+  }).filter(Boolean);
+}
+function hocMCQ(el, items, st, opt = {}) {
+  st.ans = st.ans || {};
+  el.innerHTML = items.map((x, i) => `<div class="hoc-q" data-i="${i}">${opt.tag ? `<p><span class="tag">${esc(opt.tag(x))}</span></p>` : ""}
+    ${x.say ? `<div class="row"><button class="btn primary sm" type="button" data-play>▶ Nghe</button><span class="small muted" data-pc>Nghe rồi chọn đáp án (tối đa 2 lần).</span></div>` : ""}
+    <p><b class="num">${i + 1}.</b> <span class="${opt.vi ? "" : "en"} hoc-pre">${esc(x.q)}</span></p>
+    <div class="hoc-opts">${x.o.map((o, j) => `<button type="button" class="hoc-opt" data-j="${j}">${esc(o)}</button>`).join("")}</div><div data-fb></div></div>`).join("") + `<p class="small hoc-sum" data-sum></p>`;
+  const sum = () => {
+    const n = Object.keys(st.ans).length, ok = items.filter((x, i) => st.ans[i] === x.a).length; st.n = n; st.ok = ok; st.total = items.length;
+    const s = $("[data-sum]", el); if (s) s.innerHTML = n ? `Đã làm <b class="num">${n}/${items.length}</b> · đúng <b class="num">${ok}</b>${n === items.length ? (ok >= Math.ceil(items.length * 0.8) ? " · <span class=\"okt\">Đạt</span>" : " · <span class=\"warnt\">Chưa đạt 80%: đọc kỹ giải thích các câu sai</span>") : ""}` : "";
+    if (opt.onChange) opt.onChange(st);
+  };
+  const show = (box, i) => {
+    const x = items[i], a = st.ans[i];
+    $$("[data-j]", box).forEach(b => { const j = +b.dataset.j; b.disabled = true; b.classList.toggle("on", j === x.a); b.classList.toggle("bad", j === a && a !== x.a); });
+    $("[data-fb]", box).innerHTML = `<div class="note ${a === x.a ? "good" : "err"}"><b>${a === x.a ? "Đúng." : `Chưa đúng. Đáp án: ${esc(x.o[x.a])}.`}</b> ${esc(x.why || "")}${x.say ? `<details class="small"><summary>Xem lời đọc</summary><span class="en">${esc(x.say)}</span></details>` : ""}</div>`;
+  };
+  $$(".hoc-q", el).forEach(box => {
+    const i = +box.dataset.i, x = items[i];
+    if (st.ans[i] != null) show(box, i);
+    $$("[data-j]", box).forEach(b => b.onclick = () => { if (st.ans[i] != null) return; st.ans[i] = +b.dataset.j; hocTally(opt.key, st.ans[i] === x.a, opt.meta); save(); show(box, i); sum(); });
+    const pb = $("[data-play]", box);
+    if (pb) { let c = 0; pb.onclick = () => { if (c >= 2 && st.ans[i] == null) { $("[data-pc]", box).textContent = "Đã nghe 2 lần. Thi thật chỉ được nghe một lần."; return; } c++; hocSay(x.say); $("[data-pc]", box).textContent = `Đã nghe ${c} lần.`; }; }
+  });
+  sum();
+}
+
+/* ---------- Luyện nhanh: AI soạn câu ngắn đúng kỹ năng của bài ---------- */
+const HOC_QSPEC = {
+  tfng: `Each item: "q" = "Text: <one or two factual sentences>\\nStatement: <one statement>", "o" = ["TRUE","FALSE","NOT GIVEN"]. Use paraphrase, not copied words. Mix the three answers about equally. Traps: all/most/some/only, numbers, dates, cause vs result, things the text does not mention.`,
+  ynng: `Each item: "q" = "Writer: <one or two sentences giving the writer's opinion or reporting other people's views>\\nStatement: <statement about the writer's view>", "o" = ["YES","NO","NOT GIVEN"]. Mix the answers. Traps: views of other people that the writer only reports, hedged opinions.`,
+  mc: `Each item: "q" = a 2–3 sentence text, then a question; "o" = 4 options written "A …", "B …", "C …", "D …". Traps: an option that copies words but changes the meaning, an option that is true but does not answer the question.`,
+  head: `Each item: "q" = a 3–4 sentence paragraph, then "Best heading?"; "o" = 3 short headings. One heading matches the whole paragraph; one matches only a detail (trap).`,
+  minfo: `Each item: "q" = one sentence taken from a paragraph, then "What kind of information is this?"; "o" = 3–4 labels such as "an example", "a reason", "a comparison", "a prediction", "a definition", "a problem", "a solution", "a statistic".`,
+  mfeat: `Each item: "q" = 2–3 sentences in which two or three named researchers say different things, then one statement; "o" = the researchers' names. Paraphrase the statement.`,
+  summ: `Each item: "q" = "Text: <one sentence>\\nSummary: <a paraphrase of it with one gap ___>"; "o" = 4 words or short phrases; only one fits both the meaning and the grammar of the gap.`,
+  mend: `Each item: "q" = "Text: <one or two sentences>\\nBeginning: <sentence beginning>"; "o" = 3–4 endings; only one is correct in meaning AND grammar; include one grammatical but wrong-meaning ending and one ungrammatical ending.`,
+  comp: `Each item: "q" = "Text: <one or two sentences>\\nComplete (NO MORE THAN TWO WORDS): <paraphrased sentence with a gap ___>"; "o" = 4 candidate answers; include one that is too long for the word limit, one that is the wrong word form, and one copied from the wrong part of the text.`,
+  L: p => `This is LISTENING practice for IELTS Part ${p}. Every item MUST have "say": 1–3 natural spoken British English sentences that the learner will HEAR (read aloud by text-to-speech, one voice; for conversations write "Woman: … Man: …"). The learner does not see "say" before answering. "q" asks about what they heard; "o" = 3–4 options. ${{
+    1: "Part 1 style: names spelled out letter by letter, phone numbers, dates, prices, addresses, times; include speakers who correct themselves (\"…fifteen, sorry, fifty…\").",
+    2: "Part 2 style: one speaker giving information or directions; places on a map (opposite, next to, at the end of, past the), times and facts; distractors mentioned then changed.",
+    3: "Part 3 style: two students discussing; the question asks what they DECIDE, which option they REJECT, or what one speaker thinks; options that are mentioned but rejected are the traps.",
+    4: "Part 4 style: lecture sentences with signposting (Moving on to…, The main reason…); question = complete a note with the right word; options are similar-sounding or same-topic words."
+  }[p] || ""}`,
+  W1: t => `This is WRITING TASK 1 language practice for a ${T1TYPES[t] || t}. Mix these item kinds: choose the sentence that describes given tiny data accurately and grammatically (put the data in "q", e.g. "2010: 20%; 2020: 45%"); choose the right trend or comparison word; choose the best overview sentence (no numbers); find the sentence with no error. "q" may use Vietnamese for the instruction but options are English.`,
+  W2: t => `This is WRITING TASK 2 practice for a "${T2TYPES[t] || t}" essay. Mix these item kinds: choose the clearest thesis statement for a given question; choose the best topic sentence; choose the most specific supporting example; choose the right linking word; choose the sentence with no grammar error. "q" may use Vietnamese for the instruction but options are English.`,
+  S: p => `This is SPEAKING Part ${p} practice. Mix these item kinds: for a given question, choose the answer that best follows ${HOC_STRUCT[p]}; choose the more natural phrase; choose the corrected version of a sentence with a typical Vietnamese learner error (dropped -s/-ed, wrong tense, missing article); choose the word whose ending sound is different (/t/ /d/ /ɪd/ or /s/ /z/ /ɪz/). "q" may use Vietnamese for the instruction but options are English.`
+};
+function hocQuickPrompt(L, n, topic) {
+  const lvl = hocSkillNow(L.skill === "W1" || L.skill === "W2" ? "W" : L.skill).now;
+  const spec = L.skill === "R" ? HOC_QSPEC[["sent", "short", "note", "diag"].includes(L.t) ? "comp" : L.t] || HOC_QSPEC.tfng
+    : L.skill === "L" ? HOC_QSPEC.L(L.part) : L.skill === "W1" ? HOC_QSPEC.W1(L.t) : L.skill === "S" ? HOC_QSPEC.S(L.part)
+    : L.g && QUIZ[L.g] ? `Grammar multiple choice on "${QUIZ[L.g].title}" (rule: ${QUIZ[L.g].rule || ""}) in academic sentences; each "q" has one gap ___.` : HOC_QSPEC.W2(L.t);
+  return `You write quick IELTS practice for a Vietnamese adult learner (now about band ${fmtBand(lvl)}, target 7.0).
+Lesson: "${L.name}". Skill goal: "${L.can}". Topic for content: "${topic}".
+Write ${n} short multiple-choice items that train exactly this skill. ${spec}
+Rules: exactly one correct option per item; "a" is copied exactly from "o"; "why" is IN VIETNAMESE, 1–2 sentences, quoting the English words that decide the answer and naming the trap; start easier and end at real exam level; no two items test the same thing; vary which option position is correct. Check every answer twice before replying.
+Reply with ONLY JSON: {"items":[{"say":"only for listening, else empty","q":"…","o":["…"],"a":"…","why":"…"}]}`;
+}
+function hocStaticQuick(L) {
+  const key = hocCheckKey(L);
+  let items = (HOC_CHECK[key] || []).slice();
+  if (L.g && QUIZ[L.g]) items = QUIZ[L.g].items.slice(0, 8);
+  return hocNormItems(items.map(x => ({ q: x.q, o: x.o, a: x.a, why: x.e || x.why })));
+}
+async function hocQuickItems(L, n, cacheId, topic) {
+  let D = null;
+  if (cacheId) { try { D = await getDoc(cacheId); } catch (e) { } if (D && D.items && D.items.length) return D; }
+  let err = null;
+  if (GEMINI.key()) {
+    for (let k = 0; k < 2; k++) {
+      try {
+        const j = await SAMPLE.json(hocQuickPrompt(L, n, topic), { cache: false });
+        let items = hocNormItems(j && j.items ? j.items : j);
+        if (L.skill === "L") items = items.filter(x => x.say);
+        if (items.length >= Math.min(5, n)) { D = { kind: "hocq", items }; if (cacheId) putDoc(cacheId, D); return D; }
+      } catch (e) { err = e; if (e && e.code && e.code !== "invalid_json") break; }
+    }
+  }
+  return { items: hocStaticQuick(L), fallback: true, err };
+}
+async function hocQuick(el, ctx, L, n, opt = {}) {
+  const day = ctx.day, sid = opt.sid || ctx.s.id; day.qz = day.qz || {};
+  el.innerHTML = thinkingHTML(GEMINI.key() ? `AI đang soạn ${n} câu luyện nhanh (khoảng 10–20 giây)…` : "Đang mở câu luyện…");
+  const D = await hocQuickItems(L, n + (opt.fresh ? 0 : 6), opt.fresh ? null : `hocq-${ctx.P.d}-${L.key}`, ctx.P.wk.topic);
+  if (!document.body.contains(el)) return;
+  const items = D.fallback ? D.items : D.items.slice(0, n);
+  if (!D.fallback && !opt.fresh) { day.spare = day.spare || {}; if (!day.spare[L.key]) { day.spare[L.key] = D.items.slice(n); save(); } }
+  const st = day.qz[sid] = day.qz[sid] || {}; st.total = items.length;
+  el.innerHTML = `${D.fallback ? `<p class="small muted">${GEMINI.key() ? `AI chưa soạn được (${esc(aiError(D.err || {}))}). Tạm dùng câu có sẵn.` : "Đang dùng câu có sẵn. Kết nối Gemini để mỗi ngày có câu mới, đúng chủ đề tuần."}</p>` : ""}<div data-mcq></div>`;
+  hocMCQ($("[data-mcq]", el), items, st, { key: L.key, meta: hocLessonMeta(L) });
+}
+
+/* ---------- Chèn bước Luyện nhanh vào từng bài, chia lại thời gian (tổng vẫn 2 tiếng) ---------- */
+function hocQuickStep(L, n, min) {
+  return { id: "quick", kind: "quiz", min, title: `Luyện nhanh ${n} câu`, why: "Làm nhiều câu ngắn để cách làm vừa học thành phản xạ, trước khi vào bài thật.", how: L.skill === "L" ? "Bấm ▶ Nghe, nghe rồi chọn đáp án. Mỗi câu có giải thích và lời đọc ngay sau khi chọn." : "Trả lời từng câu, đọc giải thích ngay sau mỗi câu, nhất là câu sai.", done: `Trả lời đủ ${n} câu (đạt khi đúng từ 80%).`, det: { t: "quick" }, render: (el, ctx) => hocQuick(el, ctx, L, n) };
+}
+function hocTune(L, n, mins) {
+  if (n) { const i = L.steps.findIndex(s => s.id === "learn"); L.steps.splice(i + 1, 0, hocQuickStep(L, n, mins.quick)); }
+  L.steps.forEach(s => { if (mins[s.id] != null) s.min = mins[s.id]; });
+  return L;
+}
+hocLessons = function (d, wk) {
+  const dow = dowOf(d), hw = hocWeek(d);
+  const RA = () => hocTune(lessonR(wk, 0, true), 8, { learn: 6, quick: 8, try: 8, task: 25, fix: 5 });
+  const RB = () => hocTune(lessonR(wk, 1, false), 6, { learn: 4, quick: 6, task: 25, fix: 5 });
+  const LA = p => hocTune(lessonL(wk, p, true), 8, { learn: 6, quick: 8, try: 8, task: 25, fix: 5 });
+  const W1B = () => hocTune(lessonW1(wk, false), 6, { learn: 6, quick: 6, task: 25, fix: 3 });
+  const W2A = () => hocTune(lessonW2(wk, true), 6, { learn: 5, quick: 6, try: 5, task: 32, fix: 4 });
+  const WfA = () => hocTune(lessonWfix(wk), 0, { learn: 10, task: 37, fix: 5 });
+  const SB = p => hocTune(lessonS(wk, p, 40), 6, { learn: 5, quick: 6, task: 25, fix: 4 });
+  if (d === HOC.start) return [RA(), SB(1)];
+  if (dow === 0) return [RA(), W1B()];
+  if (dow === 1) return [LA(hw % 2 ? 1 : 2), SB(1)];
+  if (dow === 2) return [W2A(), RB()];
+  if (dow === 3) return [LA(hw % 2 ? 3 : 4), SB(2)];
+  return [WfA(), SB(3)];
+};
+
+/* ---------- Ngữ pháp nhanh trong Khởi động ---------- */
+function hocGrammarItems(P) {
+  const w = P.wk.w, pool = g => (QUIZ[g] && QUIZ[g].items) || [];
+  const cur = P.wk.g && QUIZ[P.wk.g] ? P.wk.g : null;
+  const olds = [...new Set([1, 2, 3, 4, 5, 6].map(k => w - k > 0 ? W(w - k).g : null).filter(g => g && g !== cur && QUIZ[g]))];
+  const seed = parseInt(P.d.replace(/-/g, ""), 10);
+  const pick = (arr, n, s) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { s = (s * 9301 + 49297) % 233280; const j = Math.floor(s / 233280 * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
+  let items = [];
+  if (cur) items = items.concat(pick(pool(cur), olds.length ? 3 : 5, seed));
+  olds.slice(0, 2).forEach((g, k) => { items = items.concat(pick(pool(g), 1, seed + k + 3)); });
+  if (items.length < 5) items = items.concat(pick(pool(olds[0] || "G1").concat(pool("G0")), 5 - items.length, seed + 9));
+  return hocNormItems(items.slice(0, 5).map(x => ({ q: x.q, o: x.o, a: x.a, why: x.e })));
+}
+
+/* ---------- Từ vựng gõ nghĩa: dùng chung cho Khởi động và Làm thêm ---------- */
+function hocVocabTyping(root, cards, vc, d, onAll) {
+  const h = H();
+  root.innerHTML = `<h4>Từ vựng: gõ nghĩa tiếng Việt <span class="small muted" data-wp></span></h4>
+    <p class="small muted">Đọc từ và câu ví dụ, gõ nghĩa theo cách hiểu của bạn rồi bấm Enter. Không biết thì bấm “Chưa biết”. Từ nào sai hoặc chưa biết, bạn gõ lại từ tiếng Anh vào chỗ trống trong câu; từ đó sẽ quay lại hôm sau.</p>
+    <div class="hoc-vcs">${cards.map((c, i) => `<div class="hoc-vc" data-c="${i}"><div class="hoc-vw"><b class="en">${esc(stripMk(c.w))}</b><button class="btn ghost sm" type="button" data-say>Nghe</button>${c.old ? `<span class="tag">ôn lại</span>` : `<span class="tag">từ mới</span>`}</div>
+      ${c.ex ? `<div class="small en muted">${mkHTML(c.ex)}</div>` : ""}
+      <div class="row hoc-vin"><input class="inp" data-m placeholder="Nghĩa tiếng Việt là…" autocomplete="off"><button class="btn ghost sm" type="button" data-chk>Kiểm tra</button><button class="btn ghost sm" type="button" data-idk>Chưa biết</button></div>
+      <div data-fb></div></div>`).join("")}</div>`;
+  const leit = (c, ok) => { const k = wkey(c.w), v = h.vocab[k] || { w: c.w, m: c.m, ex: c.ex, box: 0 }; v.box = ok ? Math.min(5, (v.box || 0) + 1) : 1; v.due = addDays(d, [1, 1, 3, 7, 14, 30][v.box] || 1); v.last = d; h.vocab[k] = v; };
+  const prog = () => {
+    const vals = cards.map((c, i) => vc[i]), done = vals.filter(v => v && (v.ok || v.re)).length, right = vals.filter(v => v && v.ok).length;
+    const wp = $("[data-wp]", root); if (wp) wp.textContent = `· xong ${done}/${cards.length}, đúng ngay ${right}`;
+    if (done >= cards.length && onAll) onAll();
+  };
+  const focusNext = i => { for (let k = i + 1; k < cards.length; k++) { const bx = $(`.hoc-vc[data-c="${k}"]`, root), a = $("[data-m]:not([disabled])", bx) || $("[data-re]", bx); if (a) { a.focus(); return; } } };
+  const draw = (box, i) => {
+    const c = cards[i], v = vc[i], fb = $("[data-fb]", box), inp = $("[data-m]", box);
+    if (!v) return;
+    inp.value = v.m || ""; inp.disabled = true; $$("[data-chk],[data-idk]", box).forEach(b => b.hidden = true);
+    box.classList.toggle("ok", !!(v.ok || v.re)); box.classList.toggle("bad", !v.ok && !v.re); box.classList.toggle("re-on", !v.ok && !v.re);
+    if (v.ok) { fb.innerHTML = `<div class="note good"><b>Đúng.</b> Nghĩa: ${esc(c.m)}${v.self ? " (bạn tự tính đúng)" : ""}</div>`; return; }
+    const cz = hocCloze(c);
+    fb.innerHTML = `<div class="note ${v.re ? "good" : "err"}"><b>${v.m ? "Chưa khớp." : "Nghĩa là:"}</b> ${v.m ? `Nghĩa đúng: <b>${esc(c.m)}</b>` : `<b>${esc(c.m)}</b>`}
+      ${v.m && !v.re ? `<button class="btn ghost sm" type="button" data-self>Ý mình giống, tính đúng</button>` : ""}</div>
+      ${v.re ? `<p class="small okt">✓ Đã gõ lại đúng. Từ này sẽ quay lại hôm sau.</p>` : `<p class="small"><b>Gõ lại từ tiếng Anh vào chỗ trống:</b> <span class="en">${esc(cz.sent)}</span> <span class="muted">(${esc(cz.hint)})</span></p><div class="row hoc-vin"><input class="inp en" data-re placeholder="Gõ từ tiếng Anh" autocomplete="off"><button class="btn ghost sm" type="button" data-rechk>Kiểm tra</button></div><p class="small" data-rem></p>`}`;
+    const sb = $("[data-self]", box); if (sb) sb.onclick = () => { v.ok = true; v.self = true; leit(c, true); save(); draw(box, i); prog(); };
+    const ri = $("[data-re]", box);
+    if (ri) {
+      const go = () => { const val = ri.value.trim(); if (!val) return; if (keyMatch(cz.ans, val) || wkey(val) === wkey(c.w)) { v.re = true; save(); draw(box, i); prog(); focusNext(i); } else { $("[data-rem]", box).innerHTML = `<span class="badt">Chưa đúng. Đáp án: <b class="en">${esc(cz.ans)}</b>. Gõ lại một lần cho nhớ.</span>`; ri.select(); } };
+      $("[data-rechk]", box).onclick = go; ri.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+    }
+  };
+  $$(".hoc-vc", root).forEach(box => {
+    const i = +box.dataset.c, c = cards[i], inp = $("[data-m]", box);
+    $("[data-say]", box).onclick = () => hocSay(stripMk(c.w));
+    const verdict = typed => {
+      const ok = !!typed && hocMeanOK(typed, c.m);
+      vc[i] = { m: typed, ok }; leit(c, ok); hocTally("V", ok); save(); draw(box, i); prog();
+      if (ok) focusNext(i); else { const r = $("[data-re]", box); if (r) r.focus(); }
+    };
+    $("[data-chk]", box).onclick = () => { const t = inp.value.trim(); if (t) verdict(t); else inp.focus(); };
+    $("[data-idk]", box).onclick = () => verdict("");
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); const t = inp.value.trim(); if (t) verdict(t); } };
+    draw(box, i);
+  });
+  prog();
+}
+hocWarm = function (el, ctx) {
+  const d = ctx.P.d, day = ctx.day, h = H();
+  if (!day.cards) { day.cards = hocVocabDue(d, ctx.P.wk); save(); }
+  day.vc = day.vc || {};
+  if (!day.gq) { day.gq = hocGrammarItems(ctx.P); save(); }
+  day.gst = day.gst || {};
+  const errs = (S.errors || []).filter(e => e && e.wr && e.rt && !(h.fix[e.id] >= 2) && e.d < d).slice(-12);
+  if (!day.errs) { day.errs = errs.sort(() => Math.random() - .5).slice(0, 2).map(e => e.id); save(); }
+  const ex = day.errs.map(id => (S.errors || []).find(e => e.id === id)).filter(Boolean);
+  el.innerHTML = `<div data-voc></div>
+    <h4>Ngữ pháp nhanh (${day.gq.length} câu)</h4><p class="small muted">Điểm ngữ pháp của tuần này và các tuần trước, để không quên.</p><div data-gram></div>
+    ${ex.length ? `<h4>Lỗi cũ: viết lại cho đúng</h4>${ex.map(e => `<div class="hoc-q" data-e="${esc(e.id)}"><p class="small muted">${esc(e.sk || "")} · ${esc(fmtDM(e.d))}</p><p class="en"><span class="said">${esc(e.wr)}</span></p><div class="row"><input class="inp en" data-in placeholder="Viết lại câu đúng" style="flex:1;min-width:0"><button class="btn ghost sm" type="button" data-chk>Kiểm tra</button></div><div data-fb></div></div>`).join("")}` : `<p class="small muted hoc-gap">Chưa có lỗi cũ để ôn. Lỗi trong các bài của bạn sẽ quay lại ở đây.</p>`}`;
+  hocVocabTyping($("[data-voc]", el), day.cards, day.vc, d, () => { if (!day.warm) { day.warm = true; save(); } });
+  hocMCQ($("[data-gram]", el), day.gq, day.gst, { key: "G:" + (ctx.P.wk.g || "G"), meta: { name: "Ngữ pháp", skill: "G" } });
+  $$("[data-e]", el).forEach(box => {
+    const e = ex.find(x => x.id === box.dataset.e);
+    $("[data-chk]", box).onclick = () => {
+      const v = $("[data-in]", box).value.trim(); if (!v) return;
+      const ok = norm(v) === norm(e.rt) || hocSim(norm(v), norm(e.rt)) > .85;
+      hocTally("ERR", ok);
+      if (ok) { h.fix[e.id] = (h.fix[e.id] || 0) + 1; save(); }
+      $("[data-fb]", box).innerHTML = `<div class="note ${ok ? "good" : "warn"}">${ok ? "Đúng rồi." + (h.fix[e.id] >= 2 ? " Lỗi này đã sửa xong, sẽ không quay lại nữa." : " Đúng thêm một lần nữa là lỗi này được tính đã sửa.") : "Câu đúng:"} <span class="better en">${esc(e.rt)}</span>${e.why ? `<span class="why">${esc(e.why)}</span>` : ""}</div>`;
+    };
+  });
+  const first = $("[data-m]:not([disabled])", el); if (first && !document.activeElement.matches("input,textarea")) setTimeout(() => first.focus(), 50);
+};
+
+/* ---------- Phát hiện bước xong: thêm Luyện nhanh, Khởi động có ngữ pháp ---------- */
+hocDetect = (orig => function (P, s, day) {
+  const det = s.det || {};
+  if (det.t === "quick") { const x = (day.qz || {})[s.id]; return x && x.total && x.n >= x.total ? { done: true, ok: x.ok, tot: x.total } : { done: false, msg: `Làm hết các câu đã (${x ? x.n || 0 : 0}/${x ? x.total || "…" : "…"}).` }; }
+  if (det.t === "warm") {
+    if (!day.warm) return { done: false, msg: "Gõ nghĩa hết các từ đã (từ sai thì gõ lại từ tiếng Anh)." };
+    const g = day.gst || {}; if (day.gq && day.gq.length && (g.n || 0) < day.gq.length) return { done: false, msg: `Làm nốt phần ngữ pháp (${g.n || 0}/${day.gq.length}).` };
+    return { done: true, ok: (g.ok || 0), tot: (day.gq || []).length };
+  }
+  return orig(P, s, day);
+})(hocDetect);
+
+/* ---------- Kiểm tra cuối buổi: 8 câu, sai thì làm lại ngay bằng câu mới ---------- */
+hocCheckItems = function (P, day) {
+  if (day.ckItems) return day.ckItems;
+  const seed = parseInt(P.d.replace(/-/g, ""), 10) % 233280;
+  const pick = (arr, n, s) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { s = (s * 9301 + 49297) % 233280; const j = Math.floor(s / 233280 * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
+  const items = [];
+  for (const [g, L] of [["A", P.A], ["B", P.B]]) {
+    if (!L) continue;
+    const spare = ((day.spare || {})[L.key] || []);
+    let bank = spare.length >= 3 ? spare.slice(0, 3) : L.g && QUIZ[L.g] ? hocNormItems(pick(QUIZ[L.g].items, 3, seed + 5).map(x => ({ q: x.q, o: x.o, a: x.a, why: x.e }))) : hocNormItems(HOC_CHECK[hocCheckKey(L)] || []);
+    bank.slice(0, 3).forEach(x => items.push(Object.assign({ g }, x)));
+  }
+  const cards = (day.cards || []).filter(c => c.m), deck = deckItems(P.wk.vocab).map(x => x[1]);
+  pick(cards, 2, seed + 3).forEach(c => { const wrong = pick(deck.filter(m => m !== c.m), 2, seed + c.w.length); const o = pick([c.m].concat(wrong), 3, seed + 11); items.push({ g: "V", q: `“${stripMk(c.w)}” nghĩa là gì?`, o, a: o.indexOf(c.m), why: c.ex ? stripMk(c.ex) : "" }); });
+  day.ckItems = items; save();
+  return items;
+};
+hocCheck = function (el, ctx) {
+  const P = ctx.P, day = ctx.day, items = hocCheckItems(P, day), h = H();
+  const lname = g => g === "A" ? P.A.name : g === "B" ? P.B.name : "Từ vựng";
+  const block = (list, name, done, prefix) => list.map((x, i) => `<div class="hoc-q" data-i="${i}"><p><span class="tag">${esc(lname(x.g))}</span></p>${x.say ? `<div class="row"><button class="btn primary sm" type="button" data-play="${i}">▶ Nghe</button></div>` : ""}<p><b class="num">${i + 1}.</b> <span class="hoc-pre">${esc(x.q)}</span></p><div class="hoc-opts">${x.o.map((o, j) => `<label class="hoc-opt"><input type="radio" name="${prefix}${i}" value="${j}" ${done && done.ans && done.ans[i] === j ? "checked" : ""} ${done ? "disabled" : ""}> <span>${esc(o)}</span></label>`).join("")}</div><div data-fb></div></div>`).join("");
+  const r1 = day.ck, r2 = r1 && r1.retry;
+  el.innerHTML = `<p class="small muted">${items.length} câu, không xem lại bài, không có giải thích cho tới khi nộp. Mỗi bài cần đúng hết phần của mình (hoặc làm lại ngay cho đúng) mới được tính là đã học được.</p>
+    <div data-r1>${block(items, "r1", r1, "ck")}</div><div class="qbar"><button class="btn primary" type="button" data-sub ${r1 ? "hidden" : ""}>Nộp bài</button><span data-res></span></div>
+    <div data-r2></div>`;
+  $$("[data-r1] [data-play]", el).forEach(b => b.onclick = () => hocSay(items[+b.dataset.play].say));
+  const fbAll = (root, list, ans) => list.forEach((x, i) => { const box = $(`.hoc-q[data-i="${i}"]`, root), ok = ans[i] === x.a; $("[data-fb]", box).innerHTML = `<div class="note ${ok ? "good" : "err"}"><b>${ok ? "Đúng." : `Đáp án: ${esc(x.o[x.a])}.`}</b> ${esc(x.why || "")}</div>`; });
+  const lessons = [["A", P.A], ["B", P.B]].filter(([, L]) => L);
+  const markMast = (L, fixed) => { h.mast[L.key] = { d: P.d, can: L.can, name: L.name, n: ((h.mast[L.key] || {}).n || 0) + 1, fixed: !!fixed }; delete h.review[L.key]; };
+  const showRes = () => {
+    const r = day.ck; if (!r) return; r.les = r.les || {};
+    const lines = lessons.map(([g, L]) => { const st = r.les[g]; return `<li><b>${esc(L.name)}</b>: ${st === "ok" ? `<span class="okt">đã học được</span>` : st === "fixed" ? `<span class="okt">đã học được (sau khi làm lại)</span>` : `<span class="warnt">chưa đạt, sẽ học lại thứ Bảy</span>`}</li>`; }).join("");
+    $("[data-res]", el).innerHTML = `<b class="num">${r.ok}/${r.n}</b><ul class="hoc-ol">${lines}</ul>`;
+  };
+  const retry = () => {
+    const r = day.ck, box = $("[data-r2]", el); r.les = r.les || {};
+    const need = lessons.filter(([g]) => r.les[g] === "rv");
+    if (!need.length) { box.innerHTML = ""; return; }
+    if (!r.retry) {
+      const list = [];
+      need.forEach(([g, L]) => { const wrong = items.map((x, i) => [x, i]).filter(([x, i]) => x.g === g && r.ans[i] !== x.a); const spare = ((day.spare || {})[L.key] || []).slice(3); wrong.forEach(([x], k) => list.push(Object.assign({ g }, spare[k] || Object.assign({}, x, { o: x.o.slice() })))); });
+      r.retry = { items: list }; save();
+    }
+    const R = r.retry;
+    box.innerHTML = `<h4>Làm lại ngay (${R.items.length} câu ${((day.spare || {})[need[0][1].key] || []).length > 3 ? "mới" : ""})</h4><p class="small muted">Đọc kỹ giải thích các câu sai ở trên rồi làm phần này. Đúng hết thì bài được tính là đã học được.</p>
+      ${block(R.items, "r2", R.ans ? R : null, "rt")}<div class="qbar"><button class="btn primary" type="button" data-sub2 ${R.ans ? "hidden" : ""}>Nộp phần làm lại</button><span data-res2></span></div>`;
+    $$("[data-play]", box).forEach(b => b.onclick = () => hocSay(R.items[+b.dataset.play].say));
+    if (R.ans) { fbAll(box, R.items, R.ans); $("[data-res2]", box).innerHTML = `<b class="num">${R.ok}/${R.items.length}</b>`; }
+    const s2 = $("[data-sub2]", box);
+    if (s2) s2.onclick = () => {
+      const ans = R.items.map((x, i) => { const c = $(`input[name="rt${i}"]:checked`, box); return c ? +c.value : null; });
+      if (ans.some(a => a == null)) { $("[data-res2]", box).innerHTML = `<span class="warnt small">Trả lời đủ ${R.items.length} câu đã.</span>`; return; }
+      R.ans = ans; R.ok = ans.filter((a, i) => a === R.items[i].a).length;
+      R.items.forEach((x, i) => hocTally(x.g === "V" ? "V" : (lessons.find(([g]) => g === x.g) || [, {}])[1].key, ans[i] === x.a));
+      need.forEach(([g, L]) => { const its = R.items.map((x, i) => [x, i]).filter(([x]) => x.g === g); if (its.every(([x, i]) => ans[i] === x.a)) { r.les[g] = "fixed"; markMast(L, true); } });
+      save(); $$("input", box).forEach(i => i.disabled = true); s2.hidden = true; fbAll(box, R.items, ans); $("[data-res2]", box).innerHTML = `<b class="num">${R.ok}/${R.items.length}</b>`; showRes();
+    };
+  };
+  if (r1) { fbAll($("[data-r1]", el), items, r1.ans); showRes(); retry(); }
+  $("[data-sub]", el).onclick = () => {
+    const ans = items.map((x, i) => { const c = $(`input[name="ck${i}"]:checked`, el); return c ? +c.value : null; });
+    if (ans.some(a => a == null)) { $("[data-res]", el).innerHTML = `<span class="warnt small">Trả lời đủ ${items.length} câu đã.</span>`; return; }
+    const ok = ans.filter((a, i) => a === items[i].a).length, les = {};
+    items.forEach((x, i) => hocTally(x.g === "V" ? "V" : (lessons.find(([g]) => g === x.g) || [, {}])[1].key, ans[i] === x.a));
+    lessons.forEach(([g, L]) => {
+      const its = items.map((x, i) => [x, i]).filter(([x]) => x.g === g), good = its.every(([x, i]) => ans[i] === x.a);
+      les[g] = good ? "ok" : "rv";
+      if (good) markMast(L, false); else h.review[L.key] = { d: P.d, name: L.name, can: L.can, items: its.map(([x]) => x) };
+    });
+    day.ck = { ok, n: items.length, ans, at: Date.now(), les };
+    save(); $$("[data-r1] input", el).forEach(i => i.disabled = true); $("[data-sub]", el).hidden = true; fbAll($("[data-r1]", el), items, ans); showRes(); retry();
+  };
+};
+
+/* ---------- Mục tiêu từng tuần và kỹ năng đang chậm ---------- */
+function hocTarget(k, d) { const b = (COURSE.baseline || {})[k] || 5; const w = Math.max(1, hocWeek(d || vnToday())); return Math.round((b + (7 - b) * Math.min(1, (w - 1) / 26)) * 10) / 10; }
+function hocBehind(d) {
+  let best = null;
+  for (const k of ["L", "R", "W", "S"]) { const gap = hocTarget(k, d) - hocSkillNow(k).now + (7 - hocSkillNow(k).now) * 0.01; if (!best || gap > best.gap) best = { k, gap }; }
+  return best.k;
+}
+const HOC_SK = { L: "Listening", R: "Reading", W: "Writing", S: "Speaking" };
+hocBars = function (sk, d) {
+  d = d || vnToday();
+  const lo = 4, hi = 7.5, pct = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+  return `<div class="hoc-bars">${sk.map(([k, s]) => { const t = hocTarget(k, d), st = s.now >= t - 0.25 ? "ok" : "slow"; return `<div class="hoc-bar"><span class="hoc-bn">${HOC_SK[k]}</span><div class="hoc-track"><i class="hoc-base" style="left:${pct(s.base)}%" title="Đầu vào ${fmtBand(s.base)}"></i><i class="hoc-fill ${st}" style="width:${pct(s.now)}%"></i><i class="hoc-tgt" style="left:${pct(t)}%" title="Mục tiêu tuần này ${t.toFixed(1)}"></i><i class="hoc-goal" style="left:${pct(7)}%" title="Mục tiêu 7.0"></i></div><b class="num">${fmtBand(s.now)}</b><span class="small ${st === "ok" ? "okt" : "warnt"}">${st === "ok" ? "đúng hướng" : `cần ${t.toFixed(1)}`}</span></div>`; }).join("")}</div>
+  <p class="small muted">Vạch xám: đầu vào 29/11 · vạch xanh: mục tiêu tuần ${hocWeek(d)} (tăng dần đều tới 7.0 cuối tháng 6) · vạch đỏ: 7.0. Điểm hiện tại = trung bình 3 bài chấm gần nhất, kể cả thi thử (chưa đủ 3 bài thì tính cả điểm đầu vào).</p>`;
+};
+
+/* ---------- Thứ Bảy: luyện bù kỹ năng đang chậm nhất + luyện nhanh dạng yếu nhất ---------- */
+function hocWeakKey() {
+  const acc = H().acc || {}, meta = H().accMeta || {};
+  const ks = Object.keys(acc).filter(k => meta[k] && meta[k].skill && meta[k].skill !== "G" && acc[k].n >= 4).sort((a, b) => acc[a].ok / acc[a].n - acc[b].ok / acc[b].n);
+  return ks[0] ? meta[ks[0]] : null;
+}
+hocPlan = (orig => function (d) {
+  const P = orig(d);
+  if (P.kind === "sat") {
+    const wk = P.wk, bk = hocBehind(d), i = P.steps.findIndex(s => s.id === "lx");
+    const R1 = Object.keys(READ).find(id => !S.quiz["R-" + id]);
+    const cat = {
+      L: { title: "Luyện bù Listening: một bài nghe đầy đủ", det: { t: "quiz", pre: "LS-" }, sk: "L", render: el => { const st = Object.keys(LISTEN).find(id => !S.quiz["LS-" + id]); if (st) renderListening(el, st); else if (!GEMINI.key()) hocKeyCard(el, () => renderLGen(el, {})); else renderLGen(el, { topic: wk.topic }); } },
+      R: { title: "Luyện bù Reading: một bài đọc bấm giờ 20 phút", det: { t: "quiz", pre: "R-" }, sk: "R", render: el => { if (R1) renderReading(el, READ[R1], R1); else if (!GEMINI.key()) hocKeyCard(el, () => renderAiReading(el, hocReadType(wk, 0), wk.topic, 0)); else renderAiReading(el, (hocWeakKey() || {}).skill === "R" ? hocWeakKey().t : hocReadType(wk, 0), wk.topic, 0); } },
+      W: (() => { const mon = addDays(HOC.w0, (hocWeek(d) - 1) * 7), had = Object.values(localDocs()).some(x => x && x.kind === "essay" && x.task === "t1" && x.date >= mon && x.date <= d); return { title: had ? "Luyện bù Writing: viết lại bài Task 1 thứ Hai" : "Luyện bù Writing: viết một bài Task 1 (20 phút)", det: { t: "essay", task: "t1" }, sk: "W", render: el => renderWrite(el, { task: "t1", key: wk.t1, rewrite: had }) }; })(),
+      S: { title: "Luyện bù Speaking: thu âm 2 câu Part 3", det: { t: "spk", n: 2 }, sk: "S", render: (el, ctx) => hocRec(el, { part: 3, set: wk.sp, ctx }) }
+    }[bk];
+    if (i >= 0) P.steps[i] = Object.assign({}, P.steps[i], cat, { why: `${HOC_SK[bk]} đang cách mục tiêu tuần xa nhất, nên thứ Bảy luyện thêm kỹ năng này.`, how: "Làm như thi thật, chấm điểm, đọc kỹ câu sai." });
+    const wkL = hocWeakKey();
+    const er = P.steps.findIndex(s => s.id === "er");
+    if (er >= 0) {
+      P.steps[er] = Object.assign({}, P.steps[er], { min: 5 });
+      const L = wkL || hocLessonMeta(lessonR(wk, 0, false));
+      P.steps.splice(er, 0, { id: "quick", kind: "quiz", min: 10, title: `Luyện nhanh 10 câu dạng yếu nhất: ${L.name}`, why: "Dạng nào bạn đúng ít nhất thì luyện thêm, cho tới khi hết yếu.", how: "Trả lời từng câu, đọc giải thích câu sai.", done: "Trả lời đủ các câu.", det: { t: "quick" }, render: (el, ctx) => hocQuick(el, ctx, L, 10) });
+    }
+    const wm = P.steps.find(s => s.id === "warm"); if (wm) { wm.min = 12; wm.title = "Khởi động: từ vựng, ngữ pháp, lỗi cũ"; wm.how = "Gõ nghĩa 8 từ (sai thì gõ lại từ tiếng Anh), làm 5 câu ngữ pháp, viết lại 1–2 câu bạn từng sai."; wm.done = "Xong từ vựng, ngữ pháp và lỗi cũ."; }
+    const wr = P.steps.find(s => s.id === "wrap"); if (wr) wr.min = 3;
+    P.minutes = P.steps.reduce((a, s) => a + (s.min || 0), 0);
+  }
+  if (P.kind === "study") {
+    const wm = P.steps.find(s => s.id === "warm"); if (wm) { wm.min = 12; wm.title = "Khởi động: từ vựng, ngữ pháp, lỗi cũ"; wm.how = "Gõ nghĩa 8 từ (sai thì gõ lại từ tiếng Anh), làm 5 câu ngữ pháp, viết lại 1–2 câu bạn từng sai."; wm.done = "Xong từ vựng, ngữ pháp và lỗi cũ."; }
+    const ck = P.steps.find(s => s.id === "check"); if (ck) { ck.min = 8; ck.why = "Mỗi bài phải đúng hết phần của mình (hoặc làm lại ngay cho đúng) mới được tính là đã học được."; ck.how = "Trả lời 8 câu, không xem lại bài. Câu sai có giải thích; làm lại ngay bằng câu mới."; }
+    const wr = P.steps.find(s => s.id === "wrap"); if (wr) wr.min = 3;
+    P.minutes = P.steps.reduce((a, s) => a + (s.min || 0), 0);
+  }
+  return P;
+})(hocPlan);
+
+/* ---------- Làm thêm (sau buổi học, hoặc lúc rảnh) ---------- */
+function hocExtrasHTML(P) {
+  const x = [];
+  if (P && P.A) [P.A, P.B].forEach((L, k) => { if (!L.g) x.push([`q${k}`, `10 câu luyện nhanh mới: ${L.name}`]); });
+  const wk = P ? P.wk : hocWk(vnToday() < HOC.start ? HOC.start : vnToday()), g = wk.g && QUIZ[wk.g] ? wk.g : "G1";
+  x.push(["err", "Luyện lỗi của tôi: AI soạn câu mới từ sổ lỗi"], ["voc", "Ôn 8 từ vựng cũ"], ["gram", `Ngữ pháp: ${QUIZ[g].title}`], ["dict", "Chép chính tả 6 câu"], ["num", "Nghe số, tên, ngày"]);
+  return `<div class="hoc-extra">${x.map(([id, l]) => `<button class="btn ghost" type="button" data-x="${id}">${esc(l)}</button>`).join("")}</div>`;
+}
+function hocExtrasWire(root, P) { $$("[data-x]", root).forEach(b => b.onclick = () => hocOpenExtra(b.dataset.x, P)); }
+function hocOpenExtra(id, P) {
+  const d = vnToday(), wk = P ? P.wk : hocWk(d < HOC.start ? HOC.start : d), g = wk.g && QUIZ[wk.g] ? wk.g : "G1";
+  const ctxFor = L => ({ P: P || { d, wk }, day: hocDay(d), s: { id: "x" + Date.now() } });
+  if (id === "q0" || id === "q1") { const L = id === "q0" ? P.A : P.B, body = openSheet("Luyện nhanh 10 câu", L.name); hocQuick(body, ctxFor(L), L, 10, { fresh: true, sid: "x" + Date.now() }); return; }
+  if (id === "err") { const body = openSheet("Luyện lỗi của tôi", "Câu mới, cùng kiểu lỗi bạn từng mắc"); hocErrDrill(body); return; }
+  if (id === "voc") { const body = openSheet("Ôn từ vựng cũ", "8 từ bạn chưa thuộc chắc"); hocVocabExtra(body, wk); return; }
+  if (id === "gram") { const body = openSheet("Ngữ pháp", QUIZ[g].title); body.innerHTML = `<div class="callout small"><p>${esc(QUIZ[g].rule || "")}</p></div><div data-qz></div>`; renderQuiz($("[data-qz]", body), g, QUIZ[g], "Ngữ pháp"); return; }
+  if (id === "dict") { const body = openSheet("Chép chính tả", "6 câu"); renderDictDrill(body, {}); return; }
+  if (id === "num") { const body = openSheet("Nghe số, tên, ngày", "10 câu"); renderNumbers(body); return; }
+}
+function hocVocabExtra(el, wk) {
+  const h = H(), d = vnToday();
+  let cards = Object.values(h.vocab).filter(v => (v.box || 0) <= 2 && v.last !== d).sort((a, b) => (a.box || 0) - (b.box || 0) || (a.last < b.last ? -1 : 1)).slice(0, 8).map(v => ({ w: v.w, m: v.m, ex: v.ex, old: true }));
+  for (let w = Math.max(1, wk.w - 1); cards.length < 8 && w >= 1; w--) deckItems(W(w).vocab).forEach(x => { if (cards.length < 8 && !h.vocab[wkey(x[0])] && !cards.some(c => wkey(c.w) === wkey(x[0]))) cards.push({ w: x[0], m: x[1], ex: x[2] || "" }); });
+  for (let w = wk.w + 1; cards.length < 8 && w < WEEKS.length - 1; w++) deckItems(W(w).vocab).forEach(x => { if (cards.length < 8 && !h.vocab[wkey(x[0])] && !cards.some(c => wkey(c.w) === wkey(x[0]))) cards.push({ w: x[0], m: x[1], ex: x[2] || "" }); });
+  const box = document.createElement("div"); el.appendChild(box);
+  hocVocabTyping(box, cards, {}, d, () => { if (!box.dataset.done) { box.dataset.done = 1; toast("Xong 8 từ!"); } });
+}
+async function hocErrDrill(el) {
+  const errs = (S.errors || []).filter(e => e && e.wr && e.rt).slice(-15);
+  if (errs.length < 3) { el.innerHTML = `<p>Sổ lỗi mới có <b>${errs.length}</b> lỗi. Cần ít nhất 3 lỗi (từ bài viết, bài nói, bài đọc) để AI soạn bài luyện riêng cho bạn. Lỗi tự vào sổ khi bạn thu âm, nộp bài viết hoặc bấm “ghi vào sổ lỗi”.</p>`; return; }
+  if (!GEMINI.key()) { hocKeyCard(el, () => hocErrDrill(el)); return; }
+  el.innerHTML = thinkingHTML("AI đang soạn câu luyện từ lỗi của bạn…");
+  try {
+    const j = await SAMPLE.json(`A Vietnamese IELTS learner made these mistakes (wrong → correct · reason):
+${errs.map(e => `- ${e.wr} → ${e.rt}${e.why ? " · " + e.why : ""}`).join("\n")}
+Create 8 NEW multiple-choice items that test the SAME error patterns in NEW sentences (different words and topics, IELTS-style). Each item is either a sentence with a gap ___ and 3–4 options, or "Which sentence is correct?" with 3 options. Exactly one correct option; "a" copied exactly from "o"; "why" IN VIETNAMESE names the rule and says which of the learner's mistakes it matches. Reply with ONLY JSON: {"items":[{"q":"…","o":["…"],"a":"…","why":"…"}]}`, { cache: false });
+    const items = hocNormItems(j && j.items ? j.items : j);
+    if (!items.length) throw { code: "invalid_json" };
+    el.innerHTML = `<p class="small muted">Câu mới, cùng kiểu lỗi bạn từng mắc. Sai câu nào, đọc kỹ quy tắc.</p><div data-mcq></div>`;
+    hocMCQ($("[data-mcq]", el), items, {}, { key: "ERR", meta: { name: "Lỗi của tôi", skill: "E" } });
+  } catch (e) { el.innerHTML = `<p class="badt">${esc(aiError(e))}</p><button class="btn ghost sm" type="button" data-re>Thử lại</button>`; $("[data-re]", el).onclick = () => hocErrDrill(el); }
+}
+
+/* ---------- Tổng kết, Hôm nay, Tiến độ: thêm số câu, mục tiêu tuần, Làm thêm ---------- */
+hocWrap = (orig => function (el, ctx) {
+  orig(el, ctx);
+  const t = hocToday(), wrap = $(".hoc-wrap", el); if (!wrap) return;
+  const pct = t.n ? Math.round(t.ok / t.n * 100) : 0;
+  wrap.insertAdjacentHTML("afterbegin", `<div class="hoc-stats"><div><b class="num">${t.n}</b><span>câu đã làm hôm nay</span></div><div><b class="num">${pct}%</b><span>đúng</span></div><div><b class="num">${hocStreak()}</b><span>buổi liền</span></div></div>`);
+  wrap.insertAdjacentHTML("beforeend", `<h4>Còn sức? Làm thêm</h4><p class="small muted">Không bắt buộc. Mỗi phần 5–10 phút.</p>${hocExtrasHTML(ctx.P)}`);
+  hocExtrasWire(wrap, ctx.P);
+})(hocWrap);
+renderHocHome = (orig => function (main) {
+  orig(main);
+  const today = vnToday(), d = UI.date || today, P = hocPlan(d), t = hocToday();
+  const card = [...$$("section.sheetcard", main)].find(s => /Bạn đang tiến bộ thế nào/.test(s.textContent));
+  if (card) {
+    const bk = hocBehind(d < HOC.start ? HOC.start : d);
+    card.insertAdjacentHTML("beforeend", `<p class="small">Hôm nay đã làm <b class="num">${t.n}</b> câu${t.n ? `, đúng <b class="num">${Math.round(t.ok / t.n * 100)}%</b>` : ""}. Kỹ năng cách mục tiêu tuần xa nhất: <b>${HOC_SK[bk]}</b> (thứ Bảy luyện bù phần này).</p>`);
+  }
+  const done = (H().days[d] || {}).done;
+  if (P.kind === "study" || P.kind === "sat" || P.kind === "sun" || done) {
+    const hero = $(".hoc-hero", main);
+    if (hero) { hero.insertAdjacentHTML("afterend", `<section class="sheetcard"><h3>${done ? "Xong buổi rồi. Còn sức thì làm thêm" : "Làm thêm (khi rảnh)"}</h3>${hocExtrasHTML(P.A ? P : null)}</section>`); hocExtrasWire(hero.nextElementSibling, P.A ? P : null); }
+  }
+})(renderHocHome);
+renderHocProgress = (orig => function (main) {
+  orig(main);
+  const h = H(), acc = h.acc || {}, meta = h.accMeta || {}, log = h.log || {};
+  const days = []; for (let i = 13; i >= 0; i--) { const d = addDays(vnToday(), -i); days.push([d, log[d] || { n: 0, ok: 0 }]); }
+  const max = Math.max(10, ...days.map(([, l]) => l.n)), tot = Object.values(log).reduce((a, l) => a + l.n, 0), totOk = Object.values(log).reduce((a, l) => a + l.ok, 0);
+  const bars = `<svg viewBox="0 0 280 80" class="hoc-cbars" role="img" aria-label="Số câu mỗi ngày">${days.map(([d, l], i) => { const hgt = l.n / max * 62, hok = l.ok / max * 62; return `<g><rect x="${i * 20 + 3}" y="${66 - hgt}" width="14" height="${hgt}" class="cb-all"><title>${fmtDM(d)}: ${l.n} câu, đúng ${l.ok}</title></rect><rect x="${i * 20 + 3}" y="${66 - hok}" width="14" height="${hok}" class="cb-ok"></rect><text x="${i * 20 + 10}" y="78" text-anchor="middle" class="cb-t">${d.slice(8)}</text></g>`; }).join("")}</svg>`;
+  const rows = Object.keys(acc).filter(k => meta[k] && acc[k].n >= 3).map(k => [k, acc[k].ok / acc[k].n, acc[k].n]).sort((a, b) => a[1] - b[1]);
+  const sec = document.createElement("section"); sec.className = "sheetcard";
+  sec.innerHTML = `<h3>Số câu đã làm</h3><p>Tổng <b class="num">${tot}</b> câu · đúng <b class="num">${tot ? Math.round(totOk / tot * 100) : 0}%</b>. 14 ngày gần nhất (phần đậm là câu đúng):</p>${bars}
+    <h3>Độ chính xác theo dạng</h3>${rows.length ? `<div class="hoc-bars">${rows.map(([k, p, n]) => `<div class="hoc-bar hoc-acc"><span class="hoc-bn">${esc(meta[k].name)}</span><div class="hoc-track"><i class="hoc-fill ${p >= 0.8 ? "ok" : "slow"}" style="width:${Math.round(p * 100)}%"></i><i class="hoc-tgt" style="left:80%"></i></div><b class="num">${Math.round(p * 100)}%</b><span class="small muted">${n} câu</span></div>`).join("")}</div><p class="small muted">Vạch xanh: 80%. Dạng thấp nhất được luyện thêm vào thứ Bảy.</p>` : `<p class="small muted">Làm vài buổi là có số liệu ở đây.</p>`}`;
+  const first = $("section.sheetcard", main); if (first) first.after(sec);
+})(renderHocProgress);
+
+/* ---------- Ghi số câu của bài đọc, bài nghe, làm thử vào nhật ký ---------- */
+hocRecordSkill = (orig => function (P, s, r) {
+  if (r && r.tot && s.det && (s.det.t === "quiz" || s.det.t === "drill")) { const h = H(), d = vnToday(); h.log = h.log || {}; const l = h.log[d] = h.log[d] || { n: 0, ok: 0 }; l.n += r.tot; l.ok += r.ok || 0; if (s.L) { h.acc = h.acc || {}; const a = h.acc[s.L.key] = h.acc[s.L.key] || { n: 0, ok: 0 }; a.n += r.tot; a.ok += r.ok || 0; h.accMeta = h.accMeta || {}; h.accMeta[s.L.key] = hocLessonMeta(s.L); } }
+  return orig(P, s, r);
+})(hocRecordSkill);
+
+GUIDES.start.html = GUIDES.start.html
+  .replace(/<li><b>Khởi động<\/b>[\s\S]*?<\/li>/, `<li><b>Khởi động</b> (12′): gõ nghĩa 8 từ vựng, 5 câu ngữ pháp (tuần này và các tuần trước), viết lại 1–2 câu bạn từng sai.</li>`)
+  .replace(/<li><b>Bài A<\/b>[\s\S]*?<\/li>/, `<li><b>Bài A</b> (50′): Học cách làm → <b>Luyện nhanh 6–8 câu</b> → Làm thử có hướng dẫn → Làm bài thật → Rút ra một bài học.</li>`)
+  .replace(/<li><b>Bài B<\/b>[\s\S]*?<\/li>/, `<li><b>Bài B</b> (40′): Học → <b>Luyện nhanh 6 câu</b> → Làm bài thật (Speaking thì thu âm, AI nghe giọng thật) → Ghi lại lỗi.</li>`)
+  .replace(/<li><b>Kiểm tra<\/b>[\s\S]*?<\/li>/, `<li><b>Kiểm tra</b> (8′): 8 câu. Mỗi bài phải đúng hết phần của mình mới tính là <b>đã học được</b>. Sai thì <b>làm lại ngay</b> bằng câu mới; vẫn sai thì bài quay lại thứ Bảy.</li>`)
+  .replace(/<li><b>Tổng kết<\/b>[\s\S]*?<\/li>/, `<li><b>Tổng kết</b>: số câu đã làm, % đúng, điểm từng kỹ năng so với mục tiêu tuần, và phần <b>Làm thêm</b> nếu còn sức.</li>`)
+  .replace(/<h3>Thấy mình tiến bộ ở đâu<\/h3><ul>/, `<h3>Thấy mình tiến bộ ở đâu</h3><ul><li><b>Mục tiêu từng tuần</b>: điểm từng kỹ năng phải tăng dần đều từ đầu vào lên 7.0 vào cuối tháng 6. Kỹ năng nào chậm so với mục tiêu tuần, thứ Bảy luyện bù kỹ năng đó.</li><li><b>Độ chính xác theo dạng</b> (Tiến độ): dạng nào dưới 80% thì thứ Bảy có 10 câu luyện thêm.</li>`);
+
+(function () {
+  const css = document.createElement("style");
+  css.textContent = `
+button.hoc-opt{display:block;width:100%;text-align:left;background:var(--sheet);color:var(--ink);font:inherit;border:1px solid var(--rule);border-radius:10px;padding:8px 12px;cursor:pointer}
+button.hoc-opt:hover:not(:disabled){border-color:var(--ink3)}
+button.hoc-opt:disabled{cursor:default;opacity:.8}
+button.hoc-opt.on{border-color:var(--ok);background:var(--ok-soft);opacity:1}
+button.hoc-opt.bad{border-color:var(--bad);background:var(--bad-soft);opacity:1}
+.hoc-pre{white-space:pre-wrap}
+.hoc-sum{margin-top:10px}
+.hoc-tgt{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ok);border-radius:2px}
+.hoc-fill.slow{background:var(--warn)}
+.hoc-acc{grid-template-columns:minmax(120px,220px) 1fr 44px 60px}
+.hoc-extra{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.hoc-cbars{width:100%;max-width:560px;height:auto}.hoc-cbars .cb-all{fill:var(--rule)}.hoc-cbars .cb-ok{fill:var(--ok)}.hoc-cbars .cb-t{font-size:6px;fill:var(--ink3)}
+@media (max-width:640px){.hoc-acc{grid-template-columns:110px 1fr 36px 48px}}`;
+  document.head.appendChild(css);
+})();
+VIEWS["hom-nay"] = renderHocHome; VIEWS["tien-do"] = renderHocProgress;
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
