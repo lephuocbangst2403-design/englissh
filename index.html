@@ -12436,7 +12436,12 @@ function renderHocPlayer(main) {
   $("[data-prev]", main).onclick = () => { day.cur = i - 1; save(); HOCP.i = -1; renderHocPlayer(main); window.scrollTo(0, 0); };
   const go = force => {
     const r = hocDetect(P, s, day);
-    if (!r.done && !force) { $("[data-warn]", main).innerHTML = `${esc(r.msg || "Bước này chưa xong.")} <button class="btn ghost sm" type="button" data-force>Vẫn sang bước sau</button>`; $("[data-force]", main).onclick = () => go(true); return; }
+    if (!r.done && !force) {
+      $("[data-warn]", main).innerHTML = `<span class="${r.allowForce === false ? "warnt" : ""}">${esc(r.msg || "Bước này chưa xong.")}</span> ${r.retryLabel ? `<button class="btn primary sm" type="button" data-retry>${esc(r.retryLabel)}</button>` : ""}${r.allowForce === false ? "" : `<button class="btn ghost sm" type="button" data-force>${esc(r.forceLabel || "Vẫn sang bước sau")}</button>`}`;
+      const fb = $("[data-force]", main); if (fb) fb.onclick = () => { if (r.onForce) r.onForce(); go(true); };
+      const rb = $("[data-retry]", main); if (rb) rb.onclick = () => { r.retry(); HOCP.i = -1; renderHocPlayer(main); window.scrollTo(0, 0); };
+      return;
+    }
     day.st[s.id] = Object.assign({ done: r.done ? 1 : 0, skip: r.done ? 0 : 1, at: Date.now() }, r.ok != null ? { ok: r.ok, tot: r.tot } : {}, r.band != null ? { band: r.band } : {});
     if (r.done) hocRecordSkill(P, s, r);
     day.cur = i + 1; save(); HOCP.i = -1; renderHocPlayer(main); window.scrollTo(0, 0);
@@ -12446,7 +12451,8 @@ function renderHocPlayer(main) {
 function hocDots(P, day, i) {
   const box = $("[data-dots]"); if (!box) return;
   box.innerHTML = P.steps.map((s, k) => `<button type="button" class="hoc-dot ${day.st[s.id] ? (day.st[s.id].skip ? "skip" : "ok") : ""} ${k === i ? "cur" : ""} ${s.g ? "g" + s.g : ""}" title="${esc((k + 1) + ". " + s.title)}" data-go="${k}" aria-label="${esc((k + 1) + ". " + s.title)}"></button>`).join("");
-  $$("[data-go]", box).forEach(b => b.onclick = () => { day.cur = +b.dataset.go; save(); HOCP.i = -1; renderHocPlayer($("#main")); window.scrollTo(0, 0); });
+  const reach = (() => { let k = 0; while (k < P.steps.length && day.st[P.steps[k].id]) k++; return k; })();
+  $$("[data-go]", box).forEach(b => { if (+b.dataset.go > Math.max(reach, i)) { b.classList.add("lock"); b.title = "Làm xong các bước trước đã"; } b.onclick = () => { if (+b.dataset.go > Math.max(reach, i)) { toast("Làm xong bước hiện tại rồi mới sang bước sau."); return; } day.cur = +b.dataset.go; save(); HOCP.i = -1; renderHocPlayer($("#main")); window.scrollTo(0, 0); }; });
 }
 
 /* ---------- Màn hình: Hôm nay ---------- */
@@ -14920,6 +14926,212 @@ async function hocPrefetch(d) {
 }
 renderHocPlayer = (orig => function (main) { orig(main); try { const d = hocDate(); if (d >= HOC.start) setTimeout(() => hocPrefetch(d), 1500); } catch (e) { } })(renderHocPlayer);
 VIEWS["hoc"] = renderHocPlayer;
+
+/* ===================================================================
+   Phần 8: phải đạt mới được qua.
+   - Bài thật (Reading, Listening, Writing, Speaking) có điểm tối thiểu theo mục tiêu tuần.
+     Chưa đạt: làm bài khác cùng dạng / viết lại / thu lại. Thử 3 lần vẫn chưa đạt: được đi tiếp,
+     nhưng bài vào “Bài nợ” và buổi sau phải trả trước khi học bài mới.
+   - Mọi bước không bỏ qua được nữa (trừ khi Gemini hết lượt).
+   - Đầu mỗi buổi: “Ôn lỗi buổi trước và trả bài nợ” bắt buộc, rồi mới vào bài mới.
+   - Cuối buổi: lỗi hôm nay, lần sau làm gì, ghi gì vào vở; phải tự viết 1 điều rút ra mới kết thúc buổi.
+   - Mỗi tuần: phải đạt từ 80% số bài; Trang Hôm nay hiện tiến độ tuần.
+   =================================================================== */
+const HOC_TRIES = 3;
+function hocMinBand(k, d) { return Math.floor(hocTarget(k, d) * 2) / 2; }
+function hocNeed(k, tot, d) { const mb = hocMinBand(k, d), f = k === "L" ? bandL : bandR; let r = 0; while (r < 40 && f(r) < mb) r++; return Math.max(1, Math.ceil(r / 40 * tot)); }
+let HOC_AI_FAIL = 0;
+aiError = (orig => function (e) { if (e && (e.code === "rate_limited" || e.code === "network")) HOC_AI_FAIL = Date.now(); return orig(e); })(aiError);
+const hocAIDown = () => !GEMINI.key() || Date.now() - HOC_AI_FAIL < 10 * 60000;
+
+/* ---------- Kết quả các lần làm của một bước ---------- */
+function hocAttempts(P, s, day) {
+  const t0 = day.t0[s.id] || 0, det = s.det || {};
+  if (det.t === "quiz") return Object.keys(S.quiz).filter(k => k.startsWith(det.pre) && S.quiz[k] && S.quiz[k].at >= t0 && S.quiz[k].total).map(k => ({ ok: S.quiz[k].last, tot: S.quiz[k].total, r: S.quiz[k].last / S.quiz[k].total }));
+  if (det.t === "essay") return Object.values(localDocs()).filter(x => x && x.kind === "essay" && x.task === det.task && (x.at || 0) >= t0 && x.band != null && !isNaN(parseFloat(x.band))).map(x => ({ band: parseFloat(x.band) }));
+  if (det.t === "spk") return H().spk.filter(x => x.at >= t0 && x.d === P.d && x.band != null).map(x => ({ band: x.band }));
+  return [];
+}
+function hocGateOf(s) { const det = s.det || {}; if (s.kind !== "task" || !s.sk) return null; if (det.t === "quiz" && (det.pre === "R-" || det.pre === "LS-")) return det.pre === "R-" ? "R" : "L"; if (det.t === "essay") return "W"; if (det.t === "spk") return "S"; return null; }
+function hocAddDebt(P, s, why) {
+  const h = H(), L = s.L || {}; h.debt = h.debt || [];
+  const key = L.key || s.id;
+  if (!h.debt.some(x => x.key === key && !x.done)) h.debt.push({ id: P.d + ":" + s.id, key, name: L.name || s.title, can: L.can || "", meta: L.key ? hocLessonMeta(L) : null, d: P.d, why, done: false });
+  save();
+}
+
+/* ---------- Điểm tối thiểu cho từng bài thật ---------- */
+hocDetect = (orig => function (P, s, day) {
+  const r = orig(P, s, day), det = s.det || {}, k = hocGateOf(s);
+  if (r && r.done === false && det.t && r.allowForce == null) { r.allowForce = hocAIDown() && /spk|essay|quiz|pron|pdiag|shadow|wsent|strange|quick/.test(det.t) ? true : false; if (r.allowForce) { r.forceLabel = "Gemini đang hết lượt: tạm sang bước sau (bài này vào Bài nợ)"; r.onForce = () => hocAddDebt(P, s, "Gemini hết lượt"); } }
+  if (!k || !r || !r.done) return r;
+  const att = hocAttempts(P, s, day), n = att.length, mb = hocMinBand(k, P.d);
+  let pass, best, need = null;
+  if (k === "R" || k === "L") { const tot = att.length ? att[att.length - 1].tot : r.tot || 10; need = hocNeed(k, tot, P.d); best = att.reduce((a, x) => Math.max(a, x.ok / x.tot), 0); pass = att.some(x => x.ok >= hocNeed(k, x.tot, P.d)); }
+  else { best = att.reduce((a, x) => Math.max(a, x.band), 0); pass = best >= mb; }
+  if (pass) return r;
+  const label = { R: "Làm một bài đọc khác cùng dạng", L: "Làm một bài nghe khác cùng Part", W: "Viết lại bài theo nhận xét", S: "Thu lại (bấm Thu ở trên)" }[k];
+  const msg = k === "R" || k === "L" ? `Chưa đạt tối thiểu: cần ${need}/${att.length ? att[att.length - 1].tot : "?"} câu (≈ band ${mb.toFixed(1)}, mục tiêu tuần ${hocWeek(P.d)}). Lần ${n}/${HOC_TRIES}.` : `Chưa đạt tối thiểu: cần band ${mb.toFixed(1)} (mục tiêu tuần ${hocWeek(P.d)}), cao nhất hôm nay ${best ? best.toFixed(1) : "–"}. Lần ${n}/${HOC_TRIES}.`;
+  if (n >= HOC_TRIES) return Object.assign({}, r, { done: false, allowForce: true, msg: msg + " Đã thử đủ 3 lần.", forceLabel: "Sang bước sau (bài này vào Bài nợ, buổi sau làm lại trước)", onForce: () => hocAddDebt(P, s, `Chưa đạt band ${mb.toFixed(1)} sau 3 lần`) });
+  return { done: false, allowForce: hocAIDown(), forceLabel: "Gemini đang hết lượt: tạm sang bước sau (vào Bài nợ)", onForce: () => hocAddDebt(P, s, "Gemini hết lượt"), msg: msg + (k === "S" ? " Đọc nhận xét, xem câu mẫu, rồi thu lại." : k === "W" ? " Đọc nhận xét rồi viết lại." : " Đọc giải thích câu sai trước."), retryLabel: k === "S" ? null : label, retry: () => { day.alt = day.alt || {}; day.alt[s.id] = (day.alt[s.id] || 0) + 1; save(); } };
+})(hocDetect);
+
+/* ---------- Bài thay thế khi làm lại ---------- */
+hocPlan = (orig => function (d) {
+  const P = orig(d);
+  P.steps.forEach(s => {
+    const k = hocGateOf(s); if (!k) return;
+    const r0 = s.render, wk = P.wk, mb = hocMinBand(k, d);
+    s.done = (s.done || "") + (k === "R" || k === "L" ? ` Tối thiểu ≈ band ${mb.toFixed(1)} (mục tiêu tuần).` : ` Tối thiểu band ${mb.toFixed(1)} (mục tiêu tuần).`);
+    s.render = (el, ctx) => {
+      const a = ((ctx.day.alt || {})[s.id]) || 0;
+      if (!a) return r0(el, ctx);
+      el.insertAdjacentHTML("afterbegin", `<p class="small warnt">Lần làm thứ ${a + 1}: ${k === "W" ? "viết lại theo nhận xét." : "bài khác cùng dạng."}</p>`);
+      const box = document.createElement("div"); el.appendChild(box);
+      if (k === "R") { const t = (s.L && s.L.t) || hocReadType(wk, 0); const st = Object.keys(READ).find(id => !S.quiz["R-" + id] && (READ[id].groups || []).some(g => g.type === t)) || Object.keys(READ).find(id => !S.quiz["R-" + id]); if (!GEMINI.key() && st) return renderReading(box, READ[st], st); return GEMINI.key() ? renderAiReading(box, t, wk.topic, 10 + a) : (st ? renderReading(box, READ[st], st) : r0(box, ctx)); }
+      if (k === "L") { const part = (s.L && s.L.part) || 1; const st = Object.keys(LISTEN).find(id => LISTEN[id].sec === part && !S.quiz["LS-" + id]); return st ? renderListening(box, st) : renderLGen(box, { part, topic: wk.topic }); }
+      if (k === "W") return renderWrite(box, { task: s.det.task, key: s.L && s.L.skill === "W1" ? wk.t1 : wk.t2, rewrite: true });
+      return r0(box, ctx);
+    };
+  });
+  return P;
+})(hocPlan);
+
+/* ---------- Bước đầu buổi: ôn lỗi buổi trước + trả bài nợ ---------- */
+function hocPrevStudyDay(d) { for (let x = addDays(d, -1), i = 0; i < 14; i++, x = addDays(x, -1)) { if (x < HOC.start) return null; const k = hocKind(x); if (k === "study" || k === "sat" || k === "mock") return x; } return null; }
+function hocOnItems(P, day) {
+  if (day.onItems) return day.onItems;
+  const h = H(), prev = hocPrevStudyDay(P.d);
+  const errs = (S.errors || []).filter(e => e && e.wr && e.rt && !(h.fix[e.id] >= 2) && e.d < P.d && (prev ? e.d >= prev : true)).slice(-10);
+  const older = (S.errors || []).filter(e => e && e.wr && e.rt && !(h.fix[e.id] >= 2) && prev && e.d < prev).slice(-3);
+  const rv = Object.keys(h.review || {}).slice(0, 4);
+  const debts = (h.debt || []).filter(x => !x.done && x.d < P.d).slice(0, 3).map(x => x.id);
+  day.onItems = { errs: errs.concat(older).map(e => e.id), rv, debts, prev }; save();
+  return day.onItems;
+}
+function hocOnStep(el, ctx) {
+  const P = ctx.P, day = ctx.day, h = H(), I = hocOnItems(P, day); day.on = day.on || { e: {}, r: {}, b: {} };
+  const errs = I.errs.map(id => (S.errors || []).find(e => e.id === id)).filter(Boolean);
+  if (!errs.length && !I.rv.length && !I.debts.length) { el.innerHTML = `<div class="note good">Buổi trước không có lỗi hay bài nợ cần ôn. Bấm Tiếp để vào bài mới.</div>`; return; }
+  el.innerHTML = `${errs.length ? `<h4>Lỗi buổi trước (${errs.length})</h4><p class="small muted">Viết lại cho đúng từng câu. Sai thì xem câu đúng rồi gõ lại cho tới khi đúng.</p>${errs.map(e => `<div class="hoc-q" data-e="${esc(e.id)}"><p class="small muted">${esc(e.sk || "")} · ${esc(fmtDM(e.d))}</p><p class="en"><span class="said">${esc(e.wr)}</span></p><div class="row hoc-vin"><input class="inp en" data-in placeholder="${/Reading|Listening/.test(e.sk || "") ? "Gõ đáp án đúng" : "Viết lại câu đúng"}" autocomplete="off"><button class="btn ghost sm" type="button" data-chk>Kiểm tra</button></div><div data-fb></div></div>`).join("")}` : ""}
+    ${I.rv.length ? `<h4>Bài chưa đạt ở kiểm tra cuối buổi (${I.rv.length})</h4><div data-rv></div>` : ""}
+    ${I.debts.length ? `<h4>Bài nợ (${I.debts.length})</h4><p class="small muted">Bài thật chưa đạt tối thiểu. Trả nợ: luyện nhanh 6 câu, đúng từ 5 câu.</p><div data-debt></div>` : ""}`;
+  errs.forEach(e => {
+    const box = $(`[data-e="${CSS.escape(e.id)}"]`, el), inp = $("[data-in]", box);
+    if (day.on.e[e.id]) { inp.value = e.rt; inp.disabled = true; $("[data-chk]", box).disabled = true; $("[data-fb]", box).innerHTML = `<div class="note good small">Đã sửa: <span class="better en">${esc(e.rt)}</span></div>`; return; }
+    let shown = false;
+    const go = () => {
+      const v = inp.value.trim(); if (!v) return;
+      const ok = norm(v) === norm(e.rt) || hocSim(norm(v), norm(e.rt)) > (shown ? .95 : .85);
+      hocTally("ERR", ok && !shown);
+      if (ok) { day.on.e[e.id] = 1; if (!shown) h.fix[e.id] = (h.fix[e.id] || 0) + 1; save(); inp.disabled = true; $("[data-chk]", box).disabled = true; $("[data-fb]", box).innerHTML = `<div class="note good small">Đúng.${e.why ? ` <span class="why">${esc(e.why)}</span>` : ""}</div>`; const nx = el.querySelector("[data-e] [data-in]:not([disabled])"); if (nx) nx.focus(); }
+      else { shown = true; $("[data-fb]", box).innerHTML = `<div class="note warn small">Câu đúng: <span class="better en">${esc(e.rt)}</span>${e.why ? `<span class="why">${esc(e.why)}</span>` : ""}<br>Gõ lại đúng câu này một lần cho nhớ.</div>`; inp.select(); }
+    };
+    $("[data-chk]", box).onclick = go; inp.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); go(); } };
+  });
+  const rvBox = $("[data-rv]", el);
+  if (rvBox) I.rv.forEach(k => {
+    const R = h.review[k]; const sec = document.createElement("div"); rvBox.appendChild(sec);
+    if (day.on.r[k] === 1 || !R) { day.on.r[k] = 1; sec.innerHTML = `<div class="note good small">Đã đạt: ${esc(R ? R.name : (h.mast[k] || {}).name || k)}</div>`; return; }
+    sec.innerHTML = `<p><b>${esc(R.name)}</b> <span class="small muted">· ${esc(R.can || "")}</span></p><div data-q></div>`;
+    const st = (day.on.r[k] && day.on.r[k].st) || {}; day.on.r[k] = { st };
+    const items = hocNormItems((R.items || []).map(x => ({ q: x.q, o: x.o, a: x.a, why: x.why || x.e })));
+    hocMCQ($("[data-q]", sec), items, st, { key: k, noSum: false, onChange: s2 => { if (s2.n >= items.length) { if (s2.ok >= items.length) { day.on.r[k] = 1; h.mast[k] = { d: P.d, can: R.can, name: R.name, n: 1, fixed: true }; delete h.review[k]; save(); } else if (!$("[data-again]", sec)) { sec.insertAdjacentHTML("beforeend", `<button class="btn ghost sm" type="button" data-again>Làm lại phần này</button>`); $("[data-again]", sec).onclick = () => { day.on.r[k] = { st: {} }; save(); HOCP.i = -1; renderHocPlayer($("#main")); }; } } } });
+  });
+  const dBox = $("[data-debt]", el);
+  if (dBox) I.debts.forEach(id => {
+    const D = (h.debt || []).find(x => x.id === id); const sec = document.createElement("div"); dBox.appendChild(sec);
+    if (!D || D.done) { day.on.b[id] = 1; sec.innerHTML = D ? `<div class="note good small">Đã trả: ${esc(D.name)}</div>` : ""; return; }
+    sec.innerHTML = `<p><b>${esc(D.name)}</b> <span class="small muted">· ${esc(D.why || "")}</span></p><div data-q></div>`;
+    const L = Object.assign({ skill: "R", t: "tfng" }, D.meta || { key: D.key, name: D.name, can: D.can }); L.key = (L.key || D.key) + ":no";
+    const sid = "debt:" + id; day.qz = day.qz || {};
+    hocQuick($("[data-q]", sec), Object.assign({}, ctx, { s: { id: sid } }), L, 6, { sid, fresh: false });
+    const chk = setInterval(() => { const x = day.qz[sid]; if (!document.body.contains(sec)) { clearInterval(chk); return; } if (x && x.total && x.n >= x.total && x.ok >= Math.ceil(x.total * .8)) { clearInterval(chk); D.done = true; D.paid = P.d; day.on.b[id] = 1; save(); } }, 800);
+  });
+}
+hocDetect = (orig => function (P, s, day) {
+  if ((s.det || {}).t === "onloi") {
+    const I = hocOnItems(P, day), on = day.on || { e: {}, r: {}, b: {} };
+    const e = I.errs.filter(id => (S.errors || []).some(x => x.id === id) && !on.e[id]).length, r = I.rv.filter(k => on.r[k] !== 1 && H().review[k]).length, b = I.debts.filter(id => !on.b[id] && ((H().debt || []).find(x => x.id === id) || {}).done !== true).length;
+    if (e || r || b) return { done: false, allowForce: false, msg: `Còn ${e ? e + " lỗi" : ""}${e && (r || b) ? ", " : ""}${r ? r + " bài chưa đạt" : ""}${r && b ? ", " : ""}${b ? b + " bài nợ" : ""} phải làm xong trước khi vào bài mới.` };
+    return { done: true };
+  }
+  return orig(P, s, day);
+})(hocDetect);
+hocWarm = (orig => function (el, ctx) { ctx.day.errs = []; orig(el, ctx); const g = $(".hoc-gap", el); if (g) g.remove(); })(hocWarm);
+hocPlan = (orig => function (d) {
+  const P = orig(d);
+  if ((P.kind === "study" || P.kind === "sat") && d > HOC.start) {
+    const i = P.steps.findIndex(s => s.id === "warm");
+    P.steps.splice(i + 1, 0, { id: "onloi", kind: "fix", min: 8, title: "Ôn lỗi buổi trước và trả bài nợ", why: "Lỗi cũ phải sửa xong rồi mới học bài mới, để không lặp lại.", how: "Viết lại đúng từng lỗi của buổi trước; làm lại phần chưa đạt; trả bài nợ (nếu có).", done: "Sửa hết lỗi, đạt hết phần chưa đạt và bài nợ.", det: { t: "onloi" }, render: (el, ctx) => hocOnStep(el, ctx) });
+    P.minutes = P.steps.reduce((a, s) => a + (s.min || 0), 0);
+  }
+  const w = P.steps.find(s => s.id === "warm"); if (w && w.title) { w.title = w.title.replace(", lỗi cũ", ""); w.how = (w.how || "").replace(/, viết lại 1–2 câu bạn từng sai/, ""); w.done = "Xong từ vựng, ngữ pháp và lý thuyết."; }
+  return P;
+})(hocPlan);
+
+/* ---------- Reading: câu sai tự vào sổ lỗi (để buổi sau ôn) ---------- */
+renderReading = (orig => function (el, R, key) {
+  orig(el, R, key);
+  const sb = $("[data-act=submit]", el); if (sb) sb.addEventListener("click", () => setTimeout(() => { const b = $("[data-rerr]", el); if (b) b.click(); }, 120));
+})(renderReading);
+
+/* ---------- Tổng kết: lỗi hôm nay, lần sau làm gì, ghi gì vào vở ---------- */
+hocWrap = (orig => function (el, ctx) {
+  orig(el, ctx);
+  const P = ctx.P, day = ctx.day, wrap = $(".hoc-wrap", el); if (!wrap) return;
+  const errs = (S.errors || []).filter(e => e.d === P.d), by = {};
+  errs.forEach(e => { (by[e.sk || "Khác"] = by[e.sk || "Khác"] || []).push(e); });
+  const nexts = [];
+  H().spk.filter(x => x.d === P.d && x.fb).slice(-2).forEach(x => (x.fb.next || []).forEach(n => nexts.push("Speaking: " + n)));
+  Object.values(localDocs()).filter(x => x && x.kind === "essay" && x.date === P.d && x.g && x.g.next).forEach(x => x.g.next.forEach(n => nexts.push("Writing: " + n)));
+  Object.values(day.note || {}).filter(Boolean).forEach(n => nexts.push(n));
+  const vo = [`${fmtDM(P.d)} · ${P.A ? P.A.name + " + " + P.B.name : P.title || ""}`].concat(errs.slice(0, 8).map(e => `${e.sk}: ${e.wr} → ${e.rt}${e.why ? " (" + e.why + ")" : ""}`)).concat(nexts.slice(0, 5).map(n => "Lần sau: " + n));
+  const sec = document.createElement("div");
+  sec.innerHTML = `<h4>Lỗi hôm nay (${errs.length})</h4>${errs.length ? Object.keys(by).map(k => `<p><b>${esc(k)}</b> (${by[k].length})</p><ul class="hoc-ol">${by[k].slice(0, 6).map(e => `<li class="en"><span class="said">${esc(e.wr)}</span> → <span class="better">${esc(e.rt)}</span>${e.why ? `<span class="why">${esc(e.why)}</span>` : ""}</li>`).join("")}</ul>`).join("") + `<p class="small"><b>Buổi sau mở đầu bằng việc viết lại đúng ${Math.min(errs.length, 10)} lỗi này</b> (bước “Ôn lỗi buổi trước”), rồi mới vào bài mới.</p>` : `<p class="small muted">Không có lỗi nào được ghi hôm nay.</p>`}
+    ${nexts.length ? `<h4>Lần sau làm gì</h4><ul class="hoc-ol">${nexts.slice(0, 6).map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+    <h4>Ghi vào vở hôm nay</h4><p class="small muted">Chép tay vào vở (hoặc bấm Chép rồi dán vào ghi chú).</p><pre class="hoc-vo">${esc(vo.join("\n"))}</pre><div class="row"><button class="btn ghost sm" type="button" data-copyvo>Chép</button></div>
+    <label class="lbl" for="hoc-lesson">Điều quan trọng nhất mình rút ra hôm nay (bắt buộc để kết thúc buổi)</label><textarea class="inp" id="hoc-lesson" rows="2" placeholder="Ví dụ: đọc kỹ từ chỉ mức độ (most, all) trước khi chọn TRUE/FALSE.">${esc(day.lesson || "")}</textarea>
+    ${hocWeekCardHTML(P.d)}`;
+  const fin = $("[data-fin]", wrap); (fin ? fin.parentNode : wrap).before(sec);
+  $("[data-copyvo]", sec).onclick = async () => { try { await navigator.clipboard.writeText(vo.join("\n")); toast("Đã chép."); } catch (e) { toast("Không chép được: chép tay nhé."); } };
+  const ta = $("#hoc-lesson", sec); ta.oninput = () => { day.lesson = ta.value; save(); };
+  if (fin) { const f0 = fin.onclick; fin.onclick = () => { if ((day.lesson || "").trim().length < 8) { ta.focus(); toast("Viết 1 điều bạn rút ra hôm nay đã."); return; } H().notes.push({ d: P.d, t: day.lesson.trim() }); f0(); }; }
+})(hocWrap);
+
+/* ---------- Tiến độ tuần: phải đạt từ 80% số bài ---------- */
+function hocWeekStat(d) {
+  const hw = hocWeek(d), mon = addDays(HOC.w0, (hw - 1) * 7), h = H(); let tot = 0, ok = 0;
+  for (let x = mon; x <= addDays(mon, 6) && x <= d; x = addDays(x, 1)) {
+    if (x < HOC.start || hocKind(x) !== "study") continue;
+    const P = hocPlan(x); [P.A, P.B].forEach(L => { if (!L) return; tot++; const m = h.mast[L.key]; if (m && m.d >= mon) ok++; });
+  }
+  return { hw, tot, ok, need: Math.ceil(tot * 0.8) };
+}
+function hocWeekCardHTML(d) {
+  const w = hocWeekStat(d); if (!w.tot) return "";
+  const pass = w.ok >= w.need;
+  return `<div class="note ${pass ? "good" : "warn"}"><b>Tuần ${w.hw}: ${w.ok}/${w.tot} bài đã đạt</b> (cần ít nhất ${w.need}, tức 80%). ${pass ? "Đang đạt yêu cầu tuần." : `Còn thiếu ${w.need - w.ok} bài: bài chưa đạt sẽ được làm lại ở bước “Ôn lỗi” buổi sau và thứ Bảy.`}</div>`;
+}
+renderHocHome = (orig => function (main) {
+  orig(main);
+  const d = UI.date || vnToday(); if (d < HOC.start) return;
+  const hero = $(".hoc-hero", main); if (!hero) return;
+  const debts = (H().debt || []).filter(x => !x.done).length, rv = Object.keys(H().review || {}).length;
+  hero.insertAdjacentHTML("beforeend", hocWeekCardHTML(d) + (debts || rv ? `<p class="small warnt">Đang nợ: ${debts ? debts + " bài thật chưa đạt" : ""}${debts && rv ? ", " : ""}${rv ? rv + " bài kiểm tra chưa đạt" : ""}. Buổi tới làm lại trước khi học bài mới.</p>` : ""));
+})(renderHocHome);
+VIEWS["hom-nay"] = renderHocHome;
+GUIDES.start.html = GUIDES.start.html.replace(/<h3>Ưu tiên của bạn<\/h3>/, `<h3>Phải đạt mới được qua</h3><ul>
+<li><b>Bài thật</b> (bài đọc, bài nghe, bài viết, thu âm Speaking) có điểm tối thiểu bằng mục tiêu tuần (tăng dần tới 7.0). Chưa đạt: làm bài khác cùng dạng, viết lại, hoặc thu lại. Thử 3 lần vẫn chưa đạt thì được đi tiếp, nhưng bài vào <b>Bài nợ</b>.</li>
+<li><b>Luyện nhanh</b> cần đúng từ 80%; <b>Kiểm tra cuối buổi</b> mỗi bài phải đúng hết (hoặc làm lại ngay cho đúng).</li>
+<li><b>Đầu mỗi buổi</b>: viết lại đúng các lỗi của buổi trước, làm lại bài chưa đạt, trả bài nợ, rồi mới vào bài mới.</li>
+<li><b>Mỗi tuần</b> phải đạt từ 80% số bài. Không bỏ qua bước nào được (chỉ khi Gemini hết lượt mới tạm cho qua, và bài đó vào Bài nợ).</li>
+<li><b>Cuối buổi</b>: xem lỗi hôm nay, lần sau làm gì, chép phần “Ghi vào vở hôm nay”, và tự viết 1 điều rút ra mới kết thúc được buổi.</li></ul><h3>Ưu tiên của bạn</h3>`);
+(function () {
+  const css = document.createElement("style");
+  css.textContent = `.hoc-dot.lock{opacity:.45;cursor:not-allowed}.hoc-vo{white-space:pre-wrap;background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;font:13px/1.5 var(--f-body);max-height:260px;overflow:auto}`;
+  document.head.appendChild(css);
+})();
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
