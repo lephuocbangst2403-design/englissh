@@ -572,7 +572,12 @@ ins.rwadd { text-decoration: underline; text-decoration-color: var(--accent); te
   const err = (code, message, status) => { const e = new Error(message || code); e.code = code; e.status = status; return e; };
   function parseErr(status, body) {
     let m = ""; try { m = (JSON.parse(body).error || {}).message || ""; } catch (e) { m = String(body || "").slice(0, 300); }
-    if (status === 429) return err("rate_limited", m, status);
+    if (status === 429) {
+      const e = err("rate_limited", m, status); let ids = "", delay = 0, zero = /limit:\s*0\b/.test(m);
+      try { const det = (JSON.parse(body).error || {}).details || []; det.forEach(x => { (x.violations || []).forEach(v => { ids += " " + (v.quotaId || "") + " " + (v.quotaMetric || ""); if (String(v.quotaValue) === "0") zero = true; }); if (x.retryDelay) delay = parseFloat(x.retryDelay) * 1000; }); } catch (x) { }
+      if (!delay) { const r = m.match(/retry in ([\d.]+)\s*s/i); if (r) delay = parseFloat(r[1]) * 1000; }
+      e.kind = zero ? "none" : /PerDay|per_day|PerDayPer/i.test(ids + " " + m) ? "day" : "minute"; e.retry = delay || 30000; return e;
+    }
     if (status === 401 || (status === 400 || status === 403) && /api key|API_KEY|permission/i.test(m)) return err("bad_key", m, status);
     if (status === 404 || status === 400 && /model/i.test(m)) return err("bad_model", m, status);
     if (status === 413 || status === 400 && /too large|exceeds|token/i.test(m)) return err("prompt_too_large", m, status);
@@ -592,7 +597,7 @@ ins.rwadd { text-decoration: underline; text-decoration-color: var(--accent); te
   async function candidates(tier) {
     const main = get("model", ""), all = get("models", null);
     let list = all && all.length ? all : null;
-    if (!list) { list = (await listModels()).slice(0, 6); set("models", list); }
+    if (!list || !get("models_v2", 0)) { list = (await listModels()).slice(0, 12); set("models", list); set("models_v2", 1); }
     const lite = list.filter(n => /lite/.test(n)), full = list.filter(n => !/lite/.test(n));
     const order = tier === "quick" ? lite.concat(full) : full.concat(lite);
     return main && order.includes(main) && tier !== "quick" ? [main].concat(order.filter(n => n !== main)) : order;
@@ -606,6 +611,23 @@ ins.rwadd { text-decoration: underline; text-decoration-color: var(--accent); te
     return undefined;
   }
   const CACHE = new Map();
+  /* Lượt miễn phí tính riêng cho từng mô hình: mô hình nào hết lượt thì tạm bỏ qua, dùng mô hình khác. */
+  function msToPTMidnight() {
+    try { const p = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date()).forEach(x => p[x.type] = +x.value); return (((24 - (p.hour % 24)) * 3600) - p.minute * 60 - p.second) * 1000 + 60000; } catch (e) { return 6 * 3600e3; }
+  }
+  const blocks = () => { const b = get("block", {}), now = Date.now(); Object.keys(b).forEach(m => { if (!b[m] || b[m].until <= now) delete b[m]; }); return b; };
+  function block(m, kind, ms) { const b = blocks(); b[m] = { kind, until: Date.now() + ms }; set("block", b); }
+  let active = 0, lastStart = 0, slowUntil = 0; const waitq = [];
+  function pump() {
+    if (!waitq.length || active >= 2) return;
+    const fg = waitq.findIndex(w => !w.bg), i = fg >= 0 ? fg : (active === 0 ? 0 : -1); if (i < 0) return;
+    const gap = Date.now() < slowUntil ? 5000 : 2000, wait = lastStart + gap - Date.now();
+    if (wait > 0) { clearTimeout(pump.t); pump.t = setTimeout(pump, wait); return; }
+    const w = waitq.splice(i, 1)[0]; active++; lastStart = Date.now(); w.go(); pump();
+  }
+  const slot = bg => new Promise(go => { waitq.push({ bg, go }); pump(); });
+  const release = () => { active = Math.max(0, active - 1); pump(); };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   async function call(input, opts, json) {
     opts = opts || {};
     const k = get("key", "");
@@ -635,12 +657,28 @@ ins.rwadd { text-decoration: underline; text-decoration-color: var(--accent); te
     let models; try { models = await candidates(opts.modelTier); } catch (e) { throw e.code ? e : err("network", "Không kết nối được tới Google."); }
     if (!models.length) throw err("bad_key", "Khóa này chưa dùng được mô hình Gemini nào.");
     let last = null;
-    for (const m of models.slice(0, 4)) {
+    if (opts.bg) { const b = blocks(), free = models.filter(m => !b[m]).length; if (free <= 1) throw err("skipped_bg", "Để dành lượt cho việc bạn đang làm."); }
+    let netFails = 0;
+    for (let pass = 0; pass < 3; pass++) {
+    const b = blocks(), open = models.filter(m => !b[m]);
+    if (!open.length) {
+      const mins = models.map(m => b[m]).filter(x => x && x.kind === "minute").map(x => x.until - Date.now());
+      if (mins.length && Math.min(...mins) < 70000 && pass < 2) { const w = Math.max(1000, Math.min(...mins)); if (opts.onWait) try { opts.onWait(Math.ceil(w / 1000)); } catch (e) { } await sleep(w); continue; }
+      const reset = Date.now() + msToPTMidnight(), e = err("quota_day", "Hết lượt Gemini miễn phí của hôm nay."); e.reset = reset; throw e;
+    }
+    for (const m of open) {
+      await slot(!!opts.bg);
       let r, t;
       const send = noThink => fetch(`${API}/models/${encodeURIComponent(m)}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": k }, body: bodyFor(m, noThink), signal: opts.signal });
       try { r = await send(false); t = await r.text(); if (r.status === 400 && /thinking/i.test(t)) { r = await send(true); t = await r.text(); } }
-      catch (e) { if (e && e.name === "AbortError") throw e; last = err("network", "Không kết nối được tới Google. Kiểm tra mạng rồi thử lại."); continue; }
-      if (!r.ok) { last = parseErr(r.status, t); if (last.code === "bad_key") throw last; if (last.code === "bad_model" && get("model", "") === m) set("model", ""); continue; }
+      catch (e) { release(); if (e && e.name === "AbortError") throw e; last = err("network", "Không kết nối được tới Google. Kiểm tra mạng rồi thử lại."); if (++netFails >= 2) break; continue; }
+      release();
+      if (!r.ok) {
+        last = parseErr(r.status, t); if (last.code === "bad_key") throw last; if (last.code === "bad_model" && get("model", "") === m) set("model", "");
+        if (last.code === "rate_limited") { if (last.kind === "day") block(m, "day", msToPTMidnight()); else if (last.kind === "none") block(m, "none", 3 * 86400e3); else { block(m, "minute", Math.min(65000, last.retry + 1000)); slowUntil = Date.now() + 300000; } }
+        if (last.code === "bad_model") block(m, "none", 86400e3);
+        continue;
+      }
       const j = JSON.parse(t), c = (j.candidates || [])[0];
       if (!c) { last = err("refused", (j.promptFeedback && j.promptFeedback.blockReason) || "Không có câu trả lời."); continue; }
       if (c.finishReason === "SAFETY" || c.finishReason === "PROHIBITED_CONTENT") throw err("refused", "AI từ chối xử lý nội dung này.");
@@ -652,6 +690,8 @@ ins.rwadd { text-decoration: underline; text-decoration-color: var(--accent); te
       if (opts.onText) opts.onText({ text, delta: text });
       return v;
     }
+    if (last && last.code !== "rate_limited") break;
+    }
     throw last || err("empty", "AI chưa trả lời. Thử lại.");
   }
   const sample = (input, opts) => call(input, opts, false);
@@ -659,7 +699,8 @@ ins.rwadd { text-decoration: underline; text-decoration-color: var(--accent); te
   sample.limits = async () => ({ images: { maxCount: 8, maxBytes: 7000000 } });
   window.GEMINI = {
     key: () => get("key", ""), setKey: k => { set("key", k); set("model", ""); set("models", null); },
-    model: () => get("model", ""), resetModel: () => { set("model", ""); set("models", null); },
+    model: () => get("model", ""), resetModel: () => { set("model", ""); set("models", null); set("block", {}); },
+    status: () => { const b = blocks(), list = get("models", []) || []; return { models: list, blocked: b, free: list.filter(m => !b[m]), reset: Date.now() + msToPTMidnight() }; },
     listModels, call, parseJSON, b64
   };
   window.claude = { use: async name => name === "sample" ? sample : null };
@@ -12820,14 +12861,14 @@ function hocStaticQuick(L) {
   if (L.g && QUIZ[L.g]) items = QUIZ[L.g].items.slice(0, 8);
   return hocNormItems(items.map(x => ({ q: x.q, o: x.o, a: x.a, why: x.e || x.why })));
 }
-async function hocQuickItems(L, n, cacheId, topic) {
+async function hocQuickItems(L, n, cacheId, topic, qo = {}) {
   let D = null;
   if (cacheId) { try { D = await getDoc(cacheId); } catch (e) { } if (D && D.items && D.items.length) return D; }
   let err = null;
   if (GEMINI.key()) {
     for (let k = 0; k < 2; k++) {
       try {
-        const j = await SAMPLE.json(hocQuickPrompt(L, n, topic), { cache: false });
+        const j = await SAMPLE.json(hocQuickPrompt(L, n, topic), { cache: false, bg: !!qo.bg });
         let items = hocNormItems(j && j.items ? j.items : j);
         if (L.skill === "L") items = items.filter(x => x.say);
         if (items.length >= Math.min(5, n)) { D = { kind: "hocq", items }; if (cacheId) putDoc(cacheId, D); return D; }
@@ -14921,7 +14962,7 @@ const HOC_PF = new Set();
 async function hocPrefetch(d) {
   if (!GEMINI.key() || HOC_PF.has(d)) return; HOC_PF.add(d);
   const P = hocPlan(d), jobs = [];
-  P.steps.forEach(s => { if (s.qn && s.L && !s.L.g) jobs.push(async () => { const id = `hocq-${d}-${s.L.key}`; let D = null; try { D = await getDoc(id); } catch (e) { } if (D && D.items && D.items.length) return; await hocQuickItems(s.L, s.qn + 6, id, P.wk.topic); }); });
+  P.steps.forEach(s => { if (s.qn && s.L && !s.L.g) jobs.push(async () => { const id = `hocq-${d}-${s.L.key}`; let D = null; try { D = await getDoc(id); } catch (e) { } if (D && D.items && D.items.length) return; await hocQuickItems(s.L, s.qn + 6, id, P.wk.topic, { bg: true }); }); });
   for (const j of jobs) { try { await j(); } catch (e) { } await new Promise(r => setTimeout(r, 4000)); }
 }
 renderHocPlayer = (orig => function (main) { orig(main); try { const d = hocDate(); if (d >= HOC.start) setTimeout(() => hocPrefetch(d), 1500); } catch (e) { } })(renderHocPlayer);
@@ -15453,13 +15494,13 @@ function hocChunks(s) { const toks = hocShowTok(s), out = []; let cur = []; toks
 const hocSkel = s => hocShowTok(s).map(t => t.replace(/[A-Za-z0-9]/g, (c, k) => k === 0 || !/[A-Za-z0-9]/.test(t[k - 1] || "") ? c : "_")).join(" ");
 
 const HOC_DICT_GEN = {};
-async function hocDictItems(id, n, topic) {
+async function hocDictItems(id, n, topic, bg) {
   try { const c = await getDoc(id); if (c && c.items && c.items.length) return c.items; } catch (e) { }
   if (!GEMINI.key()) return null;
   if (HOC_DICT_GEN[id]) return HOC_DICT_GEN[id];
   return HOC_DICT_GEN[id] = (async () => {
     try {
-      const j = await SAMPLE.json(hocDictPrompt(n, topic), { cache: false, modelTier: "quick" }); const arr = (j && j.items) || [];
+      const j = await SAMPLE.json(hocDictPrompt(n, topic), { cache: false, modelTier: "quick", bg: !!bg }); const arr = (j && j.items) || [];
       const items = arr.filter(x => x && x.s && hocShowTok(x.s).length >= 5 && hocShowTok(x.s).length <= 20).slice(0, n).map(x => ({ s: String(x.s).trim(), lv: HOC_CEFR.includes(String(x.lv)) ? String(x.lv) : "", vi: String(x.vi || ""), keys: Array.isArray(x.keys) ? x.keys.map(String) : [], words: Array.isArray(x.words) ? x.words.filter(w => w && w.en).slice(0, 6) : [] }));
       if (items.length >= 3) { putDoc(id, { kind: "hocdict", items }); return items; } return null;
     } finally { delete HOC_DICT_GEN[id]; }
@@ -15584,13 +15625,13 @@ async function hocEndless(el, P) {
   if (!pool.length) { el.innerHTML = `<p>Chưa có bài nào để luyện liên tục.</p>`; return; }
   const day = hocDay(vnToday()); day.qz = day.qz || {};
   let k = 0, next = null, sets = 0;
-  const gen = L => hocQuickItems(L, 10, null, P.wk.topic);
+  const gen = (L, bg) => hocQuickItems(L, 10, null, P.wk.topic, { bg });
   const run = async () => {
     const L = pool[k % pool.length];
     el.innerHTML = `${hocGoalHTML(vnToday())}<p class="small muted">Bộ ${sets + 1} · ${esc(L.name)}${hocWeakLessons().some(x => x.key === L.key) ? " · dạng bạn còn yếu" : " · bài hôm nay"}. Làm xong bộ này sẽ có bộ tiếp theo ngay, không giới hạn.</p><div data-run>${thinkingHTML("Đang soạn 10 câu…")}</div>`;
     const D = await (next && next.k === k ? next.p : gen(L));
     if (!document.body.contains(el)) return;
-    const k2 = k + 1; next = { k: k2, p: gen(pool[k2 % pool.length]) };
+    const k2 = k + 1; next = { k: k2, p: gen(pool[k2 % pool.length], true).then(D => D.fallback && GEMINI.key() ? gen(pool[k2 % pool.length]) : D) };
     const box = $("[data-run]", el), sid = "run" + Date.now(), st = day.qz[sid] = {};
     box.innerHTML = `${D.fallback ? `<p class="small muted">${GEMINI.key() ? "AI chưa soạn được, tạm dùng câu có sẵn." : "Đang dùng câu có sẵn. Kết nối Gemini để có câu mới không giới hạn."}</p>` : ""}<div data-mcq></div><div data-nx></div>`;
     hocMCQ($("[data-mcq]", box), D.items.slice(0, 10), st, { key: L.key, meta: hocLessonMeta(L), onChange: s => { if (s.n >= s.total && !$("[data-go2]", box)) { $("[data-nx]", box).innerHTML = `<div class="row wrap"><button class="btn primary" type="button" data-go2>Bộ tiếp theo ›</button><span class="small muted">${hocGoalHTML(vnToday()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}</span></div>`; $("[data-go2]", box).onclick = () => { sets++; k = k2; run(); el.scrollIntoView({ block: "start" }); }; } } });
@@ -15647,7 +15688,7 @@ function hocHWPrompt(L, n, topic, avoid, words) {
   return p;
 }
 const HOC_HW_GEN = {};
-async function hocHWItems(d, part, onWait) {
+async function hocHWItems(d, part, onWait, bg) {
   const L = part.L, id = `hw2-${d}-${L.key}-${hocHWRound(d, part.id)}`;
   try { const c = await getDoc(id); if (c && c.items && c.items.length >= 8) return c.items; } catch (e) { }
   if (L.g && QUIZ[L.g]) return hocNormItems(shuffle(QUIZ[L.g].items.slice()).slice(0, 12).map(x => ({ q: x.q, o: x.o, a: x.a, why: x.e })));
@@ -15659,12 +15700,12 @@ async function hocHWItems(d, part, onWait) {
       let err = null;
       for (let k = 0; k < 4; k++) {
         try {
-          const j = await SAMPLE.json(hocHWPrompt(L, 12, P.wk.topic, avoid, words), { cache: false });
+          const j = await SAMPLE.json(hocHWPrompt(L, 12, P.wk.topic, avoid, words), { cache: false, bg: !!bg, onWait: s => onWait && onWait(k, s) });
           let items = hocNormItems(j && j.items ? j.items : j); if (L.skill === "L") items = items.filter(x => x.say);
           const seen = new Set(avoid.map(q => norm(q).slice(0, 60))); items = items.filter(x => !seen.has(norm(x.q).slice(0, 60)));
           if (items.length >= 8) { items = items.slice(0, 12); putDoc(id, { kind: "hocq", items }); return items; }
           err = { code: "invalid_json" };
-        } catch (e) { err = e; if (e && e.code === "rate_limited") { if (onWait) onWait(k); await new Promise(r => setTimeout(r, 20000)); } else if (e && e.code && e.code !== "invalid_json") break; }
+        } catch (e) { err = e; if (e && e.code === "rate_limited" && !bg) { if (onWait) onWait(k, 20); await new Promise(r => setTimeout(r, 20000)); } else if (e && e.code && e.code !== "invalid_json") break; }
       }
       throw err || { code: "invalid_json" };
     } finally { delete HOC_HW_GEN[id]; }
@@ -15676,8 +15717,8 @@ async function hocHWPrefetch(d) {
   const { parts } = hocHWParts(d);
   for (const p of parts) {
     try {
-      if (p.kind === "q") await hocHWItems(d, p);
-      if (p.kind === "dict") await hocDictItems(`hwdict-${d}-${hocHWRound(d, "dict")}`, 6, hocPlan(d).wk.topic);
+      if (p.kind === "q") await hocHWItems(d, p, null, true);
+      if (p.kind === "dict") await hocDictItems(`hwdict-${d}-${hocHWRound(d, "dict")}`, 6, hocPlan(d).wk.topic, true);
     } catch (e) { }
   }
 }
@@ -15784,7 +15825,7 @@ async function hocHWPart(el, d, part) {
     el.innerHTML = thinkingHTML(GEMINI.key() ? "Đang soạn 12 câu mới cho bài này…" : "Cần kết nối Gemini để soạn câu mới.");
     if (!GEMINI.key() && !(part.L.g && QUIZ[part.L.g])) { hocKeyCard(el, () => hocHWPart(el, d, part)); return; }
     let items;
-    try { items = await hocHWItems(d, part, k => { if (document.body.contains(el)) el.innerHTML = thinkingHTML(`Gemini đang hết lượt tạm thời, tự thử lại sau 20 giây (lần ${k + 1}/4)…`); }); }
+    try { items = await hocHWItems(d, part, (k, s) => { if (document.body.contains(el)) el.innerHTML = thinkingHTML(`Gemini đang hết lượt theo phút, tự thử lại sau ${s || 20} giây…`); }); }
     catch (e) { if (!document.body.contains(el)) return; el.innerHTML = `<p class="badt small">Chưa soạn được câu (${esc(aiError(e))}).</p><button class="btn primary sm" type="button" data-re>Thử lại</button>`; $("[data-re]", el).onclick = () => hocHWPart(el, d, part); return; }
     if (!document.body.contains(el)) return;
     const st = R.st[part.id] = R.st[part.id] || {};
@@ -15934,6 +15975,24 @@ hocDetect = (orig => function (P, s, day) {
   css.textContent = `.hoc-dgoal{margin:10px 0}.hoc-dgoal .row{justify-content:space-between;gap:10px;flex-wrap:wrap}.hoc-dgoal .hoc-track{margin-top:6px}.hoc-hwp>.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.hoc-hwp h3{margin:0}.hoc-subbar{margin-top:12px;gap:10px;align-items:center}.hoc-tq .hoc-gs{margin-top:4px}.hoc-hwp>[data-body]{margin-top:8px}`;
   document.head.appendChild(css);
 })();
+
+/* Báo rõ loại giới hạn và giờ có lượt mới */
+function hocResetVN(ts) { try { return new Date(ts).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }); } catch (e) { return "chiều mai"; } }
+aiError = (orig => function (e) {
+  const c = e && e.code;
+  if (c === "quota_day") return `Hết lượt Gemini miễn phí của hôm nay (trang đã thử hết các mô hình). Lượt mới có lúc ${hocResetVN(e.reset)} (giờ Việt Nam). Trong lúc chờ, làm các phần không cần AI: nhớ lại từ, sửa lỗi, thẻ ôn, bài đọc và bài nghe có sẵn.`;
+  if (c === "rate_limited") return "Gemini đang quá tải theo phút. Đợi khoảng 1 phút rồi bấm lại (trang đã tự thử lại).";
+  if (c === "skipped_bg") return "Đang để dành lượt Gemini cho việc bạn đang làm.";
+  return orig(e);
+})(aiError);
+renderHocSettings = (orig => function (main) {
+  orig(main);
+  if (!GEMINI.key()) return;
+  const st = GEMINI.status(), n = st.models.length, f = st.free.length, day = Object.values(st.blocked).filter(x => x.kind === "day").length;
+  const card = $("section.sheetcard", main); if (!card) return;
+  card.insertAdjacentHTML("beforeend", `<p class="small">Lượt miễn phí tính riêng cho từng mô hình Gemini. Hôm nay còn <b>${f}/${n}</b> mô hình chưa hết lượt${day ? ` (${day} mô hình hết lượt ngày, có lại lúc ${hocResetVN(st.reset)} giờ Việt Nam)` : ""}. Trang tự chuyển sang mô hình còn lượt.</p>`);
+})(renderHocSettings);
+VIEWS["cai-dat"] = renderHocSettings;
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
