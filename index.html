@@ -617,17 +617,28 @@ ins.rwadd { text-decoration: underline; text-decoration-color: var(--accent); te
       for (const im of opts.images.slice(0, 10)) last.parts.unshift({ inlineData: { mimeType: (im.type || "image/jpeg").split(";")[0], data: await b64(im) } });
     }
     if (opts.audio && contents.length) contents[contents.length - 1].parts.unshift({ inlineData: { mimeType: opts.audio.mimeType, data: opts.audio.data } });
-    const gen = { temperature: json ? 0.4 : 0.7, maxOutputTokens: 32768 };
+    const gen = { maxOutputTokens: 32768 };
     if (json) gen.responseMimeType = "application/json";
     const body = JSON.stringify({ contents, generationConfig: gen });
     const ck = opts.cache !== false && !opts.images && !opts.audio ? (json ? "J" : "T") + body : null;
+    /* Mức suy nghĩ: ít suy nghĩ = trả lời nhanh hơn nhiều. Chấm bài viết cần kỹ hơn. */
+    const firstText = (contents[contents.length - 1].parts.find(p => p.text) || {}).text || "";
+    const think = opts.think || (opts.modelTier === "quick" ? "minimal" : /IELTS Writing examiner/.test(firstText) ? "medium" : "low");
+    const bodyFor = (m, noThink) => {
+      const g = Object.assign({}, gen), v = parseFloat((m.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+      if (!noThink && v >= 3) g.thinkingConfig = { thinkingLevel: /pro/.test(m) && think === "minimal" ? "low" : think };
+      else if (!noThink && v >= 2.5 && v < 3) g.thinkingConfig = { thinkingBudget: think === "minimal" ? (/pro/.test(m) ? 128 : 0) : think === "low" ? 1024 : think === "medium" ? 4096 : 8192 };
+      if (v < 3) g.temperature = json ? 0.4 : 0.7;
+      return JSON.stringify({ contents, generationConfig: g });
+    };
     if (ck && CACHE.has(ck)) { const c = CACHE.get(ck); if (Date.now() - c.t < 300000) { if (opts.onText) opts.onText({ text: c.v.text, delta: c.v.text }); return c.v; } }
     let models; try { models = await candidates(opts.modelTier); } catch (e) { throw e.code ? e : err("network", "Không kết nối được tới Google."); }
     if (!models.length) throw err("bad_key", "Khóa này chưa dùng được mô hình Gemini nào.");
     let last = null;
     for (const m of models.slice(0, 4)) {
       let r, t;
-      try { r = await fetch(`${API}/models/${encodeURIComponent(m)}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": k }, body, signal: opts.signal }); t = await r.text(); }
+      const send = noThink => fetch(`${API}/models/${encodeURIComponent(m)}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": k }, body: bodyFor(m, noThink), signal: opts.signal });
+      try { r = await send(false); t = await r.text(); if (r.status === 400 && /thinking/i.test(t)) { r = await send(true); t = await r.text(); } }
       catch (e) { if (e && e.name === "AbortError") throw e; last = err("network", "Không kết nối được tới Google. Kiểm tra mạng rồi thử lại."); continue; }
       if (!r.ok) { last = parseErr(r.status, t); if (last.code === "bad_key") throw last; if (last.code === "bad_model" && get("model", "") === m) set("model", ""); continue; }
       const j = JSON.parse(t), c = (j.candidates || [])[0];
@@ -12302,14 +12313,9 @@ Reply with ONLY a JSON object (Vietnamese where it says Vietnamese, English else
 "band":{"fc":0,"lr":0,"gra":0,"p":0,"overall":0},
 "relevance":{"on_topic":true,"note":"Vietnamese: if I drifted away from the question (answered a different question, talked about something unrelated, or skipped a Part 2 bullet point), say exactly which part; otherwise empty","fix":"if off topic: my answer rewritten so it answers THIS question directly, keeping my usable ideas; otherwise empty"},
 "pron_summary":"Vietnamese, 2–3 sentences: the overall picture of my pronunciation in THIS recording (which sounds I drop or change, word stress, linking, how easy I am to understand)",
-"model":"a natural band-7 spoken answer to the same question that keeps my ideas where possible (Part 1: 3–4 sentences; Part 2: about 200 words; Part 3: 5–6 sentences)",
-"vocab":[{"en":"band-7 word or collocation I could have used here","vi":"nghĩa tiếng Việt","instead":"the simpler word I actually used, or empty","ex":"one of my sentences rewritten with it"}],
-"phrases":[{"en":"natural spoken phrase useful for this kind of question","vi":"Vietnamese: when to use it"}],
-"how":["Vietnamese: step 1 of how to answer this question better next time","Vietnamese: step 2","Vietnamese: step 3"],
-"band_up":{"fc":"Vietnamese: one concrete thing to do to get +0.5 in Fluency","lr":"Vietnamese: … Lexical Resource","gra":"Vietnamese: … Grammar","p":"Vietnamese: … Pronunciation"},
 "next":["Vietnamese: first thing to focus on next time","Vietnamese: second"],
 "compare":"${prev ? "Vietnamese comparison with my previous try" : ""}"}
-Rules: at most 6 "pron" items, only problems you really heard ([] if none); at most 5 "errors", most important first; 5–6 "vocab" items and 3–4 "phrases" that fit THIS question; honest half bands. If the audio has no speech or is too unclear, reply {"error":"Vietnamese explanation"}.`;
+Rules: at most 6 "pron" items, only problems you really heard ([] if none); at most 5 "errors", most important first; honest half bands. Keep every text field short so the reply is fast. If the audio has no speech or is too unclear, reply {"error":"Vietnamese explanation"}.`;
 }
 function hocRec(el, opt) {
   const part = opt.part, set = SP[opt.set] || SP[1], ctx = opt.ctx;
@@ -12359,7 +12365,7 @@ function hocRec(el, opt) {
     let audio; try { const w = await hocToWav(lastBlob); audio = { mimeType: "audio/wav", data: await GEMINI.b64(w.blob) }; } catch (e) { audio = { mimeType: (lastBlob.type || "audio/webm").split(";")[0], data: await GEMINI.b64(lastBlob) }; }
     const prevs = H().spk.filter(x => x.q === q && x.fb && x.fb.transcript), pv = prevs[prevs.length - 1];
     try {
-      const r = await GEMINI.call(hocRecPrompt(part, q, part === 2 ? set.cue : null, lastSecs, pv ? { transcript: pv.fb.transcript, overall: fmtBand((pv.fb.band || {}).overall) } : null), { audio, cache: false }, true);
+      const r = await GEMINI.call(hocRecPrompt(part, q, part === 2 ? set.cue : null, lastSecs, pv ? { transcript: pv.fb.transcript, overall: fmtBand((pv.fb.band || {}).overall) } : null), { audio, cache: false, think: "low" }, true);
       const f = GEMINI.parseJSON(r.text);
       if (!f) throw { code: "invalid_json" };
       if (f.error) { fail(f.error); return; }
@@ -12388,12 +12394,13 @@ function hocRec(el, opt) {
       <h4>Lỗi trong câu của bạn</h4>${(f.errors || []).length ? `<ul class="hoc-ol">${f.errors.map(e => `<li class="en"><span class="said">${esc(e.said)}</span><br><span class="better">${esc(e.better)}</span><span class="why">${esc(e.why || "")}</span></li>`).join("")}</ul><p class="small muted">Các câu này đã tự vào sổ lỗi; chúng sẽ quay lại ở phần Khởi động.</p>` : `<p class="small muted">Không có lỗi lớn.</p>`}
       <h4>Bài của bạn, nâng một bậc</h4><p class="en">${esc(f.upgraded || "")}</p><div class="row"><button class="btn ghost sm" type="button" data-say="${esc(f.upgraded || "")}">Nghe bản nâng cấp</button></div>
       ${f.structure ? `<p class="small"><b>Cấu trúc:</b> ${esc(f.structure)}</p>` : ""}
-      ${hocSpkExtraHTML(f)}
+      ${f.model ? hocSpkExtraHTML(f) : `<div data-xtra>${thinkingHTML("Đang soạn câu mẫu band 7, từ vựng và cách nói tốt hơn (đọc phần trên trong lúc chờ)…")}</div>`}
       <details class="rg"><summary>Bạn đã nói (chép lại từng chữ)</summary><p class="en tr">${tr}</p></details>
       ${(f.next || []).length ? `<h4>Lần thu sau chú ý</h4><ul class="hoc-ol">${f.next.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       <p class="small"><b>Thu lại câu này</b> (bấm Thu ở trên) để AI so với lần vừa rồi.</p></div>`;
     $$("[data-say]", el).forEach(x => x.onclick = () => hocSay(x.dataset.say));
     hocAddWire($e("[data-fb]"));
+    if (!f.model) hocSpkExtras($e("[data-xtra]"), f, q, part, part === 2 ? set.cue : null);
     $$("[data-seek]", el).forEach(x => x.onclick = () => { const p = $e("[data-player]"); p.currentTime = Math.max(0, +x.dataset.seek - 1); p.play().catch(() => { }); });
   };
   $e("[data-rec]").onclick = () => recording ? stop() : start();
@@ -12837,7 +12844,7 @@ async function hocQuick(el, ctx, L, n, opt = {}) {
 
 /* ---------- Chèn bước Luyện nhanh vào từng bài, chia lại thời gian (tổng vẫn 2 tiếng) ---------- */
 function hocQuickStep(L, n, min) {
-  return { id: "quick", kind: "quiz", min, title: `Luyện nhanh ${n} câu`, why: "Làm nhiều câu ngắn để cách làm vừa học thành phản xạ, trước khi vào bài thật.", how: L.skill === "L" ? "Bấm ▶ Nghe, nghe rồi chọn đáp án. Mỗi câu có giải thích và lời đọc ngay sau khi chọn." : "Trả lời từng câu, đọc giải thích ngay sau mỗi câu, nhất là câu sai.", done: `Trả lời đủ ${n} câu (đạt khi đúng từ 80%).`, det: { t: "quick" }, render: (el, ctx) => hocQuick(el, ctx, L, n) };
+  return { id: "quick", kind: "quiz", qn: n, min, title: `Luyện nhanh ${n} câu`, why: "Làm nhiều câu ngắn để cách làm vừa học thành phản xạ, trước khi vào bài thật.", how: L.skill === "L" ? "Bấm ▶ Nghe, nghe rồi chọn đáp án. Mỗi câu có giải thích và lời đọc ngay sau khi chọn." : "Trả lời từng câu, đọc giải thích ngay sau mỗi câu, nhất là câu sai.", done: `Trả lời đủ ${n} câu (đạt khi đúng từ 80%).`, det: { t: "quick" }, render: (el, ctx) => hocQuick(el, ctx, L, n) };
 }
 function hocTune(L, n, mins) {
   if (n) { const i = L.steps.findIndex(s => s.id === "learn"); L.steps.splice(i + 1, 0, hocQuickStep(L, n, mins.quick)); }
@@ -14871,6 +14878,48 @@ gradeV2HTML = (orig => function (g, text, task) {
   else if (r && r.on_topic) top = `<p class="small okt">✓ Đúng đề: bài trả lời đúng câu hỏi.</p>`;
   return top + orig(g, text, task);
 })(gradeV2HTML);
+
+/* ---------- Speaking: phần câu mẫu, từ vựng… soạn riêng sau khi có nhận xét chính (cho nhanh) ---------- */
+async function hocSpkExtras(box, f, q, part, cue) {
+  if (!box) return;
+  try {
+    const j = await SAMPLE.json(`IELTS Speaking Part ${part} question: "${q}"${cue ? ` You should say: ${cue.points.join("; ")}.` : ""}
+A Vietnamese learner (about band ${fmtBand((f.band || {}).overall) || spkLevelNowSafe()}, target 7.0) answered (transcript): "${f.transcript || ""}"
+Examiner notes: ${(f.errors || []).map(e => e.said + " → " + e.better).join("; ")}${f.relevance && f.relevance.on_topic === false ? ` · The answer was OFF TOPIC: ${f.relevance.note || ""}` : ""}
+Help them improve. Reply with ONLY JSON:
+{"model":"a natural band-7 spoken answer to the same question that keeps their ideas where possible (Part 1: 3–4 sentences; Part 2: about 200 words; Part 3: 5–6 sentences)",
+"vocab":[{"en":"band-7 word or collocation they could have used","vi":"nghĩa tiếng Việt","instead":"the simpler word they used, or empty","ex":"one of their sentences rewritten with it"}],
+"phrases":[{"en":"natural spoken phrase useful for this kind of question","vi":"Vietnamese: when to use it"}],
+"how":["Vietnamese: step 1 of how to answer this question better next time","step 2","step 3"],
+"band_up":{"fc":"Vietnamese: one concrete thing to get +0.5 in Fluency","lr":"… Lexical Resource","gra":"… Grammar","p":"… Pronunciation"}}
+Give 5–6 "vocab" and 3–4 "phrases" that fit THIS question.`, { cache: false });
+    if (!j || !j.model) throw { code: "invalid_json" };
+    Object.assign(f, j); save();
+    if (!document.body.contains(box)) return;
+    box.innerHTML = hocSpkExtraHTML(f);
+    $$("[data-say]", box).forEach(x => x.onclick = () => hocSay(x.dataset.say)); hocAddWire(box);
+  } catch (e) { if (document.body.contains(box)) { box.innerHTML = `<p class="small badt">${esc(aiError(e))}</p><button class="btn ghost sm" type="button" data-re>Soạn câu mẫu và từ vựng</button>`; $("[data-re]", box).onclick = () => { box.innerHTML = thinkingHTML("Đang soạn…"); hocSpkExtras(box, f, q, part, cue); }; } }
+}
+
+/* ---------- Đồng hồ “đã chờ bao lâu” trên mọi chỗ đang đợi AI ---------- */
+setInterval(() => {
+  document.querySelectorAll("p.thinking").forEach(p => {
+    if (!p.dataset.t0) { p.dataset.t0 = Date.now(); p.insertAdjacentHTML("beforeend", ` <span class="hoc-el small muted"></span>`); }
+    const s = Math.round((Date.now() - +p.dataset.t0) / 1000), el = p.querySelector(".hoc-el");
+    if (el && s >= 2) el.textContent = `· ${s} giây`;
+  });
+}, 1000);
+
+/* ---------- Soạn trước: câu Luyện nhanh của buổi được tạo sẵn khi bạn mở buổi học ---------- */
+const HOC_PF = new Set();
+async function hocPrefetch(d) {
+  if (!GEMINI.key() || HOC_PF.has(d)) return; HOC_PF.add(d);
+  const P = hocPlan(d), jobs = [];
+  P.steps.forEach(s => { if (s.qn && s.L && !s.L.g) jobs.push(async () => { const id = `hocq-${d}-${s.L.key}`; let D = null; try { D = await getDoc(id); } catch (e) { } if (D && D.items && D.items.length) return; await hocQuickItems(s.L, s.qn + 6, id, P.wk.topic); }); });
+  for (const j of jobs) { try { await j(); } catch (e) { } await new Promise(r => setTimeout(r, 4000)); }
+}
+renderHocPlayer = (orig => function (main) { orig(main); try { const d = hocDate(); if (d >= HOC.start) setTimeout(() => hocPrefetch(d), 1500); } catch (e) { } })(renderHocPlayer);
+VIEWS["hoc"] = renderHocPlayer;
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
