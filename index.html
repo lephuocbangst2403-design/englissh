@@ -15141,43 +15141,85 @@ GUIDES.start.html = GUIDES.start.html.replace(/<h3>Ưu tiên của bạn<\/h3>/,
      Chọn đúng mà bằng chứng sai = đoán: không tính điểm, câu được hỏi lại.
    - Nút “Không biết” thay cho lụi; câu “Không biết” không bị coi là xấu, chỉ không tính điểm.
    =================================================================== */
-function hocCEFR(b) { return b <= 5 ? "B1 (common everyday and school words, short sentences)" : b <= 5.5 ? "B1+ (mostly common words, a few B2 words)" : b <= 6 ? "B2- (common academic words)" : b <= 6.5 ? "B2 (academic words)" : "B2+/C1"; }
+/* ---------- Độ khó: luôn cao hơn trình độ hiện tại một nấc, tăng dần ----------
+   Trình độ hiện tại theo band (bảng Cambridge): ≤5.0 → B1, 5.5–6.5 → B2, 7.0–8.0 → C1, ≥8.5 → C2.
+   Câu luyện = "nấc trên" (X+) trộn với cấp kế tiếp: B1 → B1+ và B2; B2 → B2+ và C1; C1 → C1+ và C2.
+   Làm đúng thật (không đoán) ≥80%: phần câu khó tăng 10%. Đủ 80% câu khó mà vẫn đúng ≥80%: lên nấc mới.
+   Dưới 50%: phần câu khó giảm 10% (không bao giờ thấp hơn nấc X+). Mức tối thiểu cũng tăng theo mục tiêu tuần. */
+const HOC_CEFR = ["A2", "A2+", "B1", "B1+", "B2", "B2+", "C1", "C1+", "C2"];
+const HOC_CEFR_BAND = ["3.0–3.5", "4.0", "4.0–5.0", "5.0–5.5", "5.5–6.0", "6.5", "7.0–7.5", "8.0", "8.5–9.0"];
+const HOC_CEFR_VI = { "A2": "sơ cấp", "A2+": "sơ cấp nâng cao", "B1": "trung cấp", "B1+": "B1 nâng cao", "B2": "trung cao cấp", "B2+": "B2 nâng cao", "C1": "cao cấp", "C1+": "C1 nâng cao", "C2": "thành thạo" };
+function hocCefrIdx(b) { return b <= 3.5 ? 0 : b <= 5 ? 2 : b <= 6.5 ? 4 : b <= 8 ? 6 : 8; }
+function hocSkOf(skill) { return skill === "W1" || skill === "W2" ? "W" : ["L", "S", "W", "R"].includes(skill) ? skill : "R"; }
+function hocLv(sk) {
+  const now = hocSkillNow(sk).now, cur = hocCefrIdx(now), d = vnToday() < HOC.start ? HOC.start : vnToday();
+  const floor = Math.min(7, Math.max(cur + 1, hocCefrIdx(hocTarget(sk, d))));
+  const h = H(); h.lvl = h.lvl || {}; const L = h.lvl[sk] = h.lvl[sk] || { lo: floor, sh: 0.3, hist: [] };
+  if (L.lo < floor) { L.lo = floor; L.sh = 0.3; }
+  const lo = Math.min(7, L.lo), hi = Math.min(8, lo + 1);
+  return { sk, now, cur: HOC_CEFR[cur], lo: HOC_CEFR[lo], hi: HOC_CEFR[hi], loI: lo, hiI: hi, sh: L.sh, floor, st: L };
+}
+function hocLvRecord(sk, acc, n) {
+  const v = hocLv(sk), L = v.st; let msg = "";
+  if (acc >= 0.8) { L.sh = Math.round((L.sh + 0.1) * 10) / 10; if (L.sh > 0.8) { if (L.lo < 7) { L.lo++; L.sh = 0.3; msg = `Lên nấc mới: lần sau là ${HOC_CEFR[L.lo]} và ${HOC_CEFR[Math.min(8, L.lo + 1)]}.`; } else L.sh = 0.8; } if (!msg) msg = `Tốt. Lần sau tăng phần câu ${v.hi} lên ${Math.round(L.sh * 100)}%.`; }
+  else if (acc < 0.5) { L.sh = Math.round((L.sh - 0.1) * 10) / 10; if (L.sh < 0.2) { if (L.lo > v.floor) { L.lo--; L.sh = 0.5; msg = `Lần sau lùi về ${HOC_CEFR[L.lo]} và ${HOC_CEFR[L.lo + 1]} để chắc lại.`; } else L.sh = 0.2; } if (!msg) msg = `Lần sau giảm phần câu ${v.hi} xuống ${Math.round(L.sh * 100)}% (vẫn trên mức hiện tại ${v.cur}).`; }
+  else msg = `Giữ mức này: đúng thật từ 80% thì độ khó tăng tiếp.`;
+  L.hist = (L.hist || []).concat([{ d: vnToday(), acc: Math.round(acc * 100), n, lo: v.lo, sh: v.sh }]).slice(-30);
+  save(); return msg;
+}
+function hocLvLine(v) { return `Mức câu hỏi ${hocSkName(v.sk)}: <b>${v.lo}</b> ${Math.round((1 - v.sh) * 100)}% + <b>${v.hi}</b> ${Math.round(v.sh * 100)}% · bạn đang ở <b>${v.cur}</b> (band ${fmtBand(v.now)}). Câu luôn cao hơn mức hiện tại một chút; làm đúng thật từ 80% thì khó dần lên.`; }
+function hocSkName(sk) { return { R: "Reading", L: "Listening", W: "Writing", S: "Speaking" }[sk] || sk; }
+let hocLvEase = 0;
 hocQuickPrompt = (orig => function (L, n, topic) {
-  const sk = L.skill === "W1" || L.skill === "W2" ? "W" : L.skill === "L" ? "L" : L.skill === "S" ? "S" : "R";
-  const lvl = hocSkillNow(sk).now, wk = hocWk(vnToday() < HOC.start ? HOC.start : vnToday());
+  const v = hocLv(hocSkOf(L.skill)), wk = hocWk(vnToday() < HOC.start ? HOC.start : vnToday());
+  const sh = hocLvEase ? 0.2 : v.sh, k = Math.max(1, Math.round(n * sh));
   const words = deckItems(wk.vocab).slice(0, 20).map(x => stripMk(x[0])).join(", ");
   let p = orig(L, n, topic);
-  p = p.replace("start easier and end at real exam level", `keep ALL items at the learner's CURRENT level, none harder at the end: language level ${hocCEFR(lvl)}; sentences of at most 22 words; use these words from this week's lesson where natural: ${words}. Any word above that level MUST be listed in "words" with its Vietnamese meaning`);
+  p = p.replace("start easier and end at real exam level", `difficulty is a deliberate stretch above the learner's current level (${v.cur}): write exactly ${k} items at CEFR ${v.hi} and ${n - k} items at CEFR ${v.lo}, mixed in order (not all the hard ones at the end), and give each item "lv" ("${v.lo}" or "${v.hi}"); ${v.lo} items: sentences up to 25 words; ${v.hi} items: up to 35 words, with the vocabulary and paraphrasing typical of ${v.hi}; use these words from this week's lesson where natural: ${words}. Every word above ${v.cur} MUST be listed in "words" with its Vietnamese meaning, so the learner can still work it out`);
   p = p.replace(/"why" is IN VIETNAMESE, 1–2 sentences, quoting the English words that decide the answer and naming the trap/, `"why" is IN VERY SIMPLE VIETNAMESE, no grammar jargon, in this pattern: "Bài nói: <short Vietnamese meaning of the deciding words> (“<English words>”). Câu hỏi nói: <short Vietnamese meaning>. → <giống nhau / ngược nhau / bài không nói tới> → <answer>." then one short sentence naming the trap`);
-  p = p.replace(/Reply with ONLY JSON: \{"items":\[\{"say":"only for listening, else empty","q":"…","o":\["…"\],"a":"…","why":"…"\}\]\}/, `Reply with ONLY JSON: {"items":[{"say":"only for listening, else empty","q":"…","o":["…"],"a":"…","why":"…","words":[{"en":"harder word in q","vi":"nghĩa"}],"vi":"Vietnamese translation of q","ev":"for items with a Text: the EXACT words copied from the Text that prove the answer (empty string if the answer is NOT GIVEN or there is no Text)"}]}`);
+  p = p.replace(/Reply with ONLY JSON: \{"items":\[\{"say":"only for listening, else empty","q":"…","o":\["…"\],"a":"…","why":"…"\}\]\}/, `Reply with ONLY JSON: {"items":[{"lv":"${v.lo} or ${v.hi}","say":"only for listening, else empty","q":"…","o":["…"],"a":"…","why":"…","words":[{"en":"harder word in q","vi":"nghĩa"}],"vi":"Vietnamese translation of q","ev":"for items with a Text: the EXACT words copied from the Text that prove the answer (empty string if the answer is NOT GIVEN or there is no Text)"}]}`);
   return p;
 })(hocQuickPrompt);
 hocNormItems = (orig => function (arr) {
   const src = Array.isArray(arr) ? arr : [];
-  return orig(src).map(x => { const s = src.find(y => y && String(y.q || "") === x.q) || {}; return Object.assign(x, { words: Array.isArray(s.words) ? s.words.filter(w => w && w.en).slice(0, 6) : [], vi: s.vi ? String(s.vi) : "", ev: s.ev ? String(s.ev) : "" }); });
+  const used = new Set();
+  return orig(src).map(x => { const s = src.find(y => y && !used.has(y) && String(y.q || "").trim() === String(x.q).trim()) || {}; used.add(s); return Object.assign(x, { words: Array.isArray(s.words) ? s.words.filter(w => w && w.en).slice(0, 8) : [], vi: s.vi ? String(s.vi) : "", ev: s.ev ? String(s.ev) : "", lv: HOC_CEFR.includes(String(s.lv || "")) ? String(s.lv) : "" }); });
 })(hocNormItems);
+/* Bài đọc và bài nghe do AI soạn cũng theo nấc này, không cố định ở band 6.5–7.5 */
+aiReadPrompt = (orig => function (type, topic) {
+  const v = hocLv("R");
+  return orig(type, topic).replace("Difficulty: Cambridge IELTS Academic, band 6.5–7.5.", `Difficulty: a stretch for a learner now at CEFR ${v.cur} (IELTS Reading band ${fmtBand(v.now)}): write the passage mostly at CEFR ${v.lo} with about ${Math.round(v.sh * 100)}% of sentences at ${v.hi} (IELTS band about ${HOC_CEFR_BAND[v.loI].split("–")[0]}–${HOC_CEFR_BAND[v.hiI].split("–").pop()}); questions paraphrase at that level, not higher.`);
+})(aiReadPrompt);
+lgenPrompt = (orig => function (part, topic) {
+  const v = hocLv("L");
+  return orig(part, topic) + `\nLanguage level: a stretch for a learner now at CEFR ${v.cur} (IELTS Listening band ${fmtBand(v.now)}): mostly CEFR ${v.lo}, about ${Math.round(v.sh * 100)}% at ${v.hi}; clear natural speech, paraphrased answers at that level, not higher.`;
+})(lgenPrompt);
 
 /* ---------- Trắc nghiệm có bằng chứng, “Không biết”, nghĩa từ khó ---------- */
 function hocSplitText(q) { const m = String(q).match(/^Text:\s*([\s\S]*?)\n((?:Statement|Summary|Beginning|Complete|Writer)[\s\S]*)$/i) || String(q).match(/^(?:Text|Writer):\s*([\s\S]*?)\n([\s\S]*)$/i); return m ? { text: m[1], rest: m[2], lab: /^Writer/i.test(q) ? "Writer" : "Text" } : null; }
 const hocToks = s => String(s || "").toLowerCase().replace(/[^a-z0-9\s'-]/g, " ").split(/\s+/).filter(w => w.length > 2);
 hocMCQ = function (el, items, st, opt = {}) {
   st.ans = st.ans || {}; st.ev = st.ev || {}; st.guess = st.guess || {};
+  const lvSk = opt.meta && ["R", "L", "W1", "W2", "S"].includes(opt.meta.skill) && items.some(x => x.lv) ? hocSkOf(opt.meta.skill) : null;
+  const lvV = lvSk ? hocLv(lvSk) : null; if (lvV) opt.lvHi = lvV.hi;
   const isNG = x => /^not given$/i.test(x.o[x.a] || "");
   el.innerHTML = items.map((x, i) => {
     const sp = hocSplitText(x.q);
     const qhtml = sp ? `<div class="hoc-evt" data-evt><span class="small muted">${sp.lab}:</span> ${sp.text.split(/(\s+)/).map(w => /\S/.test(w) ? `<span class="hoc-w" data-w>${esc(w)}</span>` : w).join("")}</div><p class="hoc-pre ${opt.vi ? "" : "en"}">${esc(sp.rest)}</p>` : `<p><span class="${opt.vi ? "" : "en"} hoc-pre">${esc(x.q)}</span></p>`;
     return `<div class="hoc-q" data-i="${i}">${opt.tag ? `<p><span class="tag">${esc(opt.tag(x))}</span></p>` : ""}
     ${x.say ? `<div class="row"><button class="btn primary sm" type="button" data-play>▶ Nghe</button><span class="small muted" data-pc>Nghe rồi chọn đáp án (tối đa 2 lần).</span></div>` : ""}
-    <p class="hoc-qn"><b class="num">${i + 1}.</b></p>${qhtml}
+    <p class="hoc-qn"><b class="num">${i + 1}.</b>${x.lv ? ` <span class="tag hoc-lv ${opt.lvHi && x.lv === opt.lvHi ? "hi" : ""}" title="Cấp độ của câu">${esc(x.lv)}</span>` : ""}</p>${qhtml}
     ${(x.words || []).length ? `<details class="small hoc-gl"><summary>Nghĩa từ khó (${x.words.length})</summary>${x.words.map(w => `<span class="chip"><b class="en">${esc(w.en)}</b> = ${esc(w.vi || "")}</span>`).join(" ")}</details>` : ""}
     ${sp ? `<p class="small hoc-evhint" data-evh>Bước 1: bấm vào các chữ trong ${sp.lab === "Writer" ? "đoạn" : "bài"} chứng minh đáp án của bạn. Không tìm thấy thông tin thì bấm <button class="btn ghost sm" type="button" data-nf>Bài không nói tới</button></p>` : ""}
     <div class="hoc-opts">${x.o.map((o, j) => `<button type="button" class="hoc-opt" data-j="${j}" ${sp ? "disabled" : ""}>${esc(o)}</button>`).join("")}<button type="button" class="hoc-opt hoc-idk" data-j="-1">Không biết (đừng lụi)</button></div><div data-fb></div></div>`;
-  }).join("") + `<p class="small hoc-sum" data-sum></p>`;
+  }).join("") + `<p class="small hoc-sum" data-sum></p><p class="small hoc-lvmsg" data-lvmsg>${st.lvMsg ? esc(st.lvMsg) : ""}</p>`;
+  if (lvV) el.insertAdjacentHTML("afterbegin", `<p class="small hoc-lvbar">${hocLvLine(lvV)} Từ khó đều có nghĩa ở “Nghĩa từ khó”.</p>`);
   const okOf = i => st.ans[i] === items[i].a && !st.guess[i];
   const sum = () => {
     const n = Object.keys(st.ans).length, ok = items.filter((x, i) => okOf(i)).length; st.n = n; st.ok = ok; st.total = items.length;
     const g = Object.keys(st.guess).filter(i => st.guess[i] && st.ans[i] === items[i].a).length;
     const s = $("[data-sum]", el); if (s && !opt.noSum) s.innerHTML = n ? `Đã làm <b class="num">${n}/${items.length}</b> · đúng chắc chắn <b class="num">${ok}</b>${g ? ` · ${g} câu đúng nhưng do đoán (không tính)` : ""}${n === items.length ? (ok >= Math.ceil(items.length * 0.8) ? " · <span class=\"okt\">Đạt</span>" : " · <span class=\"warnt\">Chưa đạt 80%: đọc kỹ giải thích các câu sai</span>") : ""}` : "";
+    if (lvSk && n === items.length && items.length >= 5 && !st.lvDone) { st.lvDone = 1; st.lvMsg = hocLvRecord(lvSk, ok / items.length, items.length); const m = $("[data-lvmsg]", el); if (m) m.textContent = st.lvMsg; }
     if (opt.onChange) opt.onChange(st);
   };
   const markEv = (box, x) => {
@@ -15234,11 +15276,11 @@ hocCheck = (orig => function (el, ctx) {
   enhance($("[data-r1]", el), day.ckItems, "ck", day.ck);
   const easyRetry = r2 => {
     const R = day.ck && day.ck.retry; if (!R || R.ans || R.easy || !GEMINI.key() || $("[data-easy2]", r2)) return;
-    r2.insertAdjacentHTML("beforeend", `<button class="btn ghost sm" type="button" data-easy2>Câu khó quá? Đổi câu vừa sức</button>`);
+    r2.insertAdjacentHTML("beforeend", `<button class="btn ghost sm" type="button" data-easy2>Câu vượt quá xa mức của mình? Đổi câu (vẫn trên mức hiện tại)</button>`);
     $("[data-easy2]", r2).onclick = async e => {
       e.target.disabled = true; e.target.textContent = "Đang soạn câu mới…";
       const P = ctx.P, out = [];
-      for (const [g, L] of [["A", P.A], ["B", P.B]]) { const need = R.items.filter(x => x.g === g); if (!L || !need.length) continue; if (L.g && QUIZ[L.g]) { need.forEach(x => out.push(x)); continue; } const D = await hocQuickItems(L, need.length, null, P.wk.topic); need.forEach((x, k) => out.push(Object.assign({ g }, D.items[k] || x))); }
+      for (const [g, L] of [["A", P.A], ["B", P.B]]) { const need = R.items.filter(x => x.g === g); if (!L || !need.length) continue; if (L.g && QUIZ[L.g]) { need.forEach(x => out.push(x)); continue; } hocLvEase = 1; let D; try { D = await hocQuickItems(L, Math.max(5, need.length), null, P.wk.topic); } finally { hocLvEase = 0; } need.forEach((x, k) => out.push(Object.assign({ g }, D.items[k] || x))); }
       R.items.filter(x => x.g === "V").forEach(x => out.push(x));
       R.items = out; R.easy = 1; save(); HOCP.i = -1; renderHocPlayer($("#main"));
     };
@@ -15247,10 +15289,10 @@ hocCheck = (orig => function (el, ctx) {
   watch.observe(el, { childList: true, subtree: true });
   if (!day.ck && !day.ckEasy && GEMINI.key()) {
     const bar = $(".qbar", el);
-    if (bar) { bar.insertAdjacentHTML("beforeend", ` <button class="btn ghost sm" type="button" data-easy>Câu khó quá? Đổi bộ câu vừa sức</button>`); $("[data-easy]", bar).onclick = async e => {
+    if (bar) { bar.insertAdjacentHTML("beforeend", ` <button class="btn ghost sm" type="button" data-easy>Câu vượt quá xa mức của mình? Đổi bộ (vẫn trên mức hiện tại)</button>`); $("[data-easy]", bar).onclick = async e => {
       e.target.disabled = true; e.target.textContent = "Đang soạn câu mới…";
       const P = ctx.P, items = [];
-      for (const [g, L] of [["A", P.A], ["B", P.B]]) { if (!L) continue; if (L.g && QUIZ[L.g]) { (day.ckItems || []).filter(x => x.g === g).forEach(x => items.push(x)); continue; } const D = await hocQuickItems(L, 6, null, P.wk.topic); D.items.slice(0, 3).forEach(x => items.push(Object.assign({ g }, x))); if (!D.fallback) { day.spare = day.spare || {}; day.spare[L.key] = D.items.slice(0, 6); } }
+      for (const [g, L] of [["A", P.A], ["B", P.B]]) { if (!L) continue; if (L.g && QUIZ[L.g]) { (day.ckItems || []).filter(x => x.g === g).forEach(x => items.push(x)); continue; } hocLvEase = 1; let D; try { D = await hocQuickItems(L, 6, null, P.wk.topic); } finally { hocLvEase = 0; } D.items.slice(0, 3).forEach(x => items.push(Object.assign({ g }, x))); if (!D.fallback) { day.spare = day.spare || {}; day.spare[L.key] = D.items.slice(0, 6); } }
       (day.ckItems || []).filter(x => x.g === "V").forEach(x => items.push(x));
       day.ckItems = items; day.ckEasy = 1; save(); HOCP.i = -1; renderHocPlayer($("#main"));
     }; }
@@ -15263,11 +15305,20 @@ document.addEventListener("click", e => {
   $$("[data-guess]:checked", root).forEach(cb => { const name = cb.dataset.guess, picked = $(`input[name="${name}"]:checked`, root); if (picked && picked.value !== "-1") { picked.dataset.real = picked.value; picked.value = "-1"; } });
 }, true);
 
+renderHocProgress = (orig => function (main) {
+  orig(main);
+  const sec = document.createElement("section"); sec.className = "sheetcard";
+  sec.innerHTML = `<h3>Độ khó câu luyện</h3><p class="small muted">Câu luôn cao hơn trình độ hiện tại một nấc (B1 → B1+ và B2; B2 → B2+ và C1; C1 → C1+ và C2). Làm đúng thật (không đoán) từ 80% thì phần câu khó tăng 10%; đủ 80% câu khó mà vẫn đúng thì lên nấc mới. Mức tối thiểu cũng tăng theo mục tiêu tuần.</p>
+    <div class="hoc-bars">${["R", "L", "W", "S"].map(sk => { const v = hocLv(sk), last = (v.st.hist || []).slice(-1)[0]; return `<div class="hoc-bar"><span class="hoc-bn">${hocSkName(sk)}</span><span>đang ${v.cur} · luyện <b>${v.lo}</b> ${Math.round((1 - v.sh) * 100)}% + <b>${v.hi}</b> ${Math.round(v.sh * 100)}%${last ? ` · lần gần nhất đúng thật ${last.acc}%` : ""}</span></div>`; }).join("")}</div>`;
+  const first = $("section.sheetcard", main); if (first) first.after(sec);
+})(renderHocProgress);
+VIEWS["tien-do"] = renderHocProgress;
+
 (function () {
   const css = document.createElement("style");
   css.textContent = `.hoc-evt{background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:8px 12px;margin:6px 0;line-height:1.9}.hoc-evt .hoc-w{cursor:pointer;border-radius:4px;padding:1px 1px}.hoc-evt .hoc-w:hover{background:var(--rule2)}.hoc-evt .hoc-w.pick{background:var(--accent-soft);outline:1px solid var(--accent)}.hoc-evt .hoc-w.ev{background:var(--warn-soft);box-shadow:inset 0 -2px 0 var(--warn)}.hoc-evt .hoc-w.lockw{cursor:default}
 .hoc-qn{margin:0}.hoc-evhint{margin:6px 0}.hoc-evhint.okt{color:var(--ok)}[data-nf].on{border-color:var(--accent);background:var(--accent-soft)}
-.hoc-idk{color:var(--ink3);font-size:.92em}.hoc-gl{margin:4px 0}.hoc-gl .chip{margin:2px}.hoc-gs{display:block;margin-top:6px;color:var(--ink3)}`;
+.hoc-idk{color:var(--ink3);font-size:.92em}.hoc-gl{margin:4px 0}.hoc-gl .chip{margin:2px}.hoc-gs{display:block;margin-top:6px;color:var(--ink3)}.hoc-lv{margin-left:6px}.hoc-lv.hi{background:var(--accent-soft);color:var(--accent)}.hoc-lvbar{background:var(--bg);border-left:3px solid var(--accent);padding:6px 10px;border-radius:6px}.hoc-lvmsg:empty{display:none}.hoc-lvmsg{font-weight:600}`;
   document.head.appendChild(css);
 })();
 
