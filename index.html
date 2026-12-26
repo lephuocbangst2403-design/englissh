@@ -12871,6 +12871,7 @@ async function hocQuickItems(L, n, cacheId, topic, qo = {}) {
         const j = await SAMPLE.json(hocQuickPrompt(L, n, topic), { cache: false, bg: !!qo.bg });
         let items = hocNormItems(j && j.items ? j.items : j);
         if (L.skill === "L") items = items.filter(x => x.say);
+        if (items.length >= Math.min(5, n)) items = await hocVerifyItems(items, L, { bg: !!qo.bg });
         if (items.length >= Math.min(5, n)) { D = { kind: "hocq", items }; if (cacheId) putDoc(cacheId, D); return D; }
       } catch (e) { err = e; if (e && e.code && e.code !== "invalid_json") break; }
     }
@@ -14879,17 +14880,19 @@ renderReading = (orig => function (el, R, key) {
 /* ---------- Câu luyện nhanh: giải thích kỹ hơn ---------- */
 async function hocExplainItem(box, x, chosen, btn) {
   if (!GEMINI.key()) { hocKeyCard(box, () => hocExplainItem(box, x, chosen, btn)); return; }
-  const k = "xi:" + hocHash(x.q + x.o.join("|") + chosen), c = trGet(k);
-  const draw = j => { if (btn) btn.hidden = true; box.innerHTML = `<div class="hoc-rxc">${j.what ? `<p><b>Câu hỏi muốn gì:</b> ${esc(j.what)}</p>` : ""}${j.evidence ? `<p><b>Chữ quyết định đáp án:</b> <span class="en">“${esc(j.evidence)}”</span></p>` : ""}${j.why ? `<p><b>Vì sao đúng:</b> ${esc(j.why)}</p>` : ""}${j.trap ? `<p><b>Bẫy:</b> ${esc(j.trap)}</p>` : ""}${j.why_not ? `<p><b>Vì sao các lựa chọn khác sai:</b> ${esc(j.why_not)}</p>` : ""}${j.focus ? `<p><b>Lần sau chú ý:</b> ${esc(j.focus)}</p>` : ""}${hocVocabListHTML(j.vocab, "Từ nên học")}</div>`; hocAddWire(box); };
+  const k = "xi2:" + hocHash(x.q + x.o.join("|") + chosen), c = trGet(k);
+  const draw = j => { if (btn) btn.hidden = true; box.innerHTML = `<div class="hoc-rxc">${j.key_ok === false ? `<p class="warnt"><b>AI kiểm tra lại thấy đáp án gốc có thể sai.</b> Đáp án đúng theo luật IELTS: <b class="en">${esc(j.correct_answer || "")}</b>. Nếu bạn chọn đúng đáp án này, bấm “Mình nghĩ đáp án sai” để được tính điểm.</p>` : ""}${j.what ? `<p><b>Câu hỏi muốn gì:</b> ${esc(j.what)}</p>` : ""}${j.evidence ? `<p><b>Chữ quyết định đáp án:</b> <span class="en">“${esc(j.evidence)}”</span></p>` : ""}${j.why ? `<p><b>Vì sao đúng:</b> ${esc(j.why)}</p>` : ""}${j.trap ? `<p><b>Bẫy:</b> ${esc(j.trap)}</p>` : ""}${j.why_not ? `<p><b>Vì sao các lựa chọn khác sai:</b> ${esc(j.why_not)}</p>` : ""}${j.focus ? `<p><b>Lần sau chú ý:</b> ${esc(j.focus)}</p>` : ""}${hocVocabListHTML(j.vocab, "Từ nên học")}</div>`; hocAddWire(box); };
   if (c) { draw(c); return; }
   box.innerHTML = thinkingHTML("AI đang giải thích kỹ…");
   try {
     const j = await SAMPLE.json(`Explain this IELTS practice item to a Vietnamese learner (band 5) who did not understand. All explanations IN VIETNAMESE, quotes in English, clear and step by step.
 Item: ${x.say ? `(listening, the audio said: "${x.say}")\n` : ""}${x.q}
 Options: ${x.o.join(" | ")}
-Correct: ${x.o[x.a]}
+Answer key: ${x.o[x.a]}
 Learner chose: ${x.o[chosen] || "(none)"}
-Reply with ONLY JSON: {"what":"câu hỏi muốn kiểm tra điều gì","evidence":"the exact words that decide the answer","why":"vì sao đáp án đúng, 2–3 câu","trap":"bẫy là gì","why_not":"vì sao từng lựa chọn sai là sai","focus":"lần sau chú ý gì","vocab":[{"en":"word worth learning here","vi":"nghĩa","ex":"example"}]}`, { urgent: true, cache: false, modelTier: "quick" });
+${HOC_KEY_RULES}
+First check the answer key yourself under these rules. If the key is wrong or the item is ambiguous, set "key_ok" to false, give the correct option in "correct_answer" and explain THAT answer; never defend a wrong key.
+Reply with ONLY JSON: {"key_ok":true,"correct_answer":"exact option text","what":"câu hỏi muốn kiểm tra điều gì","evidence":"the exact words that decide the answer","why":"vì sao đáp án đúng, 2–3 câu","trap":"bẫy là gì","why_not":"vì sao từng lựa chọn sai là sai","focus":"lần sau chú ý gì","vocab":[{"en":"word worth learning here","vi":"nghĩa","ex":"example"}]}`, { urgent: true, cache: false, onWait: s2 => { const t = $(".thinking", box); if (t) t.textContent = `Gemini đang hết lượt theo phút, chờ ${s2} giây…`; } });
     if (!j || !j.why) throw { code: "invalid_json" };
     trSet(k, j); draw(j);
   } catch (e) { box.innerHTML = `<p class="badt small">${esc(aiError(e))}</p>`; }
@@ -15261,6 +15264,7 @@ hocMCQ = function (el, items, st, opt = {}) {
   st.ans = st.ans || {}; st.ev = st.ev || {}; st.guess = st.guess || {};
   const lvSk = opt.meta && ["R", "L", "W1", "W2", "S"].includes(opt.meta.skill) && items.some(x => x.lv) ? hocSkOf(opt.meta.skill) : null;
   const lvV = lvSk ? hocLv(lvSk) : null; if (lvV) opt.lvHi = lvV.hi;
+  hocApplyKeyfix(items, st);
   const isNG = x => !x.multi && /^not given$/i.test(x.o[x.a] || "");
   const need = x => x.multi ? x.multi.length : 1;
   const rightOf = (x, a) => a != null && a !== -1 && (x.multi ? hocSame(a, x.multi) : a === x.a);
@@ -15297,7 +15301,8 @@ hocMCQ = function (el, items, st, opt = {}) {
     markEv(box, x);
     const hit = P.filter(j => C.includes(j)).length;
     const verdict = a === -1 ? `Không biết. Đáp án: ${esc(ansTxt(x))}.` : right && st.guess[i] ? `Đúng đáp án nhưng bằng chứng chưa đúng: coi như đoán, câu này sẽ hỏi lại.` : right ? (x.multi ? `Đúng cả ${C.length} ô.` : "Đúng.") : x.multi ? `Đúng ${hit}/${C.length} ô. Đáp án: ${esc(ansTxt(x))}.` : `Chưa đúng. Đáp án: ${esc(ansTxt(x))}.`;
-    $("[data-fb]", box).innerHTML = `<div class="note ${right && !st.guess[i] ? "good" : a === -1 || st.guess[i] ? "warn" : "err"}"><b>${verdict}</b> ${esc(x.why || "")}${x.ev ? `<br><span class="small">Chữ chứng minh (tô vàng trong bài): <span class="en">“${esc(x.ev)}”</span></span>` : ""}${x.say ? `<details class="small"><summary>Xem lời đọc</summary><span class="en">${esc(x.say)}</span></details>` : ""}${x.vi ? `<details class="small"><summary>Dịch câu</summary>${esc(x.vi)}</details>` : ""}</div><button class="btn ghost sm" type="button" data-more>Giải thích kỹ hơn</button><div data-more-out></div>`;
+    $("[data-fb]", box).innerHTML = `<div class="note ${right && !st.guess[i] ? "good" : a === -1 || st.guess[i] ? "warn" : "err"}"><b>${verdict}</b> ${esc(x.why || "")}${x.ev ? `<br><span class="small">Chữ chứng minh (tô vàng trong bài): <span class="en">“${esc(x.ev)}”</span></span>` : ""}${x.say ? `<details class="small"><summary>Xem lời đọc</summary><span class="en">${esc(x.say)}</span></details>` : ""}${x.vi ? `<details class="small"><summary>Dịch câu</summary>${esc(x.vi)}</details>` : ""}</div><div class="row wrap"><button class="btn ghost sm" type="button" data-more>Giải thích kỹ hơn</button>${a !== -1 && a != null && !right && !x.kfix ? `<button class="btn ghost sm" type="button" data-disp>Mình nghĩ đáp án sai</button>` : ""}</div><div data-disp-out></div><div data-more-out></div>`;
+    const dp = $("[data-disp]", box); if (dp) dp.onclick = () => { dp.disabled = true; hocDispute($("[data-disp-out]", box), x, a, j => { st.keyfix = st.keyfix || {}; st.keyfix[i] = { a: x.multi ? a.slice() : a, why: j.why }; hocApplyKeyfix(items, st); save(); const msg = $("[data-disp-out]", box).innerHTML; show(box, i); $("[data-disp-out]", box).innerHTML = msg; sum(); }); };
     $("[data-more]", box).onclick = () => {
       if (!x.multi) return hocExplainItem($("[data-more-out]", box), x, a, $("[data-more]", box));
       const xx = Object.assign({}, x, { o: x.o.concat([`(đáp án đúng gồm: ${ansTxt(x)})`, `(người học chọn: ${P.map(j => hocLetOf(x.o[j], j)).join(", ") || "không chọn"})`]), a: x.o.length });
@@ -15700,10 +15705,10 @@ async function hocHWItems(d, part, onWait, bg) {
       let err = null;
       for (let k = 0; k < 4; k++) {
         try {
-          const j = await SAMPLE.json(hocHWPrompt(L, 12, P.wk.topic, avoid, words), { cache: false, bg: !!bg, onWait: s => onWait && onWait(k, s) });
+          const j = await SAMPLE.json(hocHWPrompt(L, 15, P.wk.topic, avoid, words), { cache: false, bg: !!bg, onWait: s => onWait && onWait(k, s) });
           let items = hocNormItems(j && j.items ? j.items : j); if (L.skill === "L") items = items.filter(x => x.say);
           const seen = new Set(avoid.map(q => norm(q).slice(0, 60))); items = items.filter(x => !seen.has(norm(x.q).slice(0, 60)));
-          if (items.length >= 8) { items = items.slice(0, 12); putDoc(id, { kind: "hocq", items }); return items; }
+          if (items.length >= 8) { items = (await hocVerifyItems(items, L, { bg })).slice(0, 12); if (items.length >= 8) { putDoc(id, { kind: "hocq", items }); return items; } }
           err = { code: "invalid_json" };
         } catch (e) { err = e; if (e && e.code === "rate_limited" && !bg) { if (onWait) onWait(k, 20); await new Promise(r => setTimeout(r, 20000)); } else if (e && e.code && e.code !== "invalid_json") break; }
       }
@@ -15725,7 +15730,7 @@ async function hocHWPrefetch(d) {
 
 /* ---- Trắc nghiệm dạng bài kiểm tra: chọn hết, bấm Nộp bài mới chấm ---- */
 function hocMCQTest(el, items, st, opt = {}) {
-  st.ans = st.ans || {}; st.guess = st.guess || {};
+  st.ans = st.ans || {}; st.guess = st.guess || {}; hocApplyKeyfix(items, st);
   const N = x => x.multi ? x.multi.length : 1;
   const rightOf = (x, a) => a != null && a !== -1 && (x.multi ? hocSame(a, x.multi) : a === x.a);
   const ansTxt = x => x.multi ? x.multi.map(j => hocLetOf(x.o[j], j)).join(", ") : x.o[x.a];
@@ -15751,7 +15756,8 @@ function hocMCQTest(el, items, st, opt = {}) {
       if (x.ev) { const ev = new Set(hocToks(x.ev)); $$("[data-w]", box).forEach(w => { if (ev.has(hocToks(w.textContent)[0])) w.classList.add("ev"); }); }
       const verdict = a === -1 ? `Không biết. Đáp án: ${esc(ansTxt(x))}.` : right && g ? `Đúng, nhưng bạn đánh dấu đoán nên không tính điểm.` : right ? "Đúng." : `Sai. Đáp án: ${esc(ansTxt(x))}.`;
       const detail = `${x.why ? `<p><b>Vì sao:</b> ${esc(x.why)}</p>` : ""}${x.ev ? `<p><b>Chữ chứng minh</b> (tô vàng trong bài): <span class="en">“${esc(x.ev)}”</span></p>` : ""}${x.trap ? `<p><b>Bẫy:</b> ${esc(x.trap)}</p>` : ""}${x.why_not ? `<p><b>Vì sao các lựa chọn khác sai:</b> ${esc(x.why_not)}</p>` : ""}${x.tip ? `<p><b>Lần sau:</b> ${esc(x.tip)}</p>` : ""}${x.say ? `<details><summary>Lời đọc</summary><span class="en">${esc(x.say)}</span></details>` : ""}${x.vi ? `<details><summary>Dịch câu</summary>${esc(x.vi)}</details>` : ""}`;
-      $("[data-fb]", box).innerHTML = `<div class="note small ${right && !g ? "good" : a === -1 || g ? "warn" : "err"}"><b>${verdict}</b>${right && !g ? `<details><summary>Xem giải thích</summary>${detail}</details>` : detail}</div>${right && !g ? "" : `<button class="btn ghost sm" type="button" data-more>Vẫn chưa hiểu: giải thích kỹ hơn</button><div data-more-out></div>`}`;
+      $("[data-fb]", box).innerHTML = `<div class="note small ${right && !g ? "good" : a === -1 || g ? "warn" : "err"}"><b>${verdict}</b>${right && !g ? `<details><summary>Xem giải thích</summary>${detail}</details>` : detail}</div>${right && !g ? "" : `<div class="row wrap"><button class="btn ghost sm" type="button" data-more>Vẫn chưa hiểu: giải thích kỹ hơn</button>${a !== -1 && !right && !x.kfix ? `<button class="btn ghost sm" type="button" data-disp>Mình nghĩ đáp án sai</button>` : ""}</div><div data-more-out></div>`}<div data-disp-out></div>`;
+      const dp = $("[data-disp]", box); if (dp) dp.onclick = () => { dp.disabled = true; hocDispute($("[data-disp-out]", box), x, a, j => { st.keyfix = st.keyfix || {}; st.keyfix[i] = { a: x.multi ? a.slice() : a, why: j.why }; hocApplyKeyfix(items, st); save(); const msg = $("[data-disp-out]", box).innerHTML; const r = showAll(); $("[data-disp-out]", $(`.hoc-tq[data-i="${i}"]`, el)).innerHTML = msg; if (opt.onSubmit) opt.onSubmit(r); }); };
       const mb = $("[data-more]", box); if (mb) mb.onclick = () => { if (!x.multi) return hocExplainItem($("[data-more-out]", box), x, a, mb); const xx = Object.assign({}, x, { o: x.o.concat([`(đáp án đúng gồm: ${ansTxt(x)})`, `(người học chọn: ${P.map(j => hocLetOf(x.o[j], j)).join(", ") || "không biết"})`]), a: x.o.length }); hocExplainItem($("[data-more-out]", box), xx, x.o.length + 1, mb); };
     });
     $("[data-sub]", el).hidden = true; cnt();
@@ -16006,6 +16012,82 @@ renderHocSettings = (orig => function (main) {
   card.insertAdjacentHTML("beforeend", `<p class="small">Lượt miễn phí tính riêng cho từng mô hình Gemini. Hôm nay còn <b>${f}/${n}</b> mô hình chưa hết lượt${day ? ` (${day} mô hình hết lượt ngày, có lại lúc ${hocResetVN(st.reset)} giờ Việt Nam)` : ""}. Trang tự chuyển sang mô hình còn lượt.</p>`);
 })(renderHocSettings);
 VIEWS["cai-dat"] = renderHocSettings;
+
+/* ===================================================================
+   Phần 12: đáp án phải đúng.
+   - Luật TRUE/FALSE/NOT GIVEN chặt chẽ đưa vào mọi lần AI soạn câu và giải thích.
+   - Soạn xong, một lượt AI khác tự giải lại từng câu mà không xem đáp án; câu nào hai bên không khớp
+     hoặc mơ hồ thì bỏ, không đưa cho bạn làm.
+   - Nút “Mình nghĩ đáp án sai”: AI chấm lại độc lập; bạn đúng (hoặc câu soạn mơ hồ) thì câu được tính đúng
+     và đáp án được sửa lại.
+   =================================================================== */
+const HOC_KEY_RULES = `OFFICIAL IELTS RULES for TRUE/FALSE/NOT GIVEN and YES/NO/NOT GIVEN:
+- TRUE/YES: the text states the same idea (a paraphrase is fine).
+- FALSE/NO: the text DIRECTLY states the opposite of the statement's main claim, so both cannot be true.
+- NOT GIVEN: the text does not give enough information to decide. If the statement's main claim is a comparison with a group, place or thing that the text never mentions (e.g. "earlier than campus-based students" when the text never talks about campus-based students), or adds a reason, time, number or result the text never mentions, the answer is NOT GIVEN, even if a word such as "always" seems to clash with something nearby.
+- Never decide FALSE from an indirect inference; FALSE needs a direct contradiction of the same claim about the same people or thing.`;
+const HOC_GEN_RULES = `${HOC_KEY_RULES}
+- Every item must have ONE answer that any IELTS examiner would agree on. If an item could be argued two ways, rewrite it until it cannot. For NOT GIVEN items, make the missing information obvious once the learner looks for it; for FALSE items, put the direct opposite in the text.`;
+hocQuickPrompt = (orig => function (L, n, topic) {
+  return orig(L, n, topic).replace("Reply with ONLY JSON", `${HOC_GEN_RULES}\nReply with ONLY JSON`);
+})(hocQuickPrompt);
+
+function hocOptIdx(x, v) {
+  v = String(v == null ? "" : v).trim(); if (!v) return -1;
+  if (/^[A-H]$/i.test(v)) { const L = v.toUpperCase(); const k = x.o.findIndex(t => new RegExp("^\\s*" + L + "[.)\\s]").test(t)); return k >= 0 ? k : L.charCodeAt(0) - 65; }
+  if (/^\d+$/.test(v) && +v < x.o.length) return +v;
+  const strip = t => norm(String(t).replace(/^\s*[A-H][.)]\s*/, ""));
+  let k = x.o.findIndex(t => norm(t) === norm(v) || strip(t) === strip(v)); if (k >= 0) return k;
+  k = x.o.findIndex(t => strip(t).startsWith(strip(v)) || strip(v).startsWith(strip(t))); return k;
+}
+function hocItemText(x, n) { return `${n}. ${x.say ? `[listening, the audio says: "${x.say}"]\n` : ""}${x.q}\nOptions: ${x.o.map((o, j) => `${String.fromCharCode(65 + j)}) ${o}`).join(" | ")}${x.multi ? `\n(Choose ${x.multi.length} options.)` : ""}`; }
+/* Lượt AI thứ hai tự giải lại từng câu; câu không khớp hoặc mơ hồ bị bỏ */
+async function hocVerifyItems(items, L, o = {}) {
+  if (!GEMINI.key() || !items || items.length < 2) return items;
+  try {
+    const j = await SAMPLE.json(`You are a strict IELTS answer-key checker. Solve each item YOURSELF; no answer key is given to you.
+${HOC_KEY_RULES}
+For multiple choice give the single best option, or the required number of options for "Choose TWO/THREE".
+${items.map((x, i) => hocItemText(x, i + 1)).join("\n\n")}
+Reply with ONLY JSON: {"items":[{"n":1,"answer":["exact text of the option(s) you choose"],"clear":true}]} — set "clear" to false if the item is ambiguous or no single answer is defensible.`, { cache: false, bg: !!o.bg, think: "medium" });
+    const res = (j && (j.items || j.results)) || (Array.isArray(j) ? j : []);
+    if (!res.length) return items;
+    const out = [];
+    items.forEach((x, i) => {
+      const r = res.find(y => +y.n === i + 1) || res[i]; if (!r) { out.push(Object.assign(x, { ver: 0 })); return; }
+      const ans = (Array.isArray(r.answer) ? r.answer : [r.answer]).map(v => hocOptIdx(x, v)).filter(k => k >= 0).sort((p, q) => p - q);
+      const key = x.multi || [x.a], same = ans.length === key.length && ans.every(k => key.includes(k));
+      if (same && r.clear !== false) out.push(Object.assign(x, { ver: 1 }));
+    });
+    return out.length >= Math.min(5, Math.ceil(items.length / 2)) ? out : items.map(x => Object.assign(x, { ver: 0 }));
+  } catch (e) { return items.map(x => Object.assign(x, { ver: 0 })); }
+}
+
+/* Phản bác đáp án: AI chấm lại độc lập */
+async function hocDispute(out, x, a, onCredit) {
+  const chosen = x.multi ? (Array.isArray(a) ? a : [a]).map(j => x.o[j]).join(" + ") : x.o[a];
+  const key = x.multi ? x.multi.map(j => x.o[j]).join(" + ") : x.o[x.a];
+  out.innerHTML = thinkingHTML("AI đang chấm lại câu này…");
+  try {
+    const j = await SAMPLE.json(`An IELTS learner believes the answer key of this practice item is wrong. Judge strictly and independently, as an IELTS examiner would.
+${HOC_KEY_RULES}
+Item:
+${hocItemText(x, 1)}
+Answer key: ${key}
+Learner chose: ${chosen}
+Reply with ONLY JSON: {"verdict":"key | learner | unclear","answer":"the option you consider correct (exact text)","why":"IN SIMPLE VIETNAMESE, 2–4 sentences quoting the English words: which answer is correct and why the other one is not"}
+"unclear" means the item is badly written and both answers can be defended.`, { cache: false, urgent: true, think: "medium", onWait: s => { const t = $(".thinking", out); if (t) t.textContent = `Gemini đang hết lượt theo phút, chờ ${s} giây…`; } });
+    const v = String(j && j.verdict || "").toLowerCase();
+    if (v.includes("learner") || v.includes("unclear")) {
+      out.innerHTML = `<div class="note good small"><b>AI chấm lại: ${v.includes("learner") ? "bạn đúng, đáp án gốc sai" : "câu này soạn mơ hồ, đáp án của bạn cũng bảo vệ được"}.</b> ${esc(j.why || "")}<br>Câu này đã được tính là đúng cho bạn.</div>`;
+      const h = H(); h.badq = h.badq || {}; h.badq[hocHash(x.q)] = { d: vnToday(), key, chosen }; save();
+      onCredit(j);
+    } else out.innerHTML = `<div class="note warn small"><b>AI chấm lại: đáp án gốc đúng (${esc(key)}).</b> ${esc(j && j.why || "")}</div>`;
+  } catch (e) { out.innerHTML = `<p class="badt small">${esc(aiError(e))}</p>`; }
+}
+function hocApplyKeyfix(items, st) {
+  Object.entries(st.keyfix || {}).forEach(([i, f]) => { const x = items[+i]; if (!x || x.kfix) return; if (x.multi) x.multi = f.a.slice(); else x.a = f.a; x.why = "Đã chấm lại: " + (f.why || ""); x.ev = ""; x.trap = ""; x.why_not = ""; x.tip = ""; x.kfix = 1; });
+}
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
