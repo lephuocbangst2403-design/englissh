@@ -620,12 +620,12 @@ ins.rwadd { text-decoration: underline; text-decoration-color: var(--accent); te
   let active = 0, lastStart = 0, slowUntil = 0; const waitq = [];
   function pump() {
     if (!waitq.length || active >= 2) return;
-    const fg = waitq.findIndex(w => !w.bg), i = fg >= 0 ? fg : (active === 0 ? 0 : -1); if (i < 0) return;
+    const ur = waitq.findIndex(w => w.urgent), fg = ur >= 0 ? ur : waitq.findIndex(w => !w.bg), i = fg >= 0 ? fg : (active === 0 ? 0 : -1); if (i < 0) return;
     const gap = Date.now() < slowUntil ? 5000 : 2000, wait = lastStart + gap - Date.now();
     if (wait > 0) { clearTimeout(pump.t); pump.t = setTimeout(pump, wait); return; }
     const w = waitq.splice(i, 1)[0]; active++; lastStart = Date.now(); w.go(); pump();
   }
-  const slot = bg => new Promise(go => { waitq.push({ bg, go }); pump(); });
+  const slot = (bg, urgent) => new Promise(go => { waitq.push({ bg, urgent, go }); pump(); });
   const release = () => { active = Math.max(0, active - 1); pump(); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   async function call(input, opts, json) {
@@ -667,7 +667,7 @@ ins.rwadd { text-decoration: underline; text-decoration-color: var(--accent); te
       const reset = Date.now() + msToPTMidnight(), e = err("quota_day", "Hết lượt Gemini miễn phí của hôm nay."); e.reset = reset; throw e;
     }
     for (const m of open) {
-      await slot(!!opts.bg);
+      await slot(!!opts.bg, !!opts.urgent);
       let r, t;
       const send = noThink => fetch(`${API}/models/${encodeURIComponent(m)}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": k }, body: bodyFor(m, noThink), signal: opts.signal });
       try { r = await send(false); t = await r.text(); if (r.status === 400 && /thinking/i.test(t)) { r = await send(true); t = await r.text(); } }
@@ -14853,7 +14853,7 @@ Reply with ONLY JSON: {"items":[{"n":<question number>,
 "why_not":"vì sao đáp án người học chọn (nếu sai) hoặc các lựa chọn khác sai, cụ thể từng cái",
 "focus":"lần sau gặp dạng này cần chú ý gì, 1–2 câu",
 "vocab":[{"en":"word or phrase worth learning from these sentences","vi":"nghĩa","ex":"the passage sentence or a short example"}]}]}
-Rules: "evidence" must be copied exactly from the passage. For NOT GIVEN, quote the closest related sentence and say exactly what information is missing. 2–4 "map" items and 3–5 "vocab" items per question.`, { cache: false });
+Rules: "evidence" must be copied exactly from the passage. For NOT GIVEN, quote the closest related sentence and say exactly what information is missing. 2–4 "map" items and 3–5 "vocab" items per question.`, { urgent: true, cache: false });
     if (!j || !Array.isArray(j.items)) throw { code: "invalid_json" };
     trSet(k, j); draw(j);
   } catch (e) { box.innerHTML = `<p class="badt small">${esc(aiError(e))}</p><button class="btn ghost sm" type="button" data-re>Thử lại</button>`; $("[data-re]", box).onclick = () => hocReadExplain(R, el, list, box); }
@@ -14889,7 +14889,7 @@ Item: ${x.say ? `(listening, the audio said: "${x.say}")\n` : ""}${x.q}
 Options: ${x.o.join(" | ")}
 Correct: ${x.o[x.a]}
 Learner chose: ${x.o[chosen] || "(none)"}
-Reply with ONLY JSON: {"what":"câu hỏi muốn kiểm tra điều gì","evidence":"the exact words that decide the answer","why":"vì sao đáp án đúng, 2–3 câu","trap":"bẫy là gì","why_not":"vì sao từng lựa chọn sai là sai","focus":"lần sau chú ý gì","vocab":[{"en":"word worth learning here","vi":"nghĩa","ex":"example"}]}`, { cache: false, modelTier: "quick" });
+Reply with ONLY JSON: {"what":"câu hỏi muốn kiểm tra điều gì","evidence":"the exact words that decide the answer","why":"vì sao đáp án đúng, 2–3 câu","trap":"bẫy là gì","why_not":"vì sao từng lựa chọn sai là sai","focus":"lần sau chú ý gì","vocab":[{"en":"word worth learning here","vi":"nghĩa","ex":"example"}]}`, { urgent: true, cache: false, modelTier: "quick" });
     if (!j || !j.why) throw { code: "invalid_json" };
     trSet(k, j); draw(j);
   } catch (e) { box.innerHTML = `<p class="badt small">${esc(aiError(e))}</p>`; }
@@ -15860,7 +15860,7 @@ async function hocHWPart(el, d, part) {
     const words = hocHWWords(d).slice(0, 3), st = R.st.wr = R.st.wr || { s: [], fb: null, tries: 0 }, v = hocLv("W");
     el.innerHTML = `<p class="small hoc-lvbar">Mỗi từ viết <b>một câu của bạn</b> (10–20 từ), về chủ đề tuần này hoặc chuyện của bạn. Viết xong cả 3 câu mới bấm <b>Nộp cho AI sửa</b>. Mức đạt: ít nhất 2/3 câu đúng.</p>${words.map((w, i) => `<div class="hoc-q"><p><b class="num">${i + 1}.</b> <b class="en">${esc(w.w)}</b> = ${esc(w.m)}</p>${w.ex ? `<p class="small en muted">Ví dụ: ${mkHTML(w.ex)}</p>` : ""}<textarea class="inp en" rows="2" data-s="${i}" placeholder="Câu của bạn với “${esc(w.w)}”">${esc(st.s[i] || "")}</textarea><div data-wf="${i}"></div></div>`).join("")}<div class="qbar"><button class="btn primary" type="button" data-ai>Nộp cho AI sửa</button></div><div data-res></div>`;
     $$("[data-s]", el).forEach(t => { t.oninput = () => { st.s[+t.dataset.s] = t.value; }; t.onchange = () => save(); });
-    const show = j => { (j.items || []).forEach((x, i) => { const o = $(`[data-wf="${i}"]`, el); if (!o) return; o.innerHTML = `<div class="note ${x.ok ? "good" : "warn"} small"><b>${x.ok ? "Đúng." : "Cần sửa."}</b> ${esc(x.why || "")}${x.fixed && !x.ok ? `<br><b>Câu của bạn sau khi sửa:</b> <span class="en">${esc(x.fixed)}</span>` : ""}${x.better ? `<br><b>Hay hơn một chút:</b> <span class="en">${esc(x.better)}</span>` : ""}</div>`; }); const ok = (j.items || []).filter(x => x.ok).length; if (ok >= 2) { hocHWDone(d, "wr", ok / 3); $("[data-res]", el).innerHTML = `<div class="note good">Đạt (${ok}/3 câu đúng). Chép “câu sau khi sửa” và “hay hơn” vào vở.</div>`; } else $("[data-res]", el).innerHTML = `<div class="note warn">Mới đúng ${ok}/3, cần 2/3. Đọc phần sửa, tự viết lại câu chưa đúng ở trên (đừng chép nguyên câu sửa), rồi nộp lại.</div>`; };
+    const show = j0 => { const j = { items: hocWrItems(j0) }; if (!j.items.length) { $("[data-res]", el).innerHTML = `<p class="warnt small">AI trả lời sai định dạng nên trang chưa đọc được phần sửa. Bấm “Nộp cho AI sửa” lần nữa (lần này không tính).</p>`; return; } j.items.forEach((x, i) => { const o = $(`[data-wf="${i}"]`, el); if (!o) return; o.innerHTML = `<div class="note ${x.ok ? "good" : "warn"} small"><b>${x.ok ? "Đúng." : "Cần sửa."}</b> ${esc(x.why || "")}${x.fixed && !x.ok ? `<br><b>Câu của bạn sau khi sửa:</b> <span class="en">${esc(x.fixed)}</span>` : ""}${x.better ? `<br><b>Hay hơn một chút:</b> <span class="en">${esc(x.better)}</span>` : ""}</div>`; }); const ok = (j.items || []).filter(x => x.ok).length; if (ok >= 2) { hocHWDone(d, "wr", ok / 3); $("[data-res]", el).innerHTML = `<div class="note good">Đạt (${ok}/3 câu đúng). Chép “câu sau khi sửa” và “hay hơn” vào vở.</div>`; } else $("[data-res]", el).innerHTML = `<div class="note warn">Mới đúng ${ok}/3, cần 2/3. Đọc phần sửa, tự viết lại câu chưa đúng ở trên (đừng chép nguyên câu sửa), rồi nộp lại.</div>`; };
     if (st.fb) show(st.fb);
     $("[data-ai]", el).onclick = async () => {
       const ss = words.map((w, i) => ($(`[data-s="${i}"]`, el).value || "").trim()); st.s = ss; save();
@@ -15870,14 +15870,27 @@ async function hocHWPart(el, d, part) {
       try {
         const j = await SAMPLE.json(`You are an IELTS Writing teacher. A Vietnamese learner (now CEFR ${v.cur}) wrote ONE sentence for each target word. For each: is it grammatically correct AND is the target word used with the right meaning and natural collocation? Keep the learner's idea.
 ${words.map((w, i) => `${i + 1}. word "${w.w}" (= ${w.m}): ${ss[i]}`).join("\n")}
-Reply with ONLY JSON: {"items":[{"ok":true,"why":"IN SIMPLE VIETNAMESE: what is wrong (quote the English words) and how to fix it, or what is good, 1–2 sentences","fixed":"the learner's sentence with only the errors corrected","better":"the learner's same idea said a little better, at CEFR ${v.hi}"}]}`, { cache: false, modelTier: "quick" });
-        st.fb = j; st.tries++; save(); show(j);
-        (j.items || []).forEach((x, i) => { if (!x.ok && x.fixed && x.fixed !== ss[i]) addError("Writing", ss[i], x.fixed, x.why || ""); });
+Reply with ONLY JSON, exactly ${words.length} items in the same order: {"items":[{"ok":true,"why":"IN SIMPLE VIETNAMESE: what is wrong (quote the English words) and how to fix it, or what is good, 1–2 sentences","fixed":"the learner's sentence with only the errors corrected","better":"the learner's same idea said a little better, at CEFR ${v.hi}"}]}`, { cache: false, urgent: true });
+        const its = hocWrItems(j); if (its.length) { st.fb = { items: its }; st.tries++; save(); } show(j);
+        its.forEach((x, i) => { if (!x.ok && x.fixed && x.fixed !== ss[i]) addError("Writing", ss[i], x.fixed, x.why || ""); });
       } catch (e) { $("[data-res]", el).innerHTML = `<p class="badt">${esc(aiError(e))}</p>`; }
     };
   }
 }
 
+/* Đọc kết quả sửa câu dù AI trả về dạng nào (mảng, items/results/sentences, khóa 1/2/3, tên trường khác) */
+function hocWrItems(j) {
+  if (!j) return [];
+  let arr = Array.isArray(j) ? j : j.items || j.results || j.sentences || j.feedback || j.corrections || j.data || null;
+  if (!arr && typeof j === "object") { const vals = Object.values(j); arr = vals.length && vals.every(v => v && typeof v === "object" && !Array.isArray(v)) ? vals : vals.find(v => Array.isArray(v)) || null; }
+  if (!Array.isArray(arr)) return [];
+  const pick = (x, ks) => { for (const k of ks) if (x[k] != null && x[k] !== "") return x[k]; return ""; };
+  return arr.filter(x => x && typeof x === "object").map(x => {
+    const okv = pick(x, ["ok", "correct", "is_correct", "isCorrect", "valid", "dung"]);
+    const fixed = String(pick(x, ["fixed", "corrected", "correction", "corrected_sentence", "fix"]) || "");
+    return { ok: okv === true || /^(true|yes|đúng|correct)$/i.test(String(okv)), why: String(pick(x, ["why", "explanation", "feedback", "comment", "reason", "note"]) || ""), fixed, better: String(pick(x, ["better", "improved", "improved_sentence", "natural", "upgrade"]) || "") };
+  });
+}
 /* In ra giấy / lưu PDF (tùy chọn): câu hỏi trước, đáp án ở trang cuối */
 async function hocHWPrint(d, btn) {
   const { parts, errs, LS } = hocHWParts(d), w = window.open("", "_blank");
