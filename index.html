@@ -13592,7 +13592,7 @@ async function ghApi(path, opt = {}, tok) {
 function hocSyncPayload() {
   const docs = localDocs(), keep = {};
   let size = 0;
-  Object.keys(docs).sort((a, b) => (docs[b].at || 0) - (docs[a].at || 0)).forEach(k => { const d = docs[k]; if (!d || d.kind === "hocq" || d.kind === "hocdrill") return; const s = JSON.stringify(d).length; if (d.kind === "essay" || size + s < 2500000) { keep[k] = d; size += s; } });
+  Object.keys(docs).sort((a, b) => (docs[b].at || 0) - (docs[a].at || 0)).forEach(k => { const d = docs[k]; if (!d || d.kind === "hocdrill") return; if (d.kind === "hocq" && !(/^hw2-/.test(k) || ((k.match(/^hocq-(\d{4}-\d{2}-\d{2})/) || [])[1] || "") >= addDays(vnToday(), -7))) return; const s = JSON.stringify(d).length; if (d.kind === "essay" || size + s < 2500000) { keep[k] = d; size += s; } });
   return { v: 1, upd: S.upd || 0, at: Date.now(), dev: lsg("ta.dev", ""), state: S, docs: keep };
 }
 function hocMergeDeep(a, b, bNewer) {
