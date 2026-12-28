@@ -13663,6 +13663,10 @@ async function hocSyncConnect(tok, gistId) {
 }
 save = (orig => function () { orig(); hocSyncSoon(); })(save);
 document.addEventListener("visibilitychange", () => { if (!hocSyncInfo().on) return; if (document.hidden) { clearTimeout(SYNC_T); hocSyncPush(); } else hocSyncPull(); });
+/* Mở trang là tải tiến độ mới nhất từ máy kia; đang mở thì 3 phút kiểm tra một lần */
+setTimeout(() => { if (hocSyncInfo().on && !/^#ket-noi=/.test(location.hash || "")) hocSyncPull().then(() => { if (hocSyncInfo().on) toast("Đã tải tiến độ mới nhất từ các máy khác."); }); }, 800);
+setInterval(() => { if (hocSyncInfo().on && !document.hidden) hocSyncPull(); }, 180000);
+window.addEventListener("pagehide", () => { if (hocSyncInfo().on) { clearTimeout(SYNC_T); hocSyncPush(); } });
 /* Mở link kết nối từ mã QR (#ket-noi=…) */
 (function () {
   const m = (location.hash || "").match(/^#ket-noi=([A-Za-z0-9_\-]+)/);
