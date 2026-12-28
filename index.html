@@ -12825,13 +12825,13 @@ function hocMCQ(el, items, st, opt = {}) {
 
 /* ---------- Luyện nhanh: AI soạn câu ngắn đúng kỹ năng của bài ---------- */
 const HOC_QSPEC = {
-  tfng: `Each item: "q" = "Text: <one or two factual sentences>\\nStatement: <one statement>", "o" = ["TRUE","FALSE","NOT GIVEN"]. Use paraphrase, not copied words. Mix the three answers about equally. Traps: all/most/some/only, numbers, dates, cause vs result, things the text does not mention.`,
+  tfng: `Each item: "q" = "Text: <one or two factual sentences>\\nStatement: <one statement>", "o" = ["TRUE","FALSE","NOT GIVEN"]. Use paraphrase, not copied words. Mix the three answers about equally. Traps: all/most/some/only, numbers, dates, cause vs result, things the text does not mention. NOT GIVEN statements stay on the same topic and reuse words from the text so they LOOK answerable; FALSE statements change exactly one key detail (a qualifier, comparison, cause, time or number) so they look TRUE at first glance.`,
   ynng: `Each item: "q" = "Writer: <one or two sentences giving the writer's opinion or reporting other people's views>\\nStatement: <statement about the writer's view>", "o" = ["YES","NO","NOT GIVEN"]. Mix the answers. Traps: views of other people that the writer only reports, hedged opinions.`,
-  mc: `Each item: "q" = a 2–3 sentence text, then a question; "o" = 4 options written "A …", "B …", "C …", "D …". Traps: an option that copies words but changes the meaning, an option that is true but does not answer the question.`,
-  head: `Each item: "q" = a 3–4 sentence paragraph, then "Best heading?"; "o" = 3 short headings. One heading matches the whole paragraph; one matches only a detail (trap).`,
-  minfo: `Each item: "q" = one sentence taken from a paragraph, then "What kind of information is this?"; "o" = 3–4 labels such as "an example", "a reason", "a comparison", "a prediction", "a definition", "a problem", "a solution", "a statistic".`,
-  mfeat: `Each item: "q" = 2–3 sentences in which two or three named researchers say different things, then one statement; "o" = the researchers' names. Paraphrase the statement.`,
-  summ: `Each item: "q" = "Text: <one sentence>\\nSummary: <a paraphrase of it with one gap ___>"; "o" = 4 words or short phrases; only one fits both the meaning and the grammar of the gap.`,
+  mc: `Each item: "q" = a 2–3 sentence text, then a question; "o" = 4 options written "A …", "B …", "C …", "D …", ALL about the same topic and all looking possible: the correct one paraphrases the text; one is true in the text but does not answer the question; one copies words from the text but changes the meaning (wrong cause, wrong person, opposite, too general); one is a reasonable assumption the text never states.`,
+  head: `Each item: "q" = a 3–4 sentence paragraph, then "Best heading?"; "o" = 4 short headings, ALL about the same topic as the paragraph: exactly one states the main idea of the WHOLE paragraph in different words; one matches only a detail or example in the paragraph; one reuses key words from the paragraph but says something it does not say or the opposite; one is about the same subject but a different aspect the paragraph does not cover. A learner who just matches words must pick a wrong heading.`,
+  minfo: `Each item: "q" = one sentence taken from a paragraph, then "What kind of information is this?"; "o" = 4 labels such as "an example", "a reason", "a result", "a comparison", "a prediction", "a definition", "a problem", "a solution", "a statistic"; choose labels that are close to each other for that sentence (e.g. a reason vs a result, an example vs a statistic) so the learner must think.`,
+  mfeat: `Each item: "q" = 2–3 sentences in which two or three named researchers say different things, then one statement; "o" = the researchers' names. Paraphrase the statement; the other researchers mention related words or the opposite view so that matching words alone gives the wrong name.`,
+  summ: `Each item: "q" = "Text: <one sentence>\\nSummary: <a paraphrase of it with one gap ___>"; "o" = 4 words or short phrases of the same word class; at least two fit the grammar of the gap and appear in or near the text, but only one fits the meaning.`,
   mend: `Each item: "q" = "Text: <one or two sentences>\\nBeginning: <sentence beginning>"; "o" = 3–4 endings; only one is correct in meaning AND grammar; include one grammatical but wrong-meaning ending and one ungrammatical ending.`,
   comp: `Each item: "q" = "Text: <one or two sentences>\\nComplete (NO MORE THAN TWO WORDS): <paraphrased sentence with a gap ___>"; "o" = 4 candidate answers; include one that is too long for the word limit, one that is the wrong word form, and one copied from the wrong part of the text.`,
   L: p => `This is LISTENING practice for IELTS Part ${p}. Every item MUST have "say": 1–3 natural spoken British English sentences that the learner will HEAR (read aloud by text-to-speech, one voice; for conversations write "Woman: … Man: …"). The learner does not see "say" before answering. "q" asks about what they heard; "o" = 3–4 options. ${{
@@ -16037,7 +16037,13 @@ const HOC_KEY_RULES = `OFFICIAL IELTS RULES for TRUE/FALSE/NOT GIVEN and YES/NO/
 - FALSE/NO: the text DIRECTLY states the opposite of the statement's main claim, so both cannot be true.
 - NOT GIVEN: the text does not give enough information to decide. If the statement's main claim is a comparison with a group, place or thing that the text never mentions (e.g. "earlier than campus-based students" when the text never talks about campus-based students), or adds a reason, time, number or result the text never mentions, the answer is NOT GIVEN, even if a word such as "always" seems to clash with something nearby.
 - Never decide FALSE from an indirect inference; FALSE needs a direct contradiction of the same claim about the same people or thing.`;
+const HOC_DISTRACT = `WRONG OPTIONS MUST BE REAL IELTS TRAPS (very important):
+- All options are about the SAME topic as the text. Never use an option from an unrelated field that can be ruled out without reading the text.
+- The correct option usually uses DIFFERENT words from the text (paraphrase); at least one wrong option repeats words from the text but does not match its meaning.
+- Each wrong option must be attractive for a reason: true but not the answer, only a detail, a reused keyword with a changed meaning, the opposite, too general or too specific, or a reasonable assumption the text never states.
+- A learner who reads only the options, or only matches words, should get the item WRONG.`;
 const HOC_GEN_RULES = `${HOC_KEY_RULES}
+${HOC_DISTRACT}
 - Every item must have ONE answer that any IELTS examiner would agree on. If an item could be argued two ways, rewrite it until it cannot. For NOT GIVEN items, make the missing information obvious once the learner looks for it; for FALSE items, put the direct opposite in the text.`;
 hocQuickPrompt = (orig => function (L, n, topic) {
   return orig(L, n, topic).replace("Reply with ONLY JSON", `${HOC_GEN_RULES}\nReply with ONLY JSON`);
@@ -16060,17 +16066,20 @@ async function hocVerifyItems(items, L, o = {}) {
 ${HOC_KEY_RULES}
 For multiple choice give the single best option, or the required number of options for "Choose TWO/THREE".
 ${items.map((x, i) => hocItemText(x, i + 1)).join("\n\n")}
-Reply with ONLY JSON: {"items":[{"n":1,"answer":["exact text of the option(s) you choose"],"clear":true}]} — set "clear" to false if the item is ambiguous or no single answer is defensible.`, { cache: false, bg: !!o.bg, think: "medium" });
+Reply with ONLY JSON: {"items":[{"n":1,"answer":["exact text of the option(s) you choose"],"clear":true,"weak":false}]} — set "clear" to false if the item is ambiguous or no single answer is defensible; set "weak" to true if the answer is obvious without really understanding the text (wrong options on a different topic, absurd, or easy to rule out from the options alone).`, { cache: false, bg: !!o.bg, think: "medium" });
     const res = (j && (j.items || j.results)) || (Array.isArray(j) ? j : []);
     if (!res.length) return items;
-    const out = [];
+    const out = [], weak = [];
     items.forEach((x, i) => {
       const r = res.find(y => +y.n === i + 1) || res[i]; if (!r) { out.push(Object.assign(x, { ver: 0 })); return; }
       const ans = (Array.isArray(r.answer) ? r.answer : [r.answer]).map(v => hocOptIdx(x, v)).filter(k => k >= 0).sort((p, q) => p - q);
       const key = x.multi || [x.a], same = ans.length === key.length && ans.every(k => key.includes(k));
-      if (same && r.clear !== false) out.push(Object.assign(x, { ver: 1 }));
+      if (same && r.clear !== false) (r.weak === true || /^true$/i.test(String(r.weak)) ? weak : out).push(Object.assign(x, { ver: 1 }));
     });
-    return out.length >= Math.min(5, Math.ceil(items.length / 2)) ? out : items.map(x => Object.assign(x, { ver: 0 }));
+    const need = Math.min(5, Math.ceil(items.length / 2));
+    if (out.length >= need) return out;
+    if (out.length + weak.length >= need) return out.concat(weak.slice(0, need - out.length));
+    return items.map(x => Object.assign(x, { ver: 0 }));
   } catch (e) { return items.map(x => Object.assign(x, { ver: 0 })); }
 }
 
@@ -16228,6 +16237,12 @@ VIEWS["on-tap"] = renderHocReview;
 hocExtrasHTML = (orig => function (P) { return orig(P).replace('<button class="btn ghost" type="button" data-x="hw">Bài về nhà</button>', '<button class="btn ghost" type="button" data-x="hw">Bài về nhà</button><button class="btn ghost" type="button" data-x="core">Học 10 từ IELTS hay gặp</button>'); })(hocExtrasHTML);
 hocOpenExtra = (orig => function (id, P) { if (id === "core") return hocCoreSheet(); return orig(id, P); })(hocOpenExtra);
 (function () { const css = document.createElement("style"); css.textContent = `.hoc-corelist{display:grid;gap:4px;margin-top:8px}.hoc-corew{gap:8px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--rule);padding:4px 0}.hoc-corew .tag{margin-left:auto}.tag.good{background:var(--ok-soft);color:var(--ok)}.tag.muted{opacity:.7}`; document.head.appendChild(css); })();
+
+/* AI soạn bài đọc và dạng đề lạ cũng phải có bẫy thật */
+aiReadPrompt = (orig => function (type, topic) { return orig(type, topic) + "\n" + HOC_DISTRACT + "\n" + HOC_KEY_RULES; })(aiReadPrompt);
+hocOddPrompt = (orig => function (fmt, topic) { return orig(fmt, topic).replace("Reply with ONLY JSON", HOC_DISTRACT + "\nReply with ONLY JSON"); })(hocOddPrompt);
+/* Một lần: bỏ các bộ câu đã soạn sẵn cho những ngày sau (soạn theo luật cũ, bẫy yếu) để soạn lại */
+(function () { try { if (localStorage.getItem("ta.distract1")) return; const all = localDocs(), t = vnToday(); let n = 0; Object.keys(all).forEach(k => { const m = k.match(/^hocq-(\d{4}-\d{2}-\d{2})-/); if (m && m[1] > t) { delete all[k]; n++; } }); localStorage.setItem(LOCAL_DOCS, JSON.stringify(all)); localStorage.setItem("ta.distract1", "1"); } catch (e) { } })();
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
