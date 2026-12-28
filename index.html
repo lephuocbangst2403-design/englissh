@@ -16181,6 +16181,54 @@ renderHocHome = (orig => function (main) {
 })(renderHocHome);
 VIEWS["hom-nay"] = renderHocHome;
 
+/* ---------- Học 181 từ IELTS hay gặp: xem trước, kiểm tra sau, có danh sách trạng thái ---------- */
+function coreStatus(it) { const s = coreSt(it.id); return !s ? { k: "new", t: "Chưa học" } : s.box >= 3 ? { k: "ok", t: "✓ Thuộc chắc" } : { k: "mid", t: `Đang học · ôn lại ${s.due <= vnToday() ? "hôm nay" : fmtDM(s.due)}` }; }
+function coreSay(w, r) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(w).split("/")[0]); u.lang = "en-GB"; u.rate = r || 0.9; const v = speechSynthesis.getVoices().find(v => /en-GB/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { } }
+function hocCoreSheet() {
+  const body = openSheet("Từ IELTS hay gặp", `${CORE_ALL.length} từ: nghe-viết chính tả, từ đồng nghĩa, từ học thuật`); hocCoreHome(body);
+}
+function hocCoreHome(body) {
+  const d = vnToday(), all = CORE_ALL, ok = all.filter(x => coreStatus(x).k === "ok").length, mid = all.filter(x => coreStatus(x).k === "mid").length, due = coreDue(d), fresh = all.filter(x => !coreSt(x.id));
+  const deck = (t, name, note) => { const L = all.filter(x => x.t === t); return `<details class="sheetcard"><summary><b>${name}</b> <span class="small muted">· ${L.filter(x => coreStatus(x).k === "ok").length}/${L.length} thuộc chắc · ${note}</span></summary><div class="hoc-corelist">${L.map(x => { const s = coreStatus(x); return `<div class="row hoc-corew"><button class="btn link sm" type="button" data-say="${esc(x.w)}">🔊</button><b class="en">${esc(x.w.replace("/", " / "))}</b><span class="small">${esc(x.vi)}${x.syn ? ` · <span class="en">${esc(x.syn)}</span>` : ""}</span><span class="tag ${s.k === "ok" ? "good" : s.k === "mid" ? "" : "muted"}">${esc(s.t)}</span></div>`; }).join("")}</div></details>`; };
+  body.innerHTML = `<p><b class="num">${ok}</b> thuộc chắc · <b class="num">${mid}</b> đang học · <b class="num">${fresh.length}</b> chưa học.</p>
+    <p class="small muted">“Thuộc chắc” = trả lời đúng 3 lần vào các ngày khác nhau (học hôm nay, ôn ngày mai, ôn lại sau 3 ngày). Trả lời sai thì từ quay lại từ đầu. Mỗi buổi học đã có 4 từ ở phần khởi động; ở đây bạn học thêm bao nhiêu tùy sức.</p>
+    <div class="row wrap">${due.length ? `<button class="btn primary" type="button" data-due>Ôn ${due.length} từ đến hạn</button>` : ""}<button class="btn ${due.length ? "ghost" : "primary"}" type="button" data-new ${fresh.length ? "" : "disabled"}>Học 10 từ mới</button></div>
+    ${deck("sp", "1. Listening: nghe và viết đúng chính tả", "hay mất điểm vì viết sai")}${deck("sy", "2. Từ đồng nghĩa đề hay dùng để diễn đạt lại", "chìa khóa của Reading, Listening")}${deck("aw", "3. Từ học thuật trong bài đọc, bài viết", "đọc hiểu và Writing")}`;
+  $$("[data-say]", body).forEach(b => b.onclick = () => coreSay(b.dataset.say));
+  const nb = $("[data-new]", body); if (nb) nb.onclick = () => hocCoreLearn(body, fresh.slice(0, 10), true);
+  const db = $("[data-due]", body); if (db) db.onclick = () => hocCoreLearn(body, due.slice(0, 15), false);
+}
+function hocCoreLearn(body, list, isNew) {
+  const d = vnToday();
+  const quiz = () => {
+    let i = 0, right = 0; const wrong = [];
+    const next = () => {
+      if (i >= list.length) {
+        body.innerHTML = `<div class="note ${right >= list.length * 0.8 ? "good" : "warn"}"><b>Đúng ${right}/${list.length}.</b> ${wrong.length ? `Từ sai sẽ quay lại vào ngày mai: <span class="en">${wrong.map(x => esc(x.w)).join(", ")}</span>. Đọc to mỗi từ 3 lần.` : "Các từ này sẽ được hỏi lại vào ngày mai, rồi sau 3 ngày, để thành “thuộc chắc”."}</div><div class="row wrap"><button class="btn primary" type="button" data-more>Học tiếp 10 từ mới</button><button class="btn ghost" type="button" data-home>Về danh sách từ</button></div>`;
+        $("[data-more]", body).onclick = () => { const f = CORE_ALL.filter(x => !coreSt(x.id)); if (f.length) hocCoreLearn(body, f.slice(0, 10), true); else hocCoreHome(body); };
+        $("[data-home]", body).onclick = () => hocCoreHome(body); return;
+      }
+      body.innerHTML = `<p class="small muted">Kiểm tra ${i + 1}/${list.length}</p><div data-card></div><div data-nx></div>`;
+      coreCard($("[data-card]", body), list[i], d, ok => { if (ok) right++; else wrong.push(list[i]); save(); $("[data-nx]", body).innerHTML = `<button class="btn primary sm" type="button" data-go>${i + 1 < list.length ? "Từ tiếp ›" : "Xem kết quả"}</button>`; const g = $("[data-go]", body); g.onclick = () => { i++; next(); }; g.focus({ preventScroll: true }); });
+    };
+    next();
+  };
+  if (!isNew) return quiz();
+  body.innerHTML = `<p><b>Bước 1: xem và nghe ${list.length} từ mới</b> <span class="small muted">(đọc to theo, khoảng 3 phút)</span></p>${list.map(x => `<div class="hoc-q"><div class="row"><button class="btn link sm" type="button" data-say="${esc(x.w)}">🔊</button><b class="en">${esc(x.w.replace("/", " / "))}</b> = ${esc(x.vi)}</div>${x.syn ? `<p class="small">Đề hay thay bằng: <b class="en">${esc(x.syn)}</b></p>` : ""}${x.ex ? `<p class="small en">${mkHTML(x.ex)}</p>` : ""}${x.t === "sp" ? `<p class="small muted">Chú ý chính tả: <span class="en">${esc(x.w.split("/")[0].split("").join(" "))}</span></p>` : ""}</div>`).join("")}<div class="row wrap"><button class="btn primary" type="button" data-test>Bước 2: kiểm tra (che hết, tự nhớ)</button></div>`;
+  $$("[data-say]", body).forEach(b => b.onclick = () => coreSay(b.dataset.say));
+  $("[data-test]", body).onclick = () => quiz();
+}
+renderHocReview = (orig => function (main) {
+  const was = HOC_RV && HOC_RV.root && main.contains(HOC_RV.root);
+  orig(main); if (was) return;
+  $$("p.small", main).forEach(p => { if (/Đã thuộc chắc/.test(p.textContent) && !p.dataset.core) { p.dataset.core = 1; p.insertAdjacentHTML("beforeend", ` <button class="btn primary sm" type="button" data-coreopen>Học từ IELTS hay gặp</button>`); } });
+  $$("[data-coreopen]", main).forEach(b => b.onclick = () => hocCoreSheet());
+})(renderHocReview);
+VIEWS["on-tap"] = renderHocReview;
+hocExtrasHTML = (orig => function (P) { return orig(P).replace('<button class="btn ghost" type="button" data-x="hw">Bài về nhà</button>', '<button class="btn ghost" type="button" data-x="hw">Bài về nhà</button><button class="btn ghost" type="button" data-x="core">Học 10 từ IELTS hay gặp</button>'); })(hocExtrasHTML);
+hocOpenExtra = (orig => function (id, P) { if (id === "core") return hocCoreSheet(); return orig(id, P); })(hocOpenExtra);
+(function () { const css = document.createElement("style"); css.textContent = `.hoc-corelist{display:grid;gap:4px;margin-top:8px}.hoc-corew{gap:8px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--rule);padding:4px 0}.hoc-corew .tag{margin-left:auto}.tag.good{background:var(--ok-soft);color:var(--ok)}.tag.muted{opacity:.7}`; document.head.appendChild(css); })();
+
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
   const v = (location.hash || "#hom-nay").slice(1);
