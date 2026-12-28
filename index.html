@@ -12638,7 +12638,7 @@ VIEWS["hom-nay"] = renderHocHome; VIEWS["hoc"] = renderHocPlayer; VIEWS["lich"] 
 renderHeader = function () {
   const today = vnToday(), left = Math.max(0, diffDays(today, COURSE.examFrom)), k = GEMINI.key();
   const n = today >= HOC.start ? hocNo(today) : 0;
-  $("#hdrMeta").innerHTML = `<span class="chip solid">${today < HOC.start ? "Bắt đầu 25/12" : `Buổi ${n}/${hocTotal()}`}</span><span class="chip">còn <b class="num">${left}</b> ngày đến kỳ thi</span>${k ? "" : `<a class="chip warn" href="#cai-dat">Chưa kết nối Gemini</a>`}`;
+  $("#hdrMeta").innerHTML = `<span class="chip solid">${today < HOC.start ? "Bắt đầu 25/12" : `Buổi ${n}/${hocTotal()}`}</span><span class="chip">còn <b class="num">${left}</b> ngày đến kỳ thi</span>${k ? "" : `<a class="chip warn" href="#cai-dat">Chưa kết nối Gemini</a>`}${typeof hocSyncInfo === "function" ? (hocSyncInfo().on ? `<a class="chip" href="#cai-dat" title="Tiến độ tự lưu lên tài khoản, máy khác mở trang là thấy">● Đã đăng nhập</a>` : `<a class="chip warn" href="#cai-dat" title="Tiến độ đang chỉ ở máy này">Chưa đăng nhập</a>`) : ""}`;
   const cur = location.hash || "#hom-nay";
   $$(".nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === cur));
 };
@@ -13649,7 +13649,7 @@ async function hocSyncPush() {
   } catch (e) { SYNC_ERR = e && e.code === "bad_token" ? "Mã GitHub hết hạn hoặc sai" : "Chưa đồng bộ được (mạng?)"; }
   finally { SYNC_BUSY = false; }
 }
-function hocSyncSoon(ms) { if (!hocSyncInfo().on) return; clearTimeout(SYNC_T); SYNC_T = setTimeout(hocSyncPush, ms || 8000); }
+function hocSyncSoon(ms) { if (!hocSyncInfo().on) return; clearTimeout(SYNC_T); SYNC_T = setTimeout(hocSyncPush, ms || 4000); }
 async function hocSyncConnect(tok, gistId) {
   await ghApi("/user", {}, tok);
   let id = gistId || "";
@@ -13664,7 +13664,7 @@ async function hocSyncConnect(tok, gistId) {
 save = (orig => function () { orig(); hocSyncSoon(); })(save);
 document.addEventListener("visibilitychange", () => { if (!hocSyncInfo().on) return; if (document.hidden) { clearTimeout(SYNC_T); hocSyncPush(); } else hocSyncPull(); });
 /* Mở trang là tải tiến độ mới nhất từ máy kia; đang mở thì 3 phút kiểm tra một lần */
-setTimeout(() => { if (hocSyncInfo().on && !/^#ket-noi=/.test(location.hash || "")) hocSyncPull().then(() => { if (hocSyncInfo().on) toast("Đã tải tiến độ mới nhất từ các máy khác."); }); }, 800);
+setTimeout(() => { if (hocSyncInfo().on && !/^#ket-noi=/.test(location.hash || "")) hocSyncPull().then(() => { if (hocSyncInfo().on) toast("Đã tải tiến độ mới nhất của bạn."); }); }, 800);
 setInterval(() => { if (hocSyncInfo().on && !document.hidden) hocSyncPull(); }, 180000);
 window.addEventListener("pagehide", () => { if (hocSyncInfo().on) { clearTimeout(SYNC_T); hocSyncPush(); } });
 /* Mở link kết nối từ mã QR (#ket-noi=…) */
@@ -13675,7 +13675,7 @@ window.addEventListener("pagehide", () => { if (hocSyncInfo().on) { clearTimeout
     const j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")))));
     if (j.k) GEMINI.setKey(j.k);
     history.replaceState(null, "", location.pathname + "#on-tap");
-    if (j.g && j.i) hocSyncConnect(j.g, j.i).then(() => { toast("Đã kết nối máy này: chung tiến độ với laptop."); renderView(); }).catch(() => toast("Chưa kết nối được. Thử quét lại mã."));
+    if (j.g && j.i) hocSyncConnect(j.g, j.i).then(() => { toast("Đã đăng nhập máy này: tiến độ đã học ở máy khác đã được tải về."); renderView(); }).catch(() => toast("Chưa đăng nhập được. Kiểm tra mạng rồi mở lại link."));
   } catch (e) { history.replaceState(null, "", location.pathname + "#cai-dat"); }
 })();
 function hocPairLink() {
@@ -13686,27 +13686,29 @@ function hocPairLink() {
 function hocLoadQR() { return new Promise((res, rej) => { if (window.qrcode) return res(); const s = document.createElement("script"); s.src = "qrcode.js"; s.onload = () => res(); s.onerror = rej; document.head.appendChild(s); }); }
 function hocSyncCard(el) {
   const sy = hocSyncInfo();
-  el.innerHTML = `<h3>Đồng bộ laptop ↔ điện thoại (hoặc máy ở chỗ làm)</h3>
-    ${sy.on ? `<p class="okt">Đang bật. Lần đồng bộ cuối: ${esc(sy.when)}.${SYNC_ERR ? ` <span class="badt">${esc(SYNC_ERR)}</span>` : ""}</p>
-      <p><b>Thêm máy khác:</b> mở trang này trên máy kia rồi quét mã dưới bằng camera điện thoại (hoặc bấm Chép link, gửi cho chính bạn qua Zalo/email rồi mở trên máy kia).</p>
-      <div data-qr class="hoc-qr"></div><div class="row wrap"><button class="btn ghost sm" type="button" data-copy>Chép link kết nối</button><button class="btn ghost sm" type="button" data-now>Đồng bộ ngay</button><button class="btn ghost sm" type="button" data-off>Tắt đồng bộ trên máy này</button></div>
-      <p class="small muted">Mã và link này chứa khóa của bạn: đừng gửi cho người khác.</p>`
-    : `<p>Tiến độ đang lưu riêng trong trình duyệt máy này. Bật đồng bộ để học trên laptop, ôn trên điện thoại mà vẫn chung một tiến độ. Dữ liệu cất trong một ghi chú bí mật (Gist) trên tài khoản GitHub của bạn.</p>
+  el.innerHTML = `<h3 id="dang-nhap">${sy.on ? "Đã đăng nhập: học tiếp trên mọi máy" : "Đăng nhập: học tiếp trên mọi máy"}</h3>
+    ${sy.on ? `<p class="okt">Máy này đã đăng nhập. Tiến độ tự lưu lên tài khoản vài giây sau mỗi lần bạn làm bài; máy khác mở trang là thấy đúng chỗ bạn đã học tới. Lần lưu gần nhất: ${esc(sy.when)}.${SYNC_ERR ? ` <span class="badt">${esc(SYNC_ERR)}</span>` : ""}</p>
+      <p><b>Đăng nhập máy khác (mỗi máy một lần):</b> trên điện thoại thì quét mã dưới; trên laptop khác thì bấm “Chép link đăng nhập”, gửi cho chính bạn qua Zalo/email, rồi mở link đó trên máy kia. Nên ghim tin nhắn có link này để lúc nào cần cũng có.</p>
+      <div data-qr class="hoc-qr"></div><div class="row wrap"><button class="btn ghost sm" type="button" data-copy>Chép link đăng nhập</button><button class="btn ghost sm" type="button" data-now>Lưu ngay</button><button class="btn ghost sm" type="button" data-off>Đăng xuất khỏi máy này</button></div>
+      <p class="small muted">Mã QR và link này giống mật khẩu (chứa khóa của bạn): đừng gửi cho người khác.</p>`
+    : `<p><b>Chưa đăng nhập:</b> tiến độ đang chỉ nằm trên máy này. Đăng nhập một lần trên mỗi máy, sau đó làm ở máy A tới 17h, qua máy B mở trang là học tiếp đúng chỗ đó. Tài khoản là chính GitHub của bạn (tiến độ cất trong một ghi chú bí mật trên GitHub của bạn, miễn phí).</p>
+      <div class="note small"><b>Đã đăng nhập trên máy khác rồi?</b> Không cần làm lại các bước dưới: mở <b>link đăng nhập</b> bạn đã gửi cho mình (Zalo/email) ngay trên máy này, hoặc quét mã QR ở trang Cài đặt của máy kia. Cũng có thể dán lại đúng mã <span class="en">ghp_…</span> cũ vào ô dưới.</div>
+      <p><b>Lần đầu tiên (tạo tài khoản):</b></p>
       <ol class="hoc-ol"><li>Bấm <a href="https://github.com/settings/tokens/new?scopes=gist&description=IELTS%207.0%20dong%20bo" target="_blank" rel="noopener"><b>Mở trang tạo mã GitHub</b></a> (đăng nhập GitHub nếu được hỏi). Trang đã chọn sẵn quyền <b>gist</b>.</li>
       <li>Ở ô <b>Expiration</b>, chọn <b>No expiration</b> (hoặc một ngày sau kỳ thi), để mã không hết hạn giữa chừng.</li>
       <li>Kéo xuống cuối, bấm <b>Generate token</b>, rồi bấm nút copy cạnh dãy chữ <span class="en">ghp_…</span>.</li>
-      <li>Quay lại đây, dán vào ô dưới, bấm <b>Bật đồng bộ</b>. Sau đó trang hiện một mã QR để quét bằng điện thoại.</li></ol>
-      <div class="row hoc-vin"><input class="inp" type="password" data-tok placeholder="Dán mã ghp_… vào đây" autocomplete="off"><button class="btn primary" type="button" data-on>Bật đồng bộ</button></div><p class="small" data-msg></p>`}`;
+      <li>Quay lại đây, dán vào ô dưới, bấm <b>Đăng nhập</b>. Sau đó trang hiện mã QR và link đăng nhập cho máy khác.</li></ol>
+      <div class="row hoc-vin"><input class="inp" type="password" data-tok placeholder="Dán mã ghp_… vào đây" autocomplete="off"><button class="btn primary" type="button" data-on>Đăng nhập</button></div><p class="small" data-msg></p>`}`;
   if (sy.on) {
     hocLoadQR().then(() => { const q = qrcode(0, "L"); q.addData(hocPairLink()); q.make(); $("[data-qr]", el).innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }).catch(() => { $("[data-qr]", el).innerHTML = `<p class="small muted">Không tạo được mã QR. Dùng nút Chép link.</p>`; });
-    $("[data-copy]", el).onclick = async () => { try { await navigator.clipboard.writeText(hocPairLink()); toast("Đã chép link. Gửi cho chính bạn rồi mở trên máy kia."); } catch (e) { toast("Không chép được."); } };
+    $("[data-copy]", el).onclick = async () => { try { await navigator.clipboard.writeText(hocPairLink()); toast("Đã chép link đăng nhập. Gửi cho chính bạn rồi mở trên máy kia."); } catch (e) { toast("Không chép được."); } };
     $("[data-now]", el).onclick = async () => { await hocSyncPull(); await hocSyncPush(); renderView(); };
     $("[data-off]", el).onclick = () => { ["ta.gh", "ta.gist", "ta.syncBase", "ta.syncAt"].forEach(k => lss(k, null)); renderView(); };
   } else {
     const go = async () => {
       const t = $("[data-tok]", el).value.trim(), m = $("[data-msg]", el); if (!t) { m.textContent = "Dán mã vào ô trước đã."; return; }
       m.textContent = "Đang kết nối…";
-      try { const r = await hocSyncConnect(t); m.innerHTML = `<span class="okt">${r === "created" ? "Đã bật đồng bộ." : "Đã nối vào dữ liệu có sẵn trên GitHub."}</span>`; setTimeout(() => renderView(), 700); }
+      try { const r = await hocSyncConnect(t); m.innerHTML = `<span class="okt">${r === "created" ? "Đã tạo tài khoản và đăng nhập máy này." : "Đã đăng nhập: tải xong tiến độ đã học ở máy khác."}</span>`; setTimeout(() => renderView(), 700); }
       catch (e) { m.innerHTML = `<span class="badt">${e && e.code === "bad_token" ? "Mã không đúng hoặc đã hết hạn. Tạo mã mới rồi dán lại." : "Chưa kết nối được. Kiểm tra mạng rồi thử lại."}</span>`; }
     };
     $("[data-on]", el).onclick = go; $("[data-tok]", el).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
@@ -13715,7 +13717,7 @@ function hocSyncCard(el) {
 renderHocSettings = (orig => function (main) {
   orig(main);
   const sec = document.createElement("section"); sec.className = "sheetcard"; const first = $("section.sheetcard", main);
-  if (first) first.after(sec); else main.appendChild(sec);
+  if (first) first.before(sec); else main.appendChild(sec);
   hocSyncCard(sec);
 })(renderHocSettings);
 
@@ -16167,6 +16169,17 @@ Reply with ONLY JSON: {"items":[{"n":1,"ok":true,"why":"IN SIMPLE VIETNAMESE, 1 
   }
   return orig(el, d, part);
 })(hocHWPart);
+
+/* Máy chưa đăng nhập: nhắc ngay ở trang Hôm nay */
+renderHocHome = (orig => function (main) {
+  orig(main);
+  if (hocSyncInfo().on) return;
+  const hero = $(".hoc-hero", main); if (!hero) return;
+  const has = Object.keys(H().days || {}).some(d => Object.keys((H().days[d] || {}).st || {}).length);
+  hero.insertAdjacentHTML("afterend", `<section class="sheetcard hoc-login"><h3>${has ? "Tiến độ đang chỉ nằm trên máy này" : "Đã học trên máy khác rồi?"}</h3><p class="small">${has ? "Đăng nhập một lần để qua máy khác mở trang là học tiếp đúng chỗ này." : "Mở link đăng nhập bạn đã gửi cho mình (Zalo/email) trên máy này, hoặc đăng nhập ở Cài đặt, để hiện đúng chỗ bạn đã học tới."}</p><a class="btn primary sm" href="#cai-dat" data-login>Đăng nhập</a></section>`);
+  const a = $("[data-login]", main); if (a) a.onclick = () => setTimeout(() => { const t = document.getElementById("dang-nhap"); if (t) t.scrollIntoView({ block: "start" }); }, 400);
+})(renderHocHome);
+VIEWS["hom-nay"] = renderHocHome;
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
