@@ -16439,6 +16439,56 @@ hocMemoCard = (orig => function (box, id, d, onDone) {
   };
 })(hocMemoCard);
 hocMemoAll = (orig => function () { const out = orig(); Object.values(out).forEach(x => { if (x && x.key === "my") x.f = String(x.f).replace(" (nói to trước, rồi xem)", ""); }); return out; })(hocMemoAll);
+/* ---------- Câu Reading/Listening làm sai: không bắt gõ lại đáp án nữa ----------
+   Xem lại câu sai (đáp án + vì sao), rồi làm 6 câu MỚI cùng dạng; đúng từ 5/6 là xong lỗi đó. */
+const hocIsQErr = e => !!e && (e.sk === "Reading" || e.sk === "Listening") && / · câu \d+/.test(String(e.wr || ""));
+function hocQErrLesson(e, P) {
+  if (e.sk === "Reading") {
+    const lab = (String(e.wr).match(/ · câu \d+ \(([^)]+)\)/) || [])[1] || "", t = Object.keys(RTYPES).find(k => RTYPES[k].split(" (")[0] === lab) || "tfng";
+    return { key: "R:" + t, skill: "R", t, name: `Reading · ${RTYPES[t] || t}`, can: HOC_CAN.R[t] || "Làm đúng dạng câu hỏi này" };
+  }
+  const prevL = hocDayLessons(hocPrevStudyDay(P.d) || P.d).find(L => L.skill === "L"), part = prevL ? prevL.part : 1;
+  return { key: "L:" + part, skill: "L", part, name: `Listening · Part ${part}`, can: HOC_CAN.L[part] };
+}
+function hocQErrs(P) {
+  const h = H(), prev = hocPrevStudyDay(P.d);
+  return (S.errors || []).filter(e => hocIsQErr(e) && !(h.fix[e.id] >= 2) && e.d < P.d && (prev ? e.d >= prev : true));
+}
+hocOnItems = (orig => function (P, day) {
+  const I = orig(P, day);
+  if (I.errs && I.errs.some(id => hocIsQErr((S.errors || []).find(e => e.id === id)))) { I.errs = I.errs.filter(id => !hocIsQErr((S.errors || []).find(e => e.id === id))); save(); }
+  if (!I.qerr) { const groups = {}; hocQErrs(P).forEach(e => { const L = hocQErrLesson(e, P); (groups[L.key] = groups[L.key] || { L, ids: [] }).ids.push(e.id); }); I.qerr = groups; save(); }
+  return I;
+})(hocOnItems);
+hocOnStep = (orig => function (el, ctx) {
+  const P = ctx.P, day = ctx.day, h = H(), I = hocOnItems(P, day), G = I.qerr || {};
+  orig(el, ctx);
+  const keys = Object.keys(G); if (!keys.length) return;
+  day.on = day.on || { e: {}, r: {}, b: {} }; day.on.q = day.on.q || {};
+  const lone = el.firstElementChild && el.firstElementChild.classList.contains("note") && /không có lỗi/.test(el.firstElementChild.textContent);
+  if (lone) el.innerHTML = "";
+  const sec = document.createElement("div");
+  sec.innerHTML = `<h4>Câu Reading / Listening làm sai buổi trước</h4><p class="small muted">Không cần gõ lại đáp án. Đọc lại vì sao mình sai, rồi làm 6 câu <b>mới</b> cùng dạng; đúng từ 5/6 là xong.</p>${keys.map(k => { const g = G[k], errs = g.ids.map(id => (S.errors || []).find(e => e.id === id)).filter(Boolean); return `<div class="hoc-q" data-qg="${esc(k)}"><p><b>${esc(g.L.name)}</b> · ${errs.length} câu sai</p><details class="small"><summary>Xem lại các câu đã sai</summary><ul>${errs.map(e => `<li><span class="en">${esc(String(e.wr).replace(/^.*? · /, ""))}</span> → đáp án: <b class="en">${esc(e.rt)}</b>${e.why ? `<br><span class="muted">${esc(e.why)}</span>` : ""}</li>`).join("")}</ul></details><div data-q></div></div>`; }).join("")}`;
+  el.prepend(sec);
+  day.qz = day.qz || {};
+  keys.forEach(k => {
+    const g = G[k], box = $(`[data-qg="${CSS.escape(k)}"]`, sec), q = $("[data-q]", box);
+    if (day.on.q[k]) { q.innerHTML = `<div class="note good small">Đã đạt phần này.</div>`; return; }
+    const sid = "qerr:" + k, L = Object.assign({}, g.L, { key: g.L.key + ":no" });
+    hocQuick(q, Object.assign({}, ctx, { s: { id: sid } }), L, 6, { sid, fresh: false });
+    const chk = setInterval(() => { const x = day.qz[sid]; if (!document.body.contains(q)) { clearInterval(chk); return; } if (x && x.total && x.n >= x.total && x.ok >= Math.ceil(x.total * 0.8)) { clearInterval(chk); day.on.q[k] = 1; g.ids.forEach(id => h.fix[id] = 2); save(); } }, 800);
+  });
+})(hocOnStep);
+hocDetect = (orig => function (P, s, day) {
+  const r = orig(P, s, day);
+  if ((s.det || {}).t !== "onloi") return r;
+  const I = hocOnItems(P, day), left = Object.keys(I.qerr || {}).filter(k => !((day.on || {}).q || {})[k]).length;
+  if (!left) return r;
+  const msg = `Còn ${left} dạng Reading/Listening làm sai buổi trước: làm 6 câu mới, đúng từ 5 câu.`;
+  return r.done ? { done: false, allowForce: false, msg } : Object.assign({}, r, { msg: (r.msg ? r.msg + " " : "") + msg });
+})(hocDetect);
+hocHWWrErrs = (orig => function (d) { return orig(d).filter(e => !hocIsQErr(e)); })(hocHWWrErrs);
+
 
 
 
