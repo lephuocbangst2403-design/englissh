@@ -10071,7 +10071,7 @@ function renderWCourse(el, opt = {}) {
   const L = wcLesson(opt.id); if (!L) { el.innerHTML = "<p>Không tìm thấy bài học.</p>"; return; }
   const st = S.wcourse[L.id] = S.wcourse[L.id] || { n: 0 };
   const task = L.id.slice(0, 2), idx = WCOURSE[task].indexOf(L) + 1, nx = wcNext(L.id);
-  el.innerHTML = `<p class="eyebrow">Học viết ${task === "t2" ? "Task 2" : "Task 1"} · Bài ${idx}/${WCOURSE[task].length}</p><h3>${esc(L.name)}</h3>
+  el.innerHTML = `<p class="eyebrow">${L.custom ? `Học viết Task 1 · ${esc(L.tname)}` : `Học viết ${task === "t2" ? "Task 2" : "Task 1"} · Bài ${idx}/${WCOURSE[task].length}`}</p><h3>${esc(L.name)}</h3>
     <div class="callout small"><p>${esc(L.why)}</p></div>
     <h4>Bước 1 · Học khung và câu mẫu</h4>
     ${L.frames.map((f, i) => `<div class="wframe"><p class="en wf"><b>Khung ${i + 1}:</b> ${wcFrameHTML(f.f)}</p><p class="small">${esc(f.vi)}</p>${f.ex.map(x => `<p class="en wex">${esc(x)} <button class="btn link sm" type="button" data-say="${esc(x)}" aria-label="Nghe câu mẫu">🔊</button></p>`).join("")}</div>`).join("")}
@@ -16243,6 +16243,109 @@ aiReadPrompt = (orig => function (type, topic) { return orig(type, topic) + "\n"
 hocOddPrompt = (orig => function (fmt, topic) { return orig(fmt, topic).replace("Reply with ONLY JSON", HOC_DISTRACT + "\nReply with ONLY JSON"); })(hocOddPrompt);
 /* Một lần: bỏ các bộ câu đã soạn sẵn cho những ngày sau (soạn theo luật cũ, bẫy yếu) để soạn lại */
 (function () { try { if (localStorage.getItem("ta.distract1")) return; const all = localDocs(), t = vnToday(); let n = 0; Object.keys(all).forEach(k => { const m = k.match(/^hocq-(\d{4}-\d{2}-\d{2})-/); if (m && m[1] > t) { delete all[k]; n++; } }); localStorage.setItem(LOCAL_DOCS, JSON.stringify(all)); localStorage.setItem("ta.distract1", "1"); } catch (e) { } })();
+/* ===================================================================
+   Phần 13: Khung và câu mẫu Task 1 RIÊNG cho từng dạng (line, bar, pie, table, process, map, mixed).
+   Buổi học Task 1 không còn hiện bài câu mẫu chung (trộn cả process, map vào line graph).
+   Phần tự viết dùng đúng đề Task 1 của tuần (cùng dạng), để viết thử trước khi viết cả bài.
+   =================================================================== */
+const WC1T = {
+  line: { name: "Line graph", why: "Line graph nói về THAY ĐỔI THEO THỜI GIAN: nhìn hướng đi (tăng, giảm, dao động), điểm cao nhất, thấp nhất và chỗ hai đường cắt nhau.",
+    frames: [
+      { s: "Mở bài", f: "The line graph illustrates + [cái gì thay đổi] + in + [nơi] + between + [năm] + and + [năm].", vi: "Đổi shows → illustrates; number of → how many; from … to … → between … and ….", ex: ["The line graph illustrates how the number of international students enrolled in one country changed between 2005 and 2025."] },
+      { s: "Overview", f: "Overall, + [đường A] + rose + [mức độ] + over the period, while + [đường B] + [xu hướng khác].", vi: "Hai xu hướng chính, không có số.", ex: ["Overall, the number of Asian students rose considerably over the period, while enrolments from Europe changed very little."] },
+      { s: "Overview", f: "Overall, + [A] + overtook + [B] + to become + [vị trí] + by the end of the period.", vi: "Dùng khi hai đường cắt nhau: điểm nổi bật nhất của line graph.", ex: ["Overall, Asia overtook Europe to become the largest source of international students by the end of the period."] },
+      { s: "Thân bài", f: "[A] + stood at + [số] + in + [năm] + and then + [rose/fell] + [trạng từ] + to + [số] + by + [năm].", vi: "Câu xu hướng chuẩn: điểm đầu → hướng đi → điểm cuối.", ex: ["The number of Asian students stood at 40,000 in 2005 and then rose rapidly to 120,000 by 2020."] },
+      { s: "Thân bài", f: "[A] + peaked at + [số] + in + [năm], + before + [falling/dropping] + slightly to + [số].", vi: "Điểm cao nhất rồi đổi hướng.", ex: ["Enrolments from Asia peaked at 120,000 in 2020, before falling slightly to 110,000 in 2025."] },
+      { s: "Thân bài", f: "[B] + remained fairly stable at around + [số] + until + [năm].", vi: "Đường gần như đi ngang.", ex: ["The figure for Europe remained fairly stable at around 50,000 until 2020."] }],
+    tips: ["Chia thân bài theo thời kỳ (trước/sau năm hai đường cắt nhau) hoặc theo nhóm tăng / nhóm giảm.", "Dùng xen kẽ động từ + trạng từ (rose sharply) và tính từ + danh từ (a sharp rise).", "Thì quá khứ cho năm đã qua; năm tương lai (dự báo) dùng is expected to / is predicted to."],
+    check: ["Mở bài có loại biểu đồ, nội dung, nơi, thời gian, không chép đề.", "Overview có 2 xu hướng chính, không có số.", "Câu thân bài có điểm đầu, hướng đi, điểm cuối và năm."] },
+  bar: { name: "Bar chart", why: "Bar chart thường là SO SÁNH giữa các nhóm (có khi thêm 2 mốc năm). Nhìn: nhóm cao nhất, thấp nhất, và nhóm nào thay đổi khác các nhóm còn lại.",
+    frames: [
+      { s: "Mở bài", f: "The bar chart compares + [các nhóm] + in terms of + [tiêu chí] + in + [năm] + and + [năm].", vi: "compares … in terms of … là câu mở bài đặc trưng của bar chart.", ex: ["The bar chart compares four sectors in terms of the average number of hours worked per week in 2005 and 2025."] },
+      { s: "Overview", f: "Overall, + [nhóm] + had the highest + [tiêu chí] + in both years, while + [nhóm khác] + was the only one to + [khác biệt].", vi: "Nhóm cao nhất + nhóm khác thường.", ex: ["Overall, agriculture had the longest working week in both years, while technology was the only sector in which hours increased."] },
+      { s: "Overview", f: "Overall, + [tiêu chí] + fell in most + [nhóm], with + [nhóm] + remaining the highest throughout.", vi: "Xu hướng chung giữa 2 mốc năm.", ex: ["Overall, working hours fell in most sectors, with agriculture remaining the highest throughout."] },
+      { s: "Thân bài", f: "In + [năm], + [nhóm A] + recorded the highest figure, at + [số], + followed by + [B] + ([số]) + and + [C] + ([số]).", vi: "Xếp hạng từ cao xuống thấp trong một câu.", ex: ["In 2005, agricultural workers recorded the highest figure, at 48 hours a week, followed by manufacturing (44) and technology (42)."] },
+      { s: "Thân bài", f: "By contrast, + [nhóm D] + had only + [số], + [phân số / số lần] + that of + [nhóm A].", vi: "So sánh bằng phân số hoặc số lần: điểm cộng cho band.", ex: ["By contrast, retail staff worked only 40 hours, about five-sixths of the figure for agriculture."] },
+      { s: "Thân bài", f: "[Nhóm] + was the exception, rising from + [số] + to + [số].", vi: "Nhóm đi ngược xu hướng chung.", ex: ["Technology was the exception, rising from 42 to 43 hours a week."] }],
+    tips: ["Bar chart có 2 mốc năm: một đoạn thân bài cho năm đầu, một đoạn cho thay đổi; hoặc nhóm các cột tăng với nhau, giảm với nhau.", "Không mô tả từng cột theo thứ tự trái sang phải: nhóm theo cao/thấp hoặc tăng/giảm.", "Dùng the highest / the lowest / twice as many as / a third of."],
+    check: ["Mở bài có compares … in terms of ….", "Overview nêu nhóm cao nhất và nhóm khác thường.", "Có ít nhất một câu so sánh bằng phân số, số lần hoặc than."] },
+  pie: { name: "Pie chart", why: "Pie chart nói về TỈ LỆ của một tổng. Ngôn ngữ chính: accounted for, made up, the share of, the proportion of. Nhìn: phần lớn nhất, phần nhỏ nhất, phần thay đổi nhiều nhất giữa hai biểu đồ.",
+    frames: [
+      { s: "Mở bài", f: "The pie charts show how + [tổng] + was divided among + [các phần] + in + [nơi] + in + [năm] + and + [năm].", vi: "was divided among / was distributed across = chia cho các phần.", ex: ["The pie charts show how electricity generation in one country was divided among five sources in 2000 and 2025."] },
+      { s: "Overview", f: "Overall, + [phần] + made up the largest share in both years, while the proportion of + [phần] + grew the most.", vi: "Phần lớn nhất + phần thay đổi nhiều nhất.", ex: ["Overall, coal made up the largest share in both years, while the proportion of solar and wind power grew the most."] },
+      { s: "Thân bài", f: "[Phần] + accounted for + [%] + of + [tổng] + in + [năm], + the largest segment.", vi: "accounted for = chiếm.", ex: ["Coal accounted for 55% of electricity generation in 2000, the largest segment."] },
+      { s: "Thân bài", f: "The share of + [phần] + [doubled / halved] + from + [%] + to + [%], + whereas + [phần] + fell slightly to + [%].", vi: "Thay đổi tỉ lệ giữa hai năm.", ex: ["The share of gas doubled from 15% to 30%, whereas hydropower fell slightly to 12%."] },
+      { s: "Thân bài", f: "[A] + and + [B] + made up similar proportions, at roughly + [a quarter / a fifth] + each.", vi: "Dùng phân số thay cho %: a quarter, a third, nearly half.", ex: ["Gas and hydropower made up similar proportions, at roughly a fifth each."] }],
+    tips: ["Không viết 'the percentage of percentage': chọn the share of / the proportion of.", "Đổi một vài con số thành phân số (25% → a quarter, 48% → almost half).", "Hai pie chart: so sánh từng phần giữa hai năm, đừng tả xong biểu đồ 1 rồi mới tả biểu đồ 2."],
+    check: ["Dùng ít nhất 2 cách nói tỉ lệ khác nhau (accounted for, made up, the share of).", "Overview nêu phần lớn nhất và phần thay đổi nhiều nhất.", "Có so sánh giữa hai năm, không tả rời từng biểu đồ."] },
+  table: { name: "Table", why: "Table có rất nhiều số: KHÔNG tả hết. Chọn số lớn nhất, nhỏ nhất, chênh lệch lớn nhất, và nhóm các hàng/cột giống nhau.",
+    frames: [
+      { s: "Mở bài", f: "The table gives information about + [cái gì] + in + [các nơi / nhóm] + in + [năm].", vi: "gives information about / provides data on.", ex: ["The table gives information about how household waste was treated in four cities in 2024."] },
+      { s: "Overview", f: "Overall, + [nơi A] + had the highest figures in most categories, whereas + [nơi B] + recorded the lowest.", vi: "Hàng (cột) nổi bật nhất và thấp nhất.", ex: ["Overall, Copenhagen had the highest recycling rate, whereas most waste in the other cities still went to landfill."] },
+      { s: "Overview", f: "The most striking difference was in + [hạng mục], + where + [A] + far exceeded + [B].", vi: "Chênh lệch lớn nhất của bảng.", ex: ["The most striking difference was in landfill use, where Athens far exceeded Copenhagen."] },
+      { s: "Thân bài", f: "Looking at + [hạng mục], + [A] + stood at + [số], + compared with + [số] + in + [B].", vi: "Mở đầu đoạn theo hạng mục, so sánh 2 nơi.", ex: ["Looking at recycling, Copenhagen stood at 68%, compared with just 21% in Athens."] },
+      { s: "Thân bài", f: "[A] + topped the table for + [hạng mục], + with + [số], + roughly + [số lần] + as much as + [C].", vi: "topped the table = đứng đầu bảng.", ex: ["Athens topped the table for landfill, with 70%, roughly seven times as much as Copenhagen."] }],
+    tips: ["Mỗi đoạn thân bài một hạng mục (hoặc một nhóm nơi giống nhau), không đi từng hàng.", "Chỉ chọn 6–8 con số quan trọng nhất cho cả bài.", "Từ nối so sánh: compared with, whereas, while, by contrast."],
+    check: ["Không liệt kê hết số trong bảng.", "Overview có hàng/cột cao nhất và chênh lệch lớn nhất.", "Mỗi đoạn thân bài có ít nhất một phép so sánh."] },
+  process: { name: "Process", why: "Process không có số: dùng BỊ ĐỘNG (is collected, are heated) và TỪ CHỈ THỨ TỰ. Đếm số bước, xem bước đầu, bước cuối, và quy trình là tự nhiên hay do con người làm.",
+    frames: [
+      { s: "Mở bài", f: "The diagram shows + [how / the stages by which] + [sản phẩm] + is + [V3: produced / recycled / collected].", vi: "Đổi động từ của đề: how … is made → the stages by which … is produced.", ex: ["The diagram shows the stages by which rainwater is collected and treated for use in a house."] },
+      { s: "Overview", f: "Overall, there are + [số] + stages in the process, beginning with + [bước đầu] + and ending with + [bước cuối].", vi: "Overview của process: số bước + đầu + cuối.", ex: ["Overall, there are seven stages in the process, beginning with rain falling on the roof and ending with clean water being supplied to the house."] },
+      { s: "Overview", f: "It is a + [man-made / natural] + [linear / cyclical] + process which + [đặc điểm chính].", vi: "Câu thứ hai cho overview: loại quy trình.", ex: ["It is a man-made linear process which relies on filters and a pump."] },
+      { s: "Thân bài", f: "First, + [vật] + is/are + [V3] + [ở đâu / bằng gì].", vi: "Bị động + từ chỉ thứ tự.", ex: ["First, rainwater is collected on the roof and carried into the gutters."] },
+      { s: "Thân bài", f: "Once + [vật] + has been + [V3], + it is + [V3] + [tiếp theo].", vi: "Nối hai bước bằng Once / After + has been V3.", ex: ["Once leaves and dirt have been removed by a filter, the water is stored in an underground tank."] },
+      { s: "Thân bài", f: "Finally, + [sản phẩm] + is + [V3] + and + [V3] + to + [nơi].", vi: "Bước cuối.", ex: ["Finally, the clean water is pumped back into the house, where it is used for washing and cooking."] }],
+    tips: ["Gần như mọi câu dùng bị động (is/are + V3).", "Đổi từ nối: First, Next, After that, Once…, Subsequently, Finally.", "Chia thân bài làm 2 đoạn ở giữa quy trình (mỗi đoạn 3–4 bước)."],
+    check: ["Overview có số bước, bước đầu và bước cuối.", "Hầu hết câu là bị động và đúng thì hiện tại.", "Không bỏ sót bước nào trong sơ đồ."] },
+  map: { name: "Map", why: "Map so sánh MỘT NƠI ở hai thời điểm. Ngôn ngữ chính: thay đổi (was replaced by, was demolished, was converted into, was extended) và vị trí (to the north of, next to, opposite).",
+    frames: [
+      { s: "Mở bài", f: "The maps illustrate the changes that took place in + [nơi] + between + [năm] + and + [năm / the present day].", vi: "Câu mở bài chuẩn của map.", ex: ["The maps illustrate the changes that took place in a small town centre between 2000 and 2025."] },
+      { s: "Overview", f: "Overall, + [nơi] + became more + [tính từ: residential / modern / pedestrian-friendly], + with + [thay đổi lớn nhất].", vi: "Hướng thay đổi chung + thay đổi lớn nhất.", ex: ["Overall, the town centre became more pedestrian-friendly and residential, with the car park being replaced by a public square."] },
+      { s: "Overview", f: "While + [cái mới] + appeared, + [cái giữ nguyên] + remained unchanged.", vi: "Cái gì mới, cái gì giữ nguyên.", ex: ["While several new buildings appeared, the main road and the river crossing remained in the same place."] },
+      { s: "Thân bài", f: "In + [năm], + there was + [cái gì] + [vị trí: to the north of / next to / opposite] + [mốc].", vi: "Tả bản đồ cũ bằng thì quá khứ + vị trí.", ex: ["In 2000, there was a large car park in the middle of the town, next to the main road."] },
+      { s: "Thân bài", f: "[Cái cũ] + was + [demolished / replaced by / converted into] + [cái mới].", vi: "Động từ thay đổi ở bị động.", ex: ["The factory on the east bank of the river was demolished and replaced by apartment blocks."] },
+      { s: "Thân bài", f: "A new + [công trình] + was built + [vị trí], + and + [cái khác] + was extended to about twice its original size.", vi: "Công trình mới + mở rộng.", ex: ["A new footbridge was built beside the road bridge, and the park in the south-west was extended to about twice its original size."] }],
+    tips: ["Chia thân bài theo khu vực (bắc/nam, hai bên sông), không theo thứ tự ngẫu nhiên.", "Dùng bị động cho thay đổi: was built, was removed, was converted into.", "Luôn có từ chỉ vị trí để người đọc hình dung được bản đồ."],
+    check: ["Overview có hướng thay đổi chung và thay đổi lớn nhất.", "Mỗi thay đổi có từ chỉ vị trí.", "Dùng ít nhất 3 động từ thay đổi khác nhau ở bị động."] },
+  mixed: { name: "Biểu đồ kết hợp", why: "Hai biểu đồ khác loại (thường line + bar, hoặc pie + table). Mỗi biểu đồ một đoạn thân bài; overview phải có ý chính của CẢ HAI và nếu được thì một câu nối hai biểu đồ.",
+    frames: [
+      { s: "Mở bài", f: "The line graph shows + [nội dung 1], + while the bar chart compares + [nội dung 2].", vi: "Mỗi biểu đồ nửa câu, nối bằng while.", ex: ["The line graph shows the number of visitors to a national park between 2010 and 2025, while the bar chart compares how visitors travelled there in 2025."] },
+      { s: "Overview", f: "Overall, + [ý chính biểu đồ 1], + and + [ý chính biểu đồ 2].", vi: "Một ý cho mỗi biểu đồ, không có số.", ex: ["Overall, visitor numbers rose steadily over the period, and the car was by far the most common way of reaching the park."] },
+      { s: "Thân bài", f: "Looking first at the + [loại biểu đồ 1], + [câu xu hướng / so sánh có số].", vi: "Mở đoạn thân bài 1.", ex: ["Looking first at the line graph, visitor numbers stood at 200,000 in 2010 and rose to 450,000 by 2025."] },
+      { s: "Thân bài", f: "Turning to the + [loại biểu đồ 2], + [câu so sánh có số].", vi: "Mở đoạn thân bài 2: Turning to …", ex: ["Turning to the bar chart, 65% of visitors arrived by car, compared with only 10% by bus."] },
+      { s: "Thân bài", f: "This [growth / pattern] + is reflected in + [biểu đồ 2], + where + [chi tiết liên quan].", vi: "Câu nối hai biểu đồ (nếu có liên hệ thật).", ex: ["This growth is reflected in the bar chart, where cars dominated, suggesting heavy traffic in the park."] }],
+    tips: ["Mỗi biểu đồ một đoạn thân bài; dùng ngôn ngữ của đúng loại biểu đồ đó (xu hướng cho line, tỉ lệ cho pie).", "Chỉ nối hai biểu đồ khi số liệu thật sự liên quan.", "Vẫn khoảng 170–190 từ: chọn ít số hơn cho mỗi biểu đồ."],
+    check: ["Mở bài nói cả hai biểu đồ.", "Overview có ý chính của cả hai biểu đồ.", "Mỗi biểu đồ một đoạn thân bài, mở bằng Looking first at / Turning to."] }
+};
+function hocT1DataText(d) {
+  if (!d) return "";
+  if (d.series && d.x) return d.series.map(s => `${s.name}: ${d.x.map((x, i) => `${x} ${s.values[i]}`).join(", ")}`).join("; ") + (d.unit ? ` (đơn vị: ${d.unit})` : "");
+  if (d.kind === "table" && d.head) return [d.head.join(" | ")].concat((d.rows || []).map(r => r.join(" | "))).join("; ");
+  if (d.kind === "process" && d.steps) return d.steps.map((s, i) => `${i + 1}) ${s}`).join(" ");
+  if (d.kind === "map" && d.rows) return (d.rows || []).map(r => `${r[0]}: ${d.years ? d.years[0] : "trước"} ${r[1]} → ${d.years ? d.years[1] : "sau"} ${r[2]}`).join("; ");
+  if (d.parts) return d.parts.map(hocT1DataText).join(" | ");
+  return "";
+}
+function hocT1Prompt(type) {
+  const wk = hocWk(vnToday() < HOC.start ? HOC.start : vnToday()), mine = T1[wk.t1];
+  const t = mine && mine.type === type ? mine : Object.values(T1).find(x => x && x.type === type) || mine;
+  return t ? { p: t.prompt + (hocT1DataText(t.data) ? ` Số liệu: ${hocT1DataText(t.data)}` : ""), t } : null;
+}
+function hocT1Lesson(type) {
+  const W = WC1T[type]; if (!W) return null;
+  const pr = hocT1Prompt(type), base = pr ? pr.p : "Đề Task 1 của tuần.";
+  const body = type === "process" ? "Viết 3 câu thân bài cho 3 bước đầu: bị động + First / Next / Once." : type === "map" ? "Viết 2 câu thân bài tả 2 thay đổi lớn nhất, có từ chỉ vị trí." : type === "mixed" ? "Viết câu mở đoạn cho mỗi biểu đồ (Looking first at… / Turning to…) kèm 1 số liệu." : "Viết 2 câu thân bài cho nhóm hoặc giai đoạn nổi bật nhất, có số liệu.";
+  return { id: "t1x-" + type, custom: 1, tname: W.name, name: `Task 1 · ${W.name}: mở bài, overview, thân bài`, why: W.why,
+    frames: W.frames.map(x => ({ f: x.f, vi: `${x.s} · ${x.vi}`, ex: x.ex })), tips: W.tips, check: W.check,
+    practice: [{ p: base, task: "Viết câu mở bài (đổi từ của đề, không chép 4 từ liền nhau, không có số)." }, { p: base, task: "Viết overview 1–2 câu, không có số." }, { p: base, task: body }] };
+}
+wcLesson = (orig => function (id) { if (/^t1x-/.test(id)) return hocT1Lesson(id.slice(4)); return orig(id); })(wcLesson);
+lessonW1 = (orig => function (wk, withTry) {
+  const L = orig(wk, withTry), t = L.t, s = L.steps.find(x => x.id === "learn");
+  if (s && WC1T[t]) { s.how = `Đọc khung bốn đoạn và câu mẫu cho riêng dạng ${T1TYPES[t] || t}, rồi viết thử mở bài, overview và thân bài cho đề tuần này.`; s.render = el => hocLearnW(el, "t1", t, "t1x-" + t); }
+  return L;
+})(lessonW1);
+
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
