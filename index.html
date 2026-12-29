@@ -12475,7 +12475,7 @@ function renderHocPlayer(main) {
   hocDots(P, day, i);
   const ctx = { P, s, day };
   try { s.render($("[data-body]", main), ctx); } catch (e) { $("[data-body]", main).innerHTML = `<p class="badt">Không mở được bước này: ${esc(e.message || e)}</p>`; }
-  $("[data-prev]", main).onclick = () => { day.cur = i - 1; save(); HOCP.i = -1; renderHocPlayer(main); window.scrollTo(0, 0); };
+  $(".hoc-nav [data-prev]", main).onclick = () => { day.cur = i - 1; save(); HOCP.i = -1; renderHocPlayer(main); window.scrollTo(0, 0); };
   const go = force => {
     const r = hocDetect(P, s, day);
     if (!r.done && !force) {
@@ -12488,7 +12488,7 @@ function renderHocPlayer(main) {
     if (r.done) hocRecordSkill(P, s, r);
     day.cur = i + 1; save(); HOCP.i = -1; renderHocPlayer(main); window.scrollTo(0, 0);
   };
-  $("[data-next]", main).onclick = () => go(false);
+  $(".hoc-nav [data-next]", main).onclick = () => go(false);
 }
 function hocDots(P, day, i) {
   const box = $("[data-dots]"); if (!box) return;
@@ -17557,7 +17557,7 @@ hocLearnW = (orig => function (el, task, type, wc, ctx) {
     <div class="w1paras"><span class="w1p"><b>Mở bài</b> 1 câu</span><span class="w1arr">→</span><span class="w1p"><b>Overview</b> 1–2 câu, không số</span><span class="w1arr">→</span><span class="w1p"><b>Thân bài 1</b> 2–3 câu</span><span class="w1arr">→</span><span class="w1p"><b>Thân bài 2</b> 2–3 câu</span></div>
     <div class="w1tabs" role="tablist">${TABS.map((t, i) => `<button type="button" role="tab" class="w1tab" data-tab="${t[0]}"><span class="num">${i + 1}</span> ${t[1]}<span class="w1ok" hidden> ✓</span></button>`).join("")}</div>
     ${TABS.map(t => `<section class="w1panel" data-pn="${t[0]}" hidden></section>`).join("")}
-    <div class="qbar w1nav"><button class="btn ghost" type="button" data-prev>‹ Phần trước</button><button class="btn primary" type="button" data-next>Phần sau ›</button></div>`;
+    <div class="qbar w1nav"><button class="btn ghost" type="button" data-w1prev>‹ Phần trước</button><button class="btn primary" type="button" data-w1next>Phần sau ›</button></div>`;
   const built = {}, passed = () => (R.pass || []).includes(dk);
   const mark = () => TABS.forEach(t => { const ok = t[0] === "ex" ? passed() : !!R.seen[t[0]]; $(`[data-tab="${t[0]}"] .w1ok`, el).hidden = !ok; });
   const build = k => {
@@ -17579,11 +17579,11 @@ hocLearnW = (orig => function (el, task, type, wc, ctx) {
   const go = i => {
     cur = Math.max(0, Math.min(TABS.length - 1, i)); const k = TABS[cur][0]; R.tab = k; R.seen[k] = 1; save();
     build(k); TABS.forEach(t => { $(`[data-pn="${t[0]}"]`, el).hidden = t[0] !== k; $(`[data-tab="${t[0]}"]`, el).classList.toggle("cur", t[0] === k); });
-    $("[data-prev]", el).disabled = cur === 0; $("[data-next]", el).hidden = cur === TABS.length - 1; mark();
+    $("[data-w1prev]", el).disabled = cur === 0; $("[data-w1next]", el).hidden = cur === TABS.length - 1; mark();
   };
   $$("[data-tab]", el).forEach((b, i) => b.onclick = () => { go(i); b.scrollIntoView({ block: "nearest", inline: "nearest" }); });
-  $("[data-prev]", el).onclick = () => { go(cur - 1); el.scrollIntoView({ block: "start", behavior: "smooth" }); };
-  $("[data-next]", el).onclick = () => { go(cur + 1); el.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  $("[data-w1prev]", el).onclick = () => { go(cur - 1); el.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  $("[data-w1next]", el).onclick = () => { go(cur + 1); el.scrollIntoView({ block: "start", behavior: "smooth" }); };
   go(cur);
 })(hocLearnW);
 lessonW1 = (orig => function (wk, withTry) {
@@ -17896,6 +17896,42 @@ renderWCourse = (orig => function (el, opt = {}) {
 (function () { const css = document.createElement("style"); css.textContent = `.wprep>summary{cursor:pointer}.wprep-steps{padding-left:20px}.wprep-steps>li{margin:10px 0}.wprep-steps ul{margin:4px 0;padding-left:18px}.wprep-ov{display:grid;gap:6px;margin:6px 0}.wprep-b{border-left:3px solid var(--rule);padding-left:10px;margin:6px 0}
 .wplan{margin:8px 0}.wplan p{margin:4px 0}.wpre-in{border:1px dashed var(--rule);border-radius:8px;padding:6px 10px;margin:6px 0;background:var(--sheet)}.wpre-in p,.wpre-in ul{margin:3px 0}.wpre-in .chip,.wprep .chip,.wplan .chip{cursor:pointer}
 .w2sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:6px 0}.w2side .w1opt{margin:6px 0}.w2dev{margin:6px 0}.w2dev input{width:100%;margin:3px 0}`; document.head.appendChild(css); })();
+/* ---------- Biểu đồ bên trái, đứng yên; bài mẫu / phân tích / bài viết bên phải ---------- */
+w1ModelPanel = (orig => function (box, type, k) {
+  orig(box, type, k);
+  const pr = $(":scope > .prompt", box); if (!pr) return;
+  const rest = [...box.childNodes].filter(n => n !== pr);
+  const sp = document.createElement("div"); sp.className = "w1split"; sp.innerHTML = `<div class="w1left"></div><div class="w1right"></div>`; box.prepend(sp);
+  $(".w1left", sp).appendChild(pr); rest.forEach(n => $(".w1right", sp).appendChild(n));
+})(w1ModelPanel);
+hocLearnW = (orig => function (el, task, type, wc, ctx) {
+  orig(el, task, type, wc, ctx);
+  if (task !== "t1" || !W1M[type]) return;
+  const pn = $('[data-pn="try"]', el); if (!pn) return;
+  const split = () => { const inner = $(":scope > [data-wc]", pn) || $("[data-wc]", pn); if (!inner || $(".w1split", pn)) return; const pr = $(".w1prompt", inner); if (!pr) return; const sp = document.createElement("div"); sp.className = "w1split"; sp.innerHTML = `<div class="w1left"></div><div class="w1right"></div>`; pn.prepend(sp); $(".w1left", sp).appendChild(pr); $(".w1right", sp).appendChild(inner); };
+  new MutationObserver(split).observe(pn, { childList: true }); split();
+})(hocLearnW);
+renderWrite = (orig => async function (el, opt) {
+  await orig(el, opt);
+  const key = opt.key || "free"; if (/^mock/.test(key) || $(":scope > .w1split", el)) return;
+  const pr = $(":scope > .prompt", el); if (!pr) return;
+  const kids = [...el.childNodes].filter(n => n !== pr);
+  const sp = document.createElement("div"); sp.className = "w1split"; sp.innerHTML = `<div class="w1left"></div><div class="w1right"></div>`; el.prepend(sp);
+  const S = { L: $(".w1left", sp), R: $(".w1right", sp) }; S.L.appendChild(pr); kids.forEach(n => S.R.appendChild(n));
+  if (opt.task === "t2") {
+    const mir = document.createElement("div"); mir.className = "w1planmir small"; S.L.appendChild(mir);
+    const host = $(".wprep-wrap", S.R);
+    const copy = () => { const src = host && $("[data-plan]", host), c = src ? src.cloneNode(true) : null; mir.innerHTML = ""; if (c && c.textContent.trim()) { $$("button", c).forEach(b => { if (b.matches("[data-pedit]")) b.remove(); else b.disabled = true; }); mir.appendChild(c); } };
+    if (host) { new MutationObserver(copy).observe(host, { childList: true, subtree: true }); copy(); }
+  }
+})(renderWrite);
+(function () { const css = document.createElement("style"); css.textContent = `
+.wrap-all:has(.w1split){max-width:1320px}.hoc-player:has(.w1split){max-width:1280px}
+.w1split{display:grid;grid-template-columns:minmax(330px,5fr) minmax(0,7fr);gap:22px;align-items:start}
+.w1split>.w1left{position:sticky;top:calc(64px + env(safe-area-inset-top,0px));max-height:calc(100vh - 150px);overflow:auto;z-index:1;scrollbar-width:thin}
+.w1split>.w1left>.prompt{margin-top:0}.w1split>.w1right{min-width:0}
+.w1planmir .wplan{margin-top:10px}.w1planmir .chip{cursor:default}
+@media (max-width:900px){.w1split{grid-template-columns:1fr}.w1split>.w1left{position:static;max-height:none}}`; document.head.appendChild(css); })();
 
 
 
