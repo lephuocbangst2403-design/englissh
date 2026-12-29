@@ -16346,6 +16346,52 @@ lessonW1 = (orig => function (wk, withTry) {
   if (s && WC1T[t]) { s.how = `Đọc khung bốn đoạn và câu mẫu cho riêng dạng ${T1TYPES[t] || t}, rồi viết thử mở bài, overview và thân bài cho đề tuần này.`; s.render = el => hocLearnW(el, "t1", t, "t1x-" + t); }
   return L;
 })(lessonW1);
+/* ---------- Bước Học khung Task 1: gọn, đọc từ trên xuống, mỗi thứ một lần ----------
+   ① Bài Task 1 gồm 4 đoạn (một dòng)  ② Khung câu của dạng này, xếp theo đoạn  ③ Viết thử cho đề tuần (đề + biểu đồ hiện MỘT lần)
+   Phần phụ (bài mẫu đầy đủ, bài tập thuộc khung, tài liệu 7.5) gập lại trong “Xem thêm”. */
+hocT1Lesson = (orig => function (type) { const L = orig(type); if (!L) return L; const pr = hocT1Prompt(type); if (pr && pr.t) { L.prompt = pr.t.prompt; L.data = pr.t.data; } L.secs = (WC1T[type] || {}).frames.map(x => x.s); return L; })(hocT1Lesson);
+renderWCourse = (orig => function (el, opt = {}) {
+  const L = opt.id ? wcLesson(opt.id) : null;
+  orig(el, opt);
+  if (!L || !L.custom) return;
+  $$(":scope > .eyebrow, :scope > h3, :scope > .callout", el).forEach(x => x.remove());
+  const h4s = $$(":scope > h4", el), frames = $$(":scope > .wframe", el);
+  /* ② Khung câu theo đoạn */
+  const box = document.createElement("div"); box.className = "w1frames";
+  const order = ["Mở bài", "Overview", "Thân bài"], label = { "Mở bài": "Mở bài (1 câu)", "Overview": "Overview (1–2 câu, không có số)", "Thân bài": "Thân bài (2 đoạn, có số và so sánh)" };
+  order.forEach(sec => {
+    const idx = L.secs.map((s, i) => s === sec ? i : -1).filter(i => i >= 0); if (!idx.length) return;
+    const g = document.createElement("div"); g.className = "w1sec"; g.innerHTML = `<p class="w1sech">${label[sec]}</p>`;
+    idx.forEach(i => { const f = frames[i]; if (!f) return; const p = $(".wf b", f); if (p) p.remove(); const v = $("p.small", f); if (v) v.textContent = v.textContent.replace(/^(Mở bài|Overview|Thân bài) · /, ""); g.appendChild(f); });
+    box.appendChild(g);
+  });
+  const h1 = h4s[0]; if (h1) { h1.textContent = "① Khung câu cho dạng này (đọc to câu mẫu, bấm 🔊 để nghe)"; h1.after(box); }
+  /* Mẹo: gập lại */
+  const hT = h4s.find(h => h.textContent.trim() === "Mẹo"); if (hT) { const ul = hT.nextElementSibling, d = document.createElement("details"); d.className = "small w1tips"; d.innerHTML = `<summary>Mẹo cho dạng này</summary>`; if (ul) d.appendChild(ul); hT.replaceWith(d); }
+  /* ③ Viết thử: đề + biểu đồ một lần, mỗi ô ghi rõ viết đoạn nào */
+  const h2 = h4s.find(h => /Bước 2/.test(h.textContent)), prs = $$(":scope > .wpr", el);
+  if (h2) { h2.textContent = "② Viết thử cho đề tuần này"; const note = h2.nextElementSibling; if (note && note.classList.contains("muted")) note.textContent = "Dùng khung ở trên nhưng viết bằng ý của bạn, không chép câu mẫu. Viết sai cũng không sao: AI sửa đúng câu của bạn.";
+    let chart = ""; try { chart = L.data && typeof chartHTML === "function" ? chartHTML(L.data) : ""; } catch (e) { chart = ""; }
+    (note || h2).insertAdjacentHTML("afterend", `<div class="prompt w1prompt"><p class="en"><b>Đề:</b> ${esc(L.prompt || "")}</p>${chart || `<p class="small">${esc(hocT1DataText(L.data))}</p>`}</div>`); }
+  const nm = ["1. Mở bài", "2. Overview", "3. Thân bài"];
+  prs.forEach((w, i) => { const ps = $$("p", w); if (ps[0]) ps[0].remove(); if (ps[1]) ps[1].innerHTML = `<b>${nm[i] || ""}:</b> ${esc(L.practice[i] ? L.practice[i].task : "")}`; });
+  const h3x = h4s.find(h => /Bước 3/.test(h.textContent)); if (h3x) h3x.textContent = "③ Viết lại sau khi AI sửa";
+  const lb = $("[data-list]", el); if (lb) lb.remove();
+  /* AI phản hồi: đổi “Đề i” thành tên đoạn */
+  const out = $("[data-out]", el); if (out) new MutationObserver(() => { $$(".wfb > p.small:first-child b", out).forEach((b, i) => { if (/^Đề \d/.test(b.textContent)) b.textContent = nm[i] || b.textContent; }); }).observe(out, { childList: true });
+})(renderWCourse);
+hocLearnW = (orig => function (el, task, type, wc) {
+  if (task !== "t1" || !WC1T[type] || !/^t1x-/.test(wc || "")) return orig(el, task, type, wc);
+  const W = WC1T[type];
+  el.innerHTML = `<p class="lead">${esc(W.why)}</p>
+    <div class="w1paras"><span class="w1p"><b>Mở bài</b> 1 câu</span><span class="w1arr">→</span><span class="w1p"><b>Overview</b> 1–2 câu, không số</span><span class="w1arr">→</span><span class="w1p"><b>Thân bài 1</b> 3–4 câu</span><span class="w1arr">→</span><span class="w1p"><b>Thân bài 2</b> 3–4 câu</span><span class="small muted">· 20 phút · 160–190 từ</span></div>
+    <div data-wc></div>
+    <details class="sheetcard w1more"><summary><b>Xem thêm (không bắt buộc):</b> bài mẫu đầy đủ, bài tập để thuộc khung, tài liệu 7.5</summary><div data-tpl data-only="1"></div></details>`;
+  renderWCourse($("[data-wc]", el), { id: wc });
+  const d = $(".w1more", el); d.addEventListener("toggle", () => { const t = $("[data-tpl]", el); if (d.open && !t.innerHTML) renderWrTpl(t, task, type); });
+})(hocLearnW);
+(function () { const css = document.createElement("style"); css.textContent = `.w1paras{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 14px}.w1p{border:1px solid var(--rule);border-radius:8px;padding:4px 10px;font-size:.92em}.w1arr{color:var(--ink3)}.w1sec{border-left:3px solid var(--accent);padding:2px 0 2px 12px;margin:10px 0 14px}.w1sech{font-weight:700;margin:0 0 6px}.w1sec .wframe{margin:6px 0}.w1prompt{margin:8px 0 12px}.w1tips{margin:4px 0 12px}.w1more{margin-top:16px}`; document.head.appendChild(css); })();
+
 
 
 function renderView() {
