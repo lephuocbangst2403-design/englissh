@@ -10903,6 +10903,7 @@ renderRGuide = (orig => function (el, t) {
 })(renderRGuide);
 renderWrTpl = (orig => function (el, task, type) {
   orig(el, task, type);
+  if (el.dataset.only) { $$(".seg, .chips", el).forEach(x => { if (x.parentElement === el) x.remove(); }); }
   const lid = task === "t1" ? C75_T1[type] : C75_T2[type]; if (!lid) return;
   el.insertAdjacentHTML("beforeend", `<div class="callout small"><p>Dạng này trong tài liệu của bạn: <b>${esc(C75[lid].no)} · ${esc(C75[lid].name)}</b> (trang ${C75[lid].p[0]}–${C75[lid].p[1]}).</p><div class="row wrap">${btn75({ k: "c75", id: lid })}</div></div>`);
   wireActs(el);
@@ -11982,7 +11983,7 @@ function hocLearnL(el, part) {
   wireActs(el);
 }
 function hocLearnW(el, task, type, wc) {
-  el.innerHTML = `<div data-tpl></div>${wc ? `<h4>Bài câu mẫu</h4><div data-wc></div>` : ""}`;
+  el.innerHTML = `<div data-tpl data-only="1"></div>${wc ? `<h4>Bài câu mẫu</h4><div data-wc></div>` : ""}`;
   renderWrTpl($("[data-tpl]", el), task, type);
   if (wc) renderWCourse($("[data-wc]", el), { id: wc });
 }
