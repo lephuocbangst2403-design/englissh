@@ -18343,6 +18343,80 @@ w1VocPanel = (orig => function (box, type) {
   hocAddWire(box);
 })(w1VocPanel);
 (function () { const css = document.createElement("style"); css.textContent = `.w1vi{background:var(--accent-soft);border-radius:6px;padding:4px 8px}.w1weak{border-left:3px solid var(--bad);padding-left:8px;margin:6px 0}.w1weak s{color:var(--bad);text-decoration-thickness:1px}.w1ask{margin-top:10px}.w1ol ol{margin:4px 0;padding-left:20px}.w1ol li{margin:3px 0}.w1bvoc{margin-top:14px}`; document.head.appendChild(css); })();
+/* ---------- Từ phải biết trước khi học mẹo Listening ----------
+   Mỗi Part: bảng từ nền (Part 2 có la bàn hướng). Mỗi mẹo: từ trong câu ví dụ. Có 🔊 và + thẻ ôn. */
+const LPART_VOC = {
+  1: [
+    ["Số, chữ cái, ngày tháng", [["oh", "số 0 (khi đọc số điện thoại)"], ["double four", "44 (hai số 4)"], ["triple", "ba số giống nhau (777)"], ["the twenty-eighth", "ngày 28"], ["first / second / third", "thứ nhất / thứ hai / thứ ba (1st, 2nd, 3rd)"], ["thirteen / thirty", "13 / 30 (nghe trọng âm)"], ["fifteen / fifty", "15 / 50"], ["hundred / thousand", "trăm / nghìn"]]],
+    ["Thông tin cá nhân", [["surname", "họ"], ["first name", "tên"], ["date of birth", "ngày sinh"], ["occupation", "nghề nghiệp"], ["contact number", "số điện thoại liên lạc"], ["email address", "địa chỉ email"], ["at · dot · underscore · hyphen", "@ · . · _ · - (khi đọc email)"], ["postcode", "mã bưu chính"]]],
+    ["Đặt chỗ, giá cả", [["booking / reservation", "sự đặt chỗ"], ["deposit", "tiền đặt cọc"], ["fee", "phí"], ["discount", "giảm giá"], ["per night / per person", "mỗi đêm / mỗi người"], ["available", "còn chỗ, có sẵn"], ["fully booked", "kín chỗ"], ["include / included", "bao gồm / đã gồm"]]],
+    ["Địa chỉ", [["street · road · avenue · lane", "phố · đường · đại lộ · ngõ"], ["flat / apartment", "căn hộ"], ["opposite", "đối diện"], ["next to", "bên cạnh"]]]
+  ],
+  2: [
+    ["Bốn hướng (bản đồ luôn có)", [["north", "bắc"], ["south", "nam"], ["east", "đông"], ["west", "tây"], ["north-east · north-west", "đông bắc · tây bắc"], ["south-east · south-west", "đông nam · tây nam"], ["northern · southern · eastern · western", "ở phía bắc · nam · đông · tây (tính từ)"], ["in the north of the park", "ở phía bắc (bên trong) công viên"], ["to the north of the lake", "về phía bắc của hồ (bên ngoài hồ)"]]],
+    ["Vị trí", [["on your left / on your right", "bên trái / bên phải bạn (theo hướng bạn đang đi)"], ["opposite", "đối diện"], ["next to / beside", "ngay cạnh"], ["between A and B", "giữa A và B"], ["behind", "phía sau"], ["in front of", "phía trước"], ["at the end of", "ở cuối (đường, hành lang)"], ["on the corner of", "ở góc (đường)"], ["in the middle of", "ở giữa"]]],
+    ["Chỉ đường", [["go straight ahead / straight on", "đi thẳng"], ["turn left / turn right", "rẽ trái / rẽ phải"], ["go past", "đi qua (vượt qua chỗ nào đó)"], ["cross the bridge", "băng qua cầu"], ["follow the path", "đi theo lối đi"], ["junction", "ngã ba, giao lộ"], ["crossroads", "ngã tư"], ["roundabout", "vòng xuyến"]]],
+    ["Chỗ hay có trên bản đồ", [["entrance / exit", "lối vào / lối ra"], ["gate", "cổng"], ["path", "lối đi bộ"], ["car park", "bãi đỗ xe"], ["reception", "quầy lễ tân"], ["visitor centre", "trung tâm đón khách"], ["gift shop", "cửa hàng quà lưu niệm"], ["toilets", "nhà vệ sinh"], ["picnic area", "khu dã ngoại"]]],
+    ["Bài giới thiệu một nơi", [["guided tour", "chuyến tham quan có hướng dẫn"], ["admission / ticket", "vé vào cửa"], ["facilities", "tiện ích"], ["exhibition", "triển lãm"], ["refreshments", "đồ ăn uống nhẹ"], ["leaflet", "tờ rơi"], ["free of charge", "miễn phí"]]]
+  ],
+  3: [
+    ["Việc học ở đại học", [["assignment", "bài tập lớn"], ["essay", "bài luận"], ["deadline", "hạn nộp"], ["tutor", "giảng viên hướng dẫn"], ["lecturer", "giảng viên"], ["seminar", "buổi thảo luận nhóm"], ["presentation", "bài thuyết trình"], ["module / course", "học phần / khóa học"], ["draft", "bản nháp"], ["feedback", "nhận xét"]]],
+    ["Nghiên cứu", [["research", "nghiên cứu"], ["survey", "khảo sát"], ["questionnaire", "bảng câu hỏi"], ["data", "dữ liệu"], ["results / findings", "kết quả"], ["references", "tài liệu tham khảo"], ["statistics", "thống kê"], ["sample", "mẫu (người được khảo sát)"]]],
+    ["Đồng ý, phản đối, quyết định", [["Exactly. / I couldn't agree more.", "Đúng vậy. / Hoàn toàn đồng ý."], ["I'm not so sure.", "Tôi không chắc lắm (= không đồng ý nhẹ)."], ["Maybe, but …", "Có thể, nhưng … (sắp phản đối)"], ["Let's go with …", "Chốt chọn …"], ["That settles it.", "Vậy là quyết rồi."]]]
+  ],
+  4: [
+    ["Từ chuyển ý trong bài giảng", [["firstly · to begin with", "đầu tiên"], ["moving on to · turning now to", "chuyển sang"], ["another point is", "một điểm nữa là"], ["in addition", "ngoài ra"], ["however", "tuy nhiên"], ["as a result", "kết quả là"], ["for example · such as", "ví dụ · chẳng hạn như"], ["to sum up · in conclusion", "tóm lại"]]],
+    ["Danh từ học thuật hay gặp", [["process", "quá trình"], ["method", "phương pháp"], ["impact", "tác động"], ["evidence", "bằng chứng"], ["benefit / drawback", "lợi ích / bất lợi"], ["species", "loài"], ["population", "dân số; quần thể (động vật)"], ["temperature", "nhiệt độ"], ["decade / century", "thập kỷ / thế kỷ"]]],
+    ["Số và lượng", [["a quarter · a third · half", "một phần tư · một phần ba · một nửa"], ["roughly · approximately", "khoảng"], ["twice as many as", "nhiều gấp đôi"], ["per cent", "phần trăm"]]]
+  ]
+};
+const LTIP_VOC = {
+  "p1-final": [["standard room", "phòng tiêu chuẩn"], ["a night", "mỗi đêm"], ["sea view", "hướng nhìn ra biển"], ["a bit more", "đắt hơn một chút"]],
+  "p1-spell": [["surname", "họ"], ["spell", "đánh vần"]],
+  "p1-phone": [["mobile", "số di động"], ["oh", "số 0"], ["double four", "44"]],
+  "p1-limit": [["start on", "bắt đầu vào (ngày)"], ["the twenty-eighth", "ngày 28"], ["if that's possible", "nếu được"]],
+  "p1-plural": [["guests", "khách (ở khách sạn)"], ["towels", "khăn tắm"], ["sheets", "ga trải giường"], ["pillows", "gối"], ["provide", "cung cấp"]],
+  "p1-para": [["hotel garage", "nhà để xe của khách sạn"], ["set you back", "tốn của bạn (bao nhiêu tiền)"], ["cost of parking", "phí đỗ xe"], ["free", "miễn phí"]],
+  "p2-map": [["south gate", "cổng phía nam"], ["walking north", "đi về hướng bắc"], ["immediately on your right", "ngay bên phải bạn"], ["east", "hướng đông"], ["west", "hướng tây"], ["just before the lake", "ngay trước hồ"]],
+  "p2-all3": [["playground", "sân chơi"], ["has always been popular", "từ trước tới nay vẫn được ưa thích"], ["refurbished", "được sửa sang lại"], ["this season", "mùa này"], ["for the first time", "lần đầu tiên"], ["shuttle bus", "xe buýt đưa đón"], ["car park", "bãi đỗ xe"]],
+  "p2-echo": [["assumed", "đã cho rằng"], ["festival", "lễ hội"], ["was moved", "bị dời (thời gian/địa điểm)"], ["in fact", "thật ra"], ["hall", "hội trường"], ["was being rebuilt", "đang được xây lại"], ["venue", "địa điểm tổ chức"]],
+  "p2-signpost": [["leaflet", "tờ rơi"], ["opens at ten", "mở cửa lúc 10 giờ"], ["closes at five", "đóng cửa lúc 5 giờ"], ["not nine as …", "không phải 9 giờ như …"]],
+  "p2-two": [["boat hire", "thuê thuyền"], ["guided walk", "đi bộ tham quan có hướng dẫn"], ["included in your ticket", "đã gồm trong vé"], ["used to be free", "trước đây miễn phí"], ["not any more", "giờ thì không nữa"], ["maze", "mê cung"], ["costs nothing", "không tốn tiền"]],
+  "p2-match": [["bird hide", "chòi quan sát chim"], ["by the river", "cạnh sông"], ["won't be open until", "chưa mở cửa cho đến khi"], ["builders", "thợ xây"], ["have fixed the roof", "đã sửa xong mái"], ["closed for repairs", "đóng cửa để sửa chữa"]],
+  "p3-who": [["questionnaire", "bảng câu hỏi"], ["far too long", "quá dài"], ["length", "độ dài"], ["specific", "cụ thể"], ["vague", "mơ hồ, chung chung"], ["well designed", "được thiết kế tốt"]],
+  "p3-reject": [["recycling", "tái chế"], ["everyone's done that", "ai cũng làm đề tài đó rồi"], ["transport", "giao thông"], ["the data's hard to get", "dữ liệu khó lấy"], ["air quality", "chất lượng không khí"], ["sensors", "cảm biến"], ["borrow", "mượn"]],
+  "p3-feel": [["honestly", "thật lòng mà nói"], ["expected to fail", "đã nghĩ là sẽ trượt"], ["statistics", "thống kê (môn học)"], ["passed", "đã đỗ"], ["thank goodness", "ơn trời (nhẹ cả người)"], ["surprised / disappointed / relieved", "ngạc nhiên / thất vọng / nhẹ nhõm"]],
+  "p3-strong": [["textbook", "giáo trình"], ["OK, I suppose", "cũng được, chắc vậy (khen nhẹ)"], ["handy", "tiện, có ích"], ["now and then", "thỉnh thoảng"], ["made the difference", "tạo ra khác biệt lớn"], ["tutor's notes", "tài liệu ghi chú của giảng viên"]],
+  "p3-tense": [["should have checked", "lẽ ra nên kiểm tra (nhưng đã không)"], ["references", "tài liệu tham khảo"], ["introduction", "phần mở đầu"], ["first thing tomorrow", "việc đầu tiên sáng mai"], ["send the tutor an email", "gửi email cho giảng viên"]],
+  "p3-instr": [["choose FOUR answers", "chọn BỐN đáp án"], ["from the box", "từ khung cho sẵn"], ["any letter more than once", "một chữ cái dùng được nhiều lần"]],
+  "p4-form": [["led to", "dẫn đến"], ["rapid", "nhanh"], ["increase / rise", "sự tăng"], ["sea temperatures", "nhiệt độ nước biển"], ["along the coast", "dọc bờ biển"]],
+  "p4-head": [["benefits", "lợi ích"], ["turning now to", "giờ chuyển sang"], ["drawbacks", "bất lợi, nhược điểm"], ["turbines", "tua-bin (điện gió)"], ["costly", "tốn kém"], ["maintain", "bảo trì"]],
+  "p4-called": [["soil", "đất"], ["washed away", "bị nước cuốn trôi"], ["technique", "kỹ thuật"], ["known as", "được gọi là"], ["terracing", "làm ruộng bậc thang"], ["hillside", "sườn đồi"], ["soil loss", "sự mất đất"]],
+  "p4-list": [["insects", "côn trùng"], ["seeds", "hạt"], ["fruit", "trái cây"], ["above all", "trên hết, chủ yếu là"], ["depend on", "phụ thuộc vào"], ["figs", "quả sung"], ["main food source", "nguồn thức ăn chính"]],
+  "p4-sing": [["trackers", "thiết bị theo dõi"], ["were attached to", "được gắn vào"], ["each", "mỗi"], ["turtle's shell", "mai rùa"], ["before release", "trước khi thả"]],
+  "p4-frac": [["over the next decade", "trong thập kỷ tiếp theo"], ["numbers fell", "số lượng giảm"], ["roughly", "khoảng"], ["a quarter", "một phần tư (25%)"], ["population", "quần thể, số lượng (loài)"]]
+};
+(LTIP[2] || []).forEach(x => { if (x.id === "p2-map") x.q = "Quán café nằm ở phía nào của lối đi? Gõ east (đông) hoặc west (tây)."; });
+const LCOMPASS = `<svg viewBox="0 0 300 250" class="lcomp" role="img" aria-label="La bàn: bắc ở trên, đông bên phải, nam ở dưới, tây bên trái"><circle cx="150" cy="125" r="70" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="2"/><path d="M150 62 L161 125 L150 116 L139 125 Z" fill="var(--bad)"/><path d="M150 188 L161 125 L150 134 L139 125 Z" fill="currentColor" fill-opacity=".45"/><line x1="86" y1="125" x2="214" y2="125" stroke="currentColor" stroke-opacity=".25"/><text x="150" y="22" text-anchor="middle" font-weight="700" font-size="15" fill="currentColor">N · north</text><text x="150" y="40" text-anchor="middle" font-size="12" fill="currentColor" opacity=".75">bắc</text><text x="150" y="216" text-anchor="middle" font-weight="700" font-size="15" fill="currentColor">S · south</text><text x="150" y="234" text-anchor="middle" font-size="12" fill="currentColor" opacity=".75">nam</text><text x="228" y="122" font-weight="700" font-size="15" fill="currentColor">E · east</text><text x="228" y="140" font-size="12" fill="currentColor" opacity=".75">đông</text><text x="72" y="122" text-anchor="end" font-weight="700" font-size="15" fill="currentColor">W · west</text><text x="72" y="140" text-anchor="end" font-size="12" fill="currentColor" opacity=".75">tây</text><text x="200" y="76" font-size="11" fill="currentColor" opacity=".7">NE</text><text x="88" y="76" font-size="11" fill="currentColor" opacity=".7">NW</text><text x="200" y="182" font-size="11" fill="currentColor" opacity=".7">SE</text><text x="88" y="182" font-size="11" fill="currentColor" opacity=".7">SW</text></svg>`;
+function lvocList(items) { return `<ul class="lvoc">${items.map(([en, vi]) => { const say = en.split(/\s*[\/·=]\s*/)[0].replace(/[.]+$/, ""); return `<li><button class="btn link sm" type="button" data-lsay="${esc(say)}" title="Nghe">🔊</button> <b class="en">${esc(en)}</b> · ${esc(vi)} ${hocAddBtn(say, vi, "")}</li>`; }).join("")}</ul>`; }
+hocLearnL = (orig => function (el, part, ctx) {
+  orig(el, part, ctx);
+  const G = LPART_VOC[part] || [], h = H(); h.lvocSeen = h.lvocSeen || {};
+  const first = !h.lvocSeen[part];
+  const box = document.createElement("details"); box.className = "sheetcard lvocbox"; if (first) box.open = true;
+  box.innerHTML = `<summary><b>Từ phải biết trước cho Part ${part}</b> (${G.reduce((a, g) => a + g[1].length, 0)} từ; bấm 🔊 nghe, + thẻ ôn để học lại)</summary>
+    ${part === 2 ? `<div class="lcompwrap">${LCOMPASS}<div class="small"><p><b>Nhớ hướng:</b> bắc ở trên, nam ở dưới, <b>đông bên phải</b> (mặt trời mọc), <b>tây bên trái</b> (mặt trời lặn). Đọc theo chiều kim đồng hồ: North → East → South → West.</p><p><b>Ví dụ:</b> vào từ cổng nam (south gate) và đi lên hướng bắc (walking north): bên phải bạn là đông (east), bên trái là tây (west). Nếu đi từ cổng bắc xuống hướng nam thì ngược lại: bên phải là tây.</p></div></div>` : ""}
+    ${G.map(g => `<p class="small"><b>${esc(g[0])}</b></p>${lvocList(g[1])}`).join("")}
+    <div class="row"><button class="btn ghost sm" type="button" data-addall>+ Thêm hết vào thẻ ôn</button></div>`;
+  const lead = $(":scope > p.small", el) || $(":scope > p", el); (lead || el.firstChild) ? (lead || el.firstChild).after(box) : el.prepend(box);
+  box.addEventListener("toggle", () => { if (!box.open) { h.lvocSeen[part] = 1; save(); } });
+  $$(".ltip", el).forEach(card => { const V = LTIP_VOC[card.dataset.tip]; const tr = $(".ltip-try", card); if (!V || !tr || $(".ltipv", card)) return; tr.insertAdjacentHTML("beforebegin", `<div class="ltipv small"><b>Từ trong câu ví dụ:</b> ${V.map(([en, vi]) => `<span class="chip"><button class="btn link sm" type="button" data-lsay="${esc(en.split(/\s*[\/·=]\s*/)[0])}">🔊</button> <span class="en">${esc(en)}</span> · ${esc(vi)}</span>`).join(" ")}</div>`); });
+  $$("[data-lsay]", el).forEach(b => b.onclick = () => speak(b.dataset.lsay));
+  hocAddWire(box);
+})(hocLearnL);
+/* Bản đồ Task 1: thêm từ hướng cơ bản */
+if (W1M.map && !W1M.map.voc.some(v => /^north · south/.test(v[0]))) W1M.map.voc.unshift(["north · south · east · west", "bắc · nam · đông · tây", "in the north of the town · to the east of the river · north-east, south-west", "The main school building in the north will remain"], ["northern · southern · eastern · western", "(ở) phía bắc · nam · đông · tây (tính từ)", "at the northern end · on the eastern side", "At the northern end, the post office was converted into a café"]);
+(function () { const css = document.createElement("style"); css.textContent = `.lvocbox{margin:10px 0}.lvoc{list-style:none;padding:0;margin:4px 0 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:2px 14px}.lvoc li{font-size:.93em}.lcompwrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.lcomp{width:260px;max-width:100%;color:var(--ink)}.lcompwrap>div{flex:1 1 260px;min-width:0}.ltipv{margin:8px 0 2px;line-height:2}.ltipv .chip{white-space:normal}`; document.head.appendChild(css); })();
 
 
 
