@@ -6755,7 +6755,7 @@ function chartHTML(d) {
   if (d.kind === "pie") {
     const pies = d.series.map(s => {
       const tot = s.values.reduce((a, b) => a + b, 0); let a0 = -Math.PI / 2;
-      const segs = s.values.map((v, i) => { const a1 = a0 + v / tot * Math.PI * 2; const large = a1 - a0 > Math.PI ? 1 : 0; const p = `M100,100 L${100 + 90 * Math.cos(a0)},${100 + 90 * Math.sin(a0)} A90,90 0 ${large} 1 ${100 + 90 * Math.cos(a1)},${100 + 90 * Math.sin(a1)} Z`; const mid = (a0 + a1) / 2; const lab = v >= 7 ? `<text x="${100 + 60 * Math.cos(mid)}" y="${104 + 60 * Math.sin(mid)}" text-anchor="middle" class="pielab">${v}%</text>` : ""; a0 = a1; return `<path d="${p}" fill="${cols[i]}" stroke="var(--sheet)" stroke-width="1.5"/>${lab}`; }).join("");
+      const segs = s.values.map((v, i) => { const a1 = a0 + v / tot * Math.PI * 2; const large = a1 - a0 > Math.PI ? 1 : 0; const p = `M100,100 L${100 + 90 * Math.cos(a0)},${100 + 90 * Math.sin(a0)} A90,90 0 ${large} 1 ${100 + 90 * Math.cos(a1)},${100 + 90 * Math.sin(a1)} Z`; const mid = (a0 + a1) / 2; const lab = v >= 7 ? `<text x="${100 + 60 * Math.cos(mid)}" y="${104 + 60 * Math.sin(mid)}" text-anchor="middle" class="pielab">${v}%</text>` : `<text x="${100 + 78 * Math.cos(mid)}" y="${104 + 78 * Math.sin(mid)}" text-anchor="middle" class="pielab pies">${v}%</text>`; a0 = a1; return `<path d="${p}" fill="${cols[i]}" stroke="var(--sheet)" stroke-width="1.5"/>${lab}`; }).join("");
       return `<figure class="pie"><svg viewBox="0 0 200 200" role="img" aria-label="${esc(s.name)}">${segs}</svg><figcaption>${esc(s.name)}</figcaption></figure>`;
     }).join("");
     const lg = `<div class="legend">${d.x.map((x, i) => `<span><i style="background:${cols[i]}"></i>${esc(x)}</span>`).join("")}</div>`;
@@ -6771,13 +6771,20 @@ function chartHTML(d) {
     const x = i => ml + (n === 1 ? iw / 2 : i / (n - 1) * iw);
     g += d.x.map((lab, i) => `<text x="${x(i)}" y="${H - mb + 18}" text-anchor="middle" class="axl">${esc(lab)}</text>`).join("");
     g += d.series.map((s, si) => `<polyline fill="none" stroke="${cols[si]}" stroke-width="2.5" points="${s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")}"/>${s.values.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${cols[si]}"><title>${esc(s.name)} ${esc(d.x[i])}: ${v}</title></circle>`).join("")}`).join("");
+    for (let i = 0; i < n; i++) { const pts = d.series.map((s, si) => ({ si, v: s.values[i] })).sort((a, b) => b.v - a.v); let lastY = -99; pts.forEach((pt, k) => { let ly = y(pt.v) - 8; if (k > 0 && ly - lastY < 13) ly = y(pt.v) + 16; if (ly < 10) ly = y(pt.v) + 16; let dx = 0; if (ly > mt + ih - 3) { ly = y(pt.v) + 4; dx = i === n - 1 ? -10 : 10; } lastY = ly; g += `<text x="${x(i) + (i === n - 1 ? -4 : i === 0 ? 4 : 0) + dx}" y="${ly}" text-anchor="${i === n - 1 ? "end" : i === 0 ? "start" : "middle"}" class="vlab" fill="${cols[pt.si]}">${(+pt.v).toLocaleString("en-US")}</text>`; }); }
   } else {
     const gw = iw / n, bw = Math.min(28, (gw - 12) / d.series.length);
     g += d.x.map((lab, i) => `<text x="${ml + gw * i + gw / 2}" y="${H - mb + 18}" text-anchor="middle" class="axl">${esc(lab)}</text>`).join("");
-    g += d.series.map((s, si) => s.values.map((v, i) => { const bx = ml + gw * i + (gw - bw * d.series.length) / 2 + bw * si; return `<rect x="${bx}" y="${y(v)}" width="${bw - 2}" height="${mt + ih - y(v)}" fill="${cols[si]}" rx="2"><title>${esc(s.name)} ${esc(d.x[i])}: ${v}</title></rect>`; }).join("")).join("");
+    g += d.series.map((s, si) => s.values.map((v, i) => { const bx = ml + gw * i + (gw - bw * d.series.length) / 2 + bw * si; return `<rect x="${bx}" y="${y(v)}" width="${bw - 2}" height="${mt + ih - y(v)}" fill="${cols[si]}" rx="2"><title>${esc(s.name)} ${esc(d.x[i])}: ${v}</title></rect><text x="${bx + (bw - 2) / 2}" y="${y(v) - 4}" text-anchor="middle" class="vlab">${(+v).toLocaleString("en-US")}</text>`; }).join("")).join("");
   }
-  return `<div class="chartwrap"><svg viewBox="0 0 ${W_} ${H}" class="chart" role="img" aria-label="Biểu đồ đề bài">${g}<line x1="${ml}" x2="${W_ - mr}" y1="${mt + ih}" y2="${mt + ih}" class="axis"/></svg><p class="unit">Đơn vị: ${esc(d.unit || "")}</p>${d.series.length > 1 || d.kind === "line" ? legend : ""}</div>`;
+  return `<div class="chartwrap${chartNoLab() ? " nolab" : ""}"><svg viewBox="0 0 ${W_} ${H}" class="chart" role="img" aria-label="Biểu đồ đề bài">${g}<line x1="${ml}" x2="${W_ - mr}" y1="${mt + ih}" y2="${mt + ih}" class="axis"/></svg><p class="unit">Đơn vị: ${esc(d.unit || "")}</p>${d.series.length > 1 || d.kind === "line" ? legend : ""}${chartTools(d)}</div>`;
 }
+function chartNoLab() { try { return localStorage.getItem("ta.vlab") === "0"; } catch (e) { return false; } }
+function chartTools(d) {
+  const tb = `<table class="tbl small dtab"><thead><tr><th></th>${d.x.map(x => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${d.series.map(s => `<tr><td><b>${esc(s.name)}</b></td>${s.values.map(v => `<td class="num">${(+v).toLocaleString("en-US")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  return `<div class="row wrap chtools"><button class="btn ghost sm" type="button" data-vlab>${chartNoLab() ? "Hiện số trên biểu đồ" : "Ẩn số (luyện như đề thật)"}</button><details class="small"><summary>Bảng số liệu</summary><div class="tblwrap">${tb}</div></details></div><p class="small muted chnote">Đề thật thường không ghi số trên cột: đọc theo trục rồi viết ước lượng: about 48, just under 45, just over 40, roughly a third.</p>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-vlab]"); if (!b) return; const off = !chartNoLab(); try { localStorage.setItem("ta.vlab", off ? "0" : "1"); } catch (x) { } $$(".chartwrap").forEach(w => w.classList.toggle("nolab", off)); $$("[data-vlab]").forEach(x => x.textContent = off ? "Hiện số trên biểu đồ" : "Ẩn số (luyện như đề thật)"); });
 function dataText(d) {
   if (!d) return "";
   if (d.kind === "mixed") return d.parts.map(dataText).join("\n");
@@ -17931,7 +17938,7 @@ renderWrite = (orig => async function (el, opt) {
 .w1split{display:grid;grid-template-columns:minmax(330px,5fr) minmax(0,7fr);gap:22px;align-items:start}
 .w1split>.w1left{position:sticky;top:calc(64px + env(safe-area-inset-top,0px));max-height:calc(100vh - 150px);overflow:auto;z-index:1;scrollbar-width:thin}
 .w1split>.w1left>.prompt{margin-top:0}.w1split>.w1right{min-width:0}
-.w1planmir .wplan{margin-top:10px}.w1planmir .chip{cursor:default}
+.w1planmir .wplan{margin-top:10px}.vlab{font-size:12px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--sheet);stroke-width:3px}.chartwrap.nolab .vlab{display:none}.chtools{gap:8px;align-items:center;margin-top:6px}.chtools details{flex:1 1 200px}.dtab{margin-top:4px}.dtab td,.dtab th{padding:3px 6px}.chnote{margin:4px 0 0}.pielab.pies{font-size:9px}.w1planmir .chip{cursor:default}
 @media (max-width:900px){.w1split{grid-template-columns:1fr}.w1split>.w1left{position:static;max-height:none}}`; document.head.appendChild(css); })();
 /* ---------- Task 1: đổi từ đề (paraphrase) ----------
    Bảng “đề dùng → mình dùng”, 6 cách paraphrase, các trường hợp hay gặp, viết lại đề của bài mẫu theo 3 cách,
