@@ -16391,6 +16391,55 @@ hocLearnW = (orig => function (el, task, type, wc) {
   const d = $(".w1more", el); d.addEventListener("toggle", () => { const t = $("[data-tpl]", el); if (d.open && !t.innerHTML) renderWrTpl(t, task, type); });
 })(hocLearnW);
 (function () { const css = document.createElement("style"); css.textContent = `.w1paras{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 14px}.w1p{border:1px solid var(--rule);border-radius:8px;padding:4px 10px;font-size:.92em}.w1arr{color:var(--ink3)}.w1sec{border-left:3px solid var(--accent);padding:2px 0 2px 12px;margin:10px 0 14px}.w1sech{font-weight:700;margin:0 0 6px}.w1sec .wframe{margin:6px 0}.w1prompt{margin:8px 0 12px}.w1tips{margin:4px 0 12px}.w1more{margin-top:16px}`; document.head.appendChild(css); })();
+/* ---------- Thẻ ôn: nhãn đúng kỹ năng; thẻ Speaking thì NÓI (có thể thu âm nghe lại), không bắt gõ ---------- */
+function hocMemoLabel(it) {
+  const k = String(it && it.key || "");
+  if (k === "my") return "Speaking Part 1";
+  if (/^G:/.test(k)) return "Ngữ pháp";
+  if (/^(tfng|ynng|mc|head|minfo|mfeat|summ|mend|comp)$/.test(k)) return "Reading";
+  if (/^L\d/.test(k)) return "Listening";
+  if (/^W1/.test(k)) return "Writing Task 1";
+  if (/^W2/.test(k)) return "Writing Task 2";
+  if (/^S\d/.test(k)) return "Speaking";
+  if (k === "guess") return "Đoán từ";
+  return HOC_TH[k] ? "Lý thuyết" : "Ghi nhớ";
+}
+hocMemoCard = (orig => function (box, id, d, onDone) {
+  const it = hocMemoAll()[id];
+  if (!it || it.key !== "my") {
+    orig(box, id, d, onDone);
+    const p = $(".hoc-mc > p.small.muted", box); if (p && it) p.textContent = p.textContent.replace(/^(Lý thuyết|Ngữ pháp)/, hocMemoLabel(it));
+    return;
+  }
+  const k = id.slice(3), t = HOC_P1TOP[+k] || ["", it.f], ans = (H().myans || {})[k] || { en: it.b };
+  box.innerHTML = `<div class="hoc-mc"><p class="small muted">Speaking Part 1 · câu trả lời bạn đã soạn · hộp ${hocMemoState(id).box || 0}/5</p>
+    <p><b>${esc(t[0])}:</b> <span class="en">${esc(t[1])}</span> <button class="btn link sm" type="button" data-q>🔊 nghe câu hỏi</button></p>
+    <p class="small"><b>Việc cần làm:</b> trả lời to câu này như đang thi, khoảng 20–30 giây, dùng ý bạn đã soạn. <b>Không cần gõ gì.</b> Đang ở chỗ đông người thì nói thầm trong đầu cũng được.</p>
+    <div class="row wrap"><button class="btn ghost sm" type="button" data-rec>🎙 Thu âm để nghe lại (không bắt buộc)</button><button class="btn primary sm" type="button" data-show>Nói xong: xem câu trả lời đã soạn</button></div>
+    <div data-audio></div><div data-fb></div></div>`;
+  $("[data-q]", box).onclick = () => hocSayRate(t[1], 0.9);
+  let rec = null, chunks = [], stream = null;
+  const rb = $("[data-rec]", box);
+  rb.onclick = async () => {
+    if (rec && rec.state === "recording") { rec.stop(); return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true }); chunks = []; rec = new MediaRecorder(stream);
+      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = () => { stream.getTracks().forEach(x => x.stop()); const url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || "audio/webm" })); $("[data-audio]", box).innerHTML = `<p class="small">Nghe lại giọng bạn:</p><audio controls src="${url}"></audio>`; rb.textContent = "🎙 Thu lại"; };
+      rec.start(); rb.textContent = "⏹ Dừng thu";
+    } catch (e) { $("[data-audio]", box).innerHTML = `<p class="small warnt">Chưa dùng được micro (trình duyệt chưa cho phép). Cứ nói to rồi bấm xem câu trả lời.</p>`; }
+  };
+  $("[data-show]", box).onclick = () => {
+    if (rec && rec.state === "recording") rec.stop();
+    $("[data-show]", box).hidden = true;
+    $("[data-fb]", box).innerHTML = `<div class="note"><p><b>Câu trả lời bạn đã soạn:</b> <span class="en">${esc(ans.en || it.b)}</span> <button class="btn link sm" type="button" data-a>🔊 nghe đọc mẫu</button></p>${ans.vi ? `<p class="small">${esc(ans.vi)}</p>` : ""}<p class="small">So với lúc bạn nói: có đủ ý chính không, có thêm được một lý do hoặc ví dụ không, có bị ngập ngừng lâu không?</p></div>
+      <p class="small">Bạn tự chấm (thật lòng, để trang nhắc đúng lúc):</p><div class="row wrap"><button class="btn primary sm" type="button" data-r="2">Nói trôi chảy, đủ ý</button><button class="btn ghost sm" type="button" data-r="1">Nói được nhưng còn ngập ngừng</button><button class="btn ghost sm" type="button" data-r="0">Chưa nói được</button></div>`;
+    $("[data-a]", box).onclick = () => hocSayRate(ans.en || it.b, 0.9);
+    $$("[data-r]", box).forEach(b => b.onclick = () => { const ok = b.dataset.r === "2"; hocMemoRate(id, ok, d); $$("[data-r]", box).forEach(x => x.disabled = true); b.classList.add("picked"); if (!ok) b.insertAdjacentHTML("afterend", ` <span class="small muted">Thẻ này sẽ quay lại ngày mai.</span>`); onDone && onDone(ok); });
+  };
+})(hocMemoCard);
+hocMemoAll = (orig => function () { const out = orig(); Object.values(out).forEach(x => { if (x && x.key === "my") x.f = String(x.f).replace(" (nói to trước, rồi xem)", ""); }); return out; })(hocMemoAll);
+
 
 
 
