@@ -17610,6 +17610,293 @@ hocDetect = (orig => function (P, s, day) {
 .w1fr{margin:6px 0 10px}.w1fr p{margin:2px 0}.w1voc td{vertical-align:top}.w1vid li{margin:8px 0}
 .w1ex{border:1px solid var(--rule);border-radius:10px;padding:8px 12px;margin:8px 0;background:var(--sheet)}.w1ex .num{font-weight:700;opacity:.6;margin-right:4px}.w1opts{display:grid;gap:4px;margin:4px 0}.w1opt{display:flex;gap:6px;align-items:flex-start;cursor:pointer}.w1ex textarea{width:100%;margin:4px 0}.w1ex .fb p{margin:3px 0}
 .w1nav{margin-top:14px}`; document.head.appendChild(css); })();
+/* ---------- Chuẩn bị trước khi viết: có ý, có số, có từ rồi mới viết ----------
+   Task 1: trang tự đọc số liệu → gợi ý đổi từ cho mở bài, ý cho overview (tick), số + động từ cho từng đoạn thân bài.
+   Task 2: đề hỏi gì → chọn hướng → chọn ý (kèm ví dụ) → dàn ý; dàn ý ghim ngay trên ô viết. */
+const W1_PARA = [
+  [/\b(?:the )?(graph|chart|bar chart|line graph|pie charts?|table|diagram|maps?) (?:below )?shows?\b/i, "shows", ["illustrates", "compares", "gives information about"]],
+  [/\bthe percentage of\b/i, "the percentage of", ["the proportion of", "the share of", "what percentage of"]],
+  [/\bthe proportion of\b/i, "the proportion of", ["the percentage of", "the share of"]],
+  [/\bthe number of\b/i, "the number of", ["how many", "the figures for"]],
+  [/\bthe amount of\b/i, "the amount of", ["how much", "the quantity of"]],
+  [/\bin one country\b/i, "in one country", ["in a particular country", "in a certain country"]],
+  [/\bfrom (\d{4}) to (\d{4})\b/i, "from … to …", ["between … and …", "over the period from … to …"]],
+  [/\bbetween (\d{4}) and (\d{4})\b/i, "between … and …", ["from … to …", "over a period of … years"]],
+  [/\bemployees\b/i, "employees", ["workers", "members of staff"]],
+  [/\bworked from home\b/i, "worked from home", ["worked remotely"]],
+  [/\bat least one day a week\b/i, "at least one day a week", ["one or more days a week", "at least once a week"]],
+  [/\bpeople\b/i, "people", ["individuals", "residents (nếu là người trong một nơi)"]],
+  [/\badults\b/i, "adults", ["people aged 18 and over", "grown-ups (ít dùng)"]],
+  [/\bvisitors\b/i, "visitors", ["tourists", "people who visited"]],
+  [/\bhouseholds\b/i, "households", ["homes", "families"]],
+  [/\bspending|spent\b/i, "spending / spent", ["expenditure", "how much money went on"]],
+  [/\bgenerated|produced\b/i, "generated / produced", ["made", "came from"]],
+  [/\bsources\b/i, "sources", ["types", "means"]],
+  [/\baverage\b/i, "average", ["typical", "mean (trang trọng)"]],
+  [/\bper person\b/i, "per person", ["per capita", "for each person"]],
+  [/\bprice\b/i, "price", ["cost"]],
+  [/\baged 65 and over\b/i, "aged 65 and over", ["aged 65 and above", "the elderly"]],
+  [/\bhow (.+?) (?:is|are) (?:made|produced|recycled|collected|treated)\b/i, "how … is made / produced", ["the process of making …", "the stages in the production of …"]],
+  [/\btoday\b/i, "today", ["at present", "now"]]
+];
+function w1ParaRows(prompt) { const out = []; W1_PARA.forEach(([re, from, to]) => { if (re.test(prompt || "") && !out.some(o => o[0] === from)) out.push([from, to]); }); return out; }
+function w1Num(v, unit) { const n = typeof v === "number" ? (Math.round(v * 100) / 100).toLocaleString("en-US") : String(v); return /%/.test(unit || "") ? n + "%" : n; }
+function w1Verb(a, b) {
+  if (typeof a !== "number" || typeof b !== "number") return null;
+  if (!a) return b > 0 ? { en: "rose", vi: "tăng" } : { en: "stayed at zero", vi: "vẫn bằng 0" };
+  const r = b / a, d = b - a;
+  if (Math.abs(d) <= Math.max(0.5, Math.abs(a) * 0.05)) return { en: "remained stable / stayed at about " + b, vi: "gần như không đổi" };
+  if (r >= 4) return { en: `rose more than ${Math.floor(r)}-fold`, vi: `tăng hơn ${Math.floor(r)} lần` };
+  if (r >= 2.95) return { en: r > 3.1 ? "more than tripled" : "tripled", vi: "gấp ba" };
+  if (r >= 2.6) return { en: "almost tripled", vi: "gần gấp ba" };
+  if (r > 2.05) return { en: "more than doubled", vi: "hơn gấp đôi" };
+  if (r >= 1.9) return { en: "doubled", vi: "gấp đôi" };
+  if (r >= 1.7) return { en: "almost doubled", vi: "gần gấp đôi" };
+  if (r > 1) return { en: r < 1.15 ? "rose slightly" : "rose / increased", vi: r < 1.15 ? "tăng nhẹ" : "tăng" };
+  if (r >= 0.85) return { en: "fell slightly", vi: "giảm nhẹ" };
+  if (r > 0.56) return { en: "fell / declined", vi: "giảm" };
+  if (r >= 0.44) return { en: "halved", vi: "giảm một nửa" };
+  return { en: "fell sharply, to less than half", vi: "giảm mạnh, còn chưa tới một nửa" };
+}
+const w1IsTime = labels => labels.length >= 2 && labels.every(x => /^(19|20)\d\d\*?$|^(Today|Now|Hiện nay)$/i.test(String(x).trim()));
+function w1Matrix(d) {
+  if (!d) return null;
+  if (d.kind === "line") return { items: d.series.map(s => s.name), cols: d.x, M: d.series.map(s => s.values), time: true, unit: d.unit || "" };
+  if (d.kind === "bar" || d.kind === "pie") {
+    const sn = d.series.map(s => s.name);
+    if (w1IsTime(sn)) return { items: d.x, cols: sn, M: d.x.map((_, i) => d.series.map(s => s.values[i])), time: true, unit: d.unit || "" };
+    return { items: d.x, cols: sn, M: d.x.map((_, i) => d.series.map(s => s.values[i])), time: false, unit: d.unit || "" };
+  }
+  if (d.kind === "table") {
+    let cols = d.head.slice(1), items = d.rows.map(r => String(r[0])), M = d.rows.map(r => r.slice(1).map(v => typeof v === "number" ? v : parseFloat(String(v).replace(/[^\d.\-]/g, ""))));
+    const tc = cols.findIndex(c => /^total/i.test(String(c))), tr = items.findIndex(x => /^total/i.test(x)); let totCol = null, totRow = null;
+    if (tc >= 0) { totCol = { name: cols[tc], v: M.map(r => r[tc]) }; cols = cols.filter((_, j) => j !== tc); M = M.map(r => r.filter((_, j) => j !== tc)); }
+    if (tr >= 0) { totRow = { name: items[tr], v: M[tr] }; items = items.filter((_, i) => i !== tr); M = M.filter((_, i) => i !== tr); }
+    return { items, cols, M, time: w1IsTime(cols), unit: d.unit || "", label: d.head[0], totCol, totRow };
+  }
+  return null;
+}
+function w1NumFacts(d) {
+  const X = w1Matrix(d); if (!X || !X.items.length) return null;
+  const { items, cols, M, unit } = X, N = (v) => w1Num(v, unit), ov = [], b1 = [], b2 = [];
+  const n = items.length, words = ["", "one", "two", "three", "four", "five", "six", "seven", "eight"];
+  if (X.time) {
+    const f = 0, l = cols.length - 1;
+    const ch = M.map((v, i) => ({ i, a: v[f], b: v[l], vb: w1Verb(v[f], v[l]), max: Math.max(...v.filter(x => typeof x === "number")), imax: v.indexOf(Math.max(...v.filter(x => typeof x === "number"))) }));
+    const dir = c => c.vb && /remained|stayed/.test(c.vb.en) ? 0 : c.b > c.a ? 1 : -1;
+    const ups = ch.filter(c => dir(c) > 0), downs = ch.filter(c => dir(c) < 0), flat = ch.filter(c => dir(c) === 0);
+    if (n > 1 && ups.length === n) ov.push({ vi: `Tất cả ${n} nhóm đều tăng (${cols[f]} → ${cols[l]})`, en: `rose in all ${words[n] || n} groups · every group saw an increase` });
+    else if (n > 1 && downs.length === n) ov.push({ vi: `Tất cả ${n} nhóm đều giảm`, en: `fell in all ${words[n] || n} groups · every group declined` });
+    else if (n > 1) ov.push({ vi: `Xu hướng khác nhau: tăng ${ups.map(c => items[c.i]).join(", ") || "không nhóm nào"}; giảm ${downs.map(c => items[c.i]).join(", ") || "không nhóm nào"}${flat.length ? `; gần như không đổi ${flat.map(c => items[c.i]).join(", ")}` : ""}`, en: `${ups.length ? items[ups[0].i] + " rose" : ""}${ups.length && downs.length ? ", while " : ""}${downs.length ? items[downs[0].i] + " fell" : ""}${flat.length ? `; ${items[flat[0].i]} remained almost unchanged` : ""}` });
+    else ov.push({ vi: `${items[0]} ${ch[0].vb ? ch[0].vb.vi : ""} (${cols[f]} → ${cols[l]})`, en: `${items[0]} ${ch[0].vb ? ch[0].vb.en.split(" / ")[0] : "changed"} over the period` });
+    if (n > 1) {
+      const top = j => M.map((v, i) => [v[j], i]).sort((a, b) => b[0] - a[0])[0][1], bot = j => M.map((v, i) => [v[j], i]).sort((a, b) => a[0] - b[0])[0][1];
+      const tf = top(f), tl = top(l), bf = bot(f), bl = bot(l);
+      if (tf === tl) ov.push({ vi: `${items[tf]} cao nhất ở cả đầu và cuối giai đoạn`, en: `${items[tf]} had the highest figures throughout · remained the highest` });
+      else ov.push({ vi: `${items[tl]} vượt ${items[tf]} để thành cao nhất`, en: `${items[tl]} overtook ${items[tf]} to become the highest` });
+      if (bf === bl && bf !== tf) ov.push({ vi: `${items[bf]} luôn thấp nhất`, en: `${items[bf]} had the lowest figures throughout` });
+      const rel = ch.filter(c => c.a > 0).sort((a, b) => b.b / b.a - a.b / a.a)[0];
+      if (rel && rel.b / rel.a >= 1.8 && rel.i !== tl) ov.push({ vi: `${items[rel.i]} tăng nhanh nhất theo tỉ lệ (${N(rel.a)} → ${N(rel.b)}, ${rel.vb.vi})`, en: `the fastest growth was in ${items[rel.i]}` });
+    }
+    ch.forEach(c => {
+      if (cols.length > 2 && c.imax > 0 && c.imax < l && c.max > c.b * 1.05) ov.push({ vi: `${items[c.i]} đạt đỉnh năm ${cols[c.imax]} (${N(c.max)}) rồi giảm`, en: `${items[c.i]} peaked in ${cols[c.imax]} before falling` });
+      const v = M[c.i], mn = Math.min(...v), im = v.indexOf(mn);
+      if (cols.length > 2 && im > 0 && im < l && mn < Math.min(c.a, c.b) * 0.85) ov.push({ vi: `${items[c.i]} giảm mạnh xuống thấp nhất năm ${cols[im]} (${N(mn)}) rồi hồi phục`, en: `${items[c.i]} fell sharply in ${cols[im]} before recovering` });
+    });
+    if (n === 1 && cols.length > 3) {
+      const hh = Math.ceil(cols.length / 2), pts = (a, b) => cols.slice(a, b).map((c, j) => `${N(M[0][a + j])} (${c})`).join(" → ");
+      b1.push({ h: `Đoạn thân bài 1: ${cols[0]}–${cols[hh - 1]}`, lines: [`${items[0]}: ${pts(0, hh)}`], st: `In ${cols[0]}, … stood at …, and this figure … to … by ${cols[hh - 1]}.` });
+      b2.push({ h: `Đoạn thân bài 2: ${cols[hh - 1]}–${cols[l]}`, lines: [`${items[0]}: ${pts(hh - 1, cols.length)}`], st: `However, … then … before … in ${cols[l]}.` });
+    } else if (cols.length <= 3) {
+      const rank = M.map((v, i) => [v[f], i]).sort((a, b) => b[0] - a[0]);
+      b1.push({ h: `Đoạn thân bài 1: năm ${cols[f]} (xếp từ cao xuống thấp)`, lines: rank.map(([v, i]) => `${items[i]}: ${N(v)}`), st: `In ${cols[f]}, … compared with …` });
+      b2.push({ h: `Đoạn thân bài 2: thay đổi tới ${cols[l]}`, lines: ch.map(c => `${items[c.i]}: ${M[c.i].map(N).join(" → ")}${c.vb ? ` · ${c.vb.en} (${c.vb.vi})` : ""}`), st: `By ${cols[l]}, … had …, while …` });
+    } else {
+      const g1 = ups.length && ups.length < n ? ups : ch.slice().sort((a, b) => b.b - a.b).slice(0, Math.ceil(n / 2)), g2 = ch.filter(c => !g1.includes(c));
+      const line = c => `${items[c.i]}: ${N(c.a)} (${cols[f]})${c.imax > 0 && c.imax < l && c.max > c.b * 1.05 ? ` → đỉnh ${N(c.max)} (${cols[c.imax]})` : ""} → ${N(c.b)} (${cols[l]})${c.vb ? ` · ${c.vb.en}` : ""}`;
+      b1.push({ h: `Đoạn thân bài 1: ${g1.map(c => items[c.i]).join(", ")}`, lines: g1.map(line), st: `In ${cols[f]}, … stood at …, and then … rose/fell … to … by ${cols[l]}.` });
+      if (g2.length) b2.push({ h: `Đoạn thân bài 2: ${g2.map(c => items[c.i]).join(", ")}`, lines: g2.map(line), st: `Meanwhile, … By contrast, …` });
+      if (n > 1) for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { if (a === b) continue; const s0 = M[a][f] - M[b][f], s1 = M[a][l] - M[b][l]; if (s0 < 0 && s1 > 0) { const j = M[a].findIndex((v, k) => v > M[b][k]); (b1[0].lines).push(`→ ${items[a]} vượt ${items[b]} khoảng năm ${cols[j]} (overtook)`); } }
+    }
+  } else {
+    if (X.totCol) { const v = X.totCol.v, same = v.every(x => x === v[0]); ov.push(same ? { vi: `Tổng (${X.totCol.name}) bằng nhau ở mọi nhóm: ${N(v[0])}, nhưng cách chia khác nhau`, en: `although the totals were the same (${N(v[0])}), … in very different ways` } : (() => { const r = v.map((x, i) => [x, i]).sort((a, b) => b[0] - a[0]); return { vi: `Tổng cao nhất: ${items[r[0][1]]} (${N(r[0][0])}), thấp nhất: ${items[r[r.length - 1][1]]} (${N(r[r.length - 1][0])})`, en: `${items[r[0][1]]} had the highest total, while ${items[r[r.length - 1][1]]} had the lowest` }; })()); }
+    if (X.totRow) { const v = X.totRow.v, r = v.map((x, j) => [x, j]).sort((a, b) => b[0] - a[0]); ov.push({ vi: `Tổng cao nhất: ${cols[r[0][1]]} (${N(r[0][0])}), thấp nhất: ${cols[r[r.length - 1][1]]} (${N(r[r.length - 1][0])})`, en: `${cols[r[0][1]]} had the highest total, while ${cols[r[r.length - 1][1]]} had the lowest` }); }
+    if (cols.length === 1) {
+      const rank = M.map((v, i) => [v[0], i]).sort((a, b) => b[0] - a[0]);
+      ov.push({ vi: `${items[rank[0][1]]} lớn nhất, ${items[rank[rank.length - 1][1]]} nhỏ nhất`, en: `${items[rank[0][1]]} accounted for the largest share, while ${items[rank[rank.length - 1][1]]} was the smallest` });
+      const h = Math.ceil(rank.length / 2);
+      b1.push({ h: "Đoạn thân bài 1: các phần lớn", lines: rank.slice(0, h).map(([v, i]) => `${items[i]}: ${N(v)}`), st: "… accounted for …, followed by …" });
+      b2.push({ h: "Đoạn thân bài 2: các phần nhỏ", lines: rank.slice(h).map(([v, i]) => `${items[i]}: ${N(v)}`), st: "… made up …, while … only …" });
+    } else {
+      const lead = cols.map((c, j) => { const r = M.map((v, i) => [v[j], i]).filter(x => typeof x[0] === "number" && !isNaN(x[0])).sort((a, b) => b[0] - a[0]); return { c, hi: r[0], lo: r[r.length - 1] }; });
+      const cnt = {}; lead.forEach(x => { if (x.hi) cnt[x.hi[1]] = (cnt[x.hi[1]] || 0) + 1; });
+      const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+      if (best && best[1] > 1) ov.push({ vi: `${items[+best[0]]} cao nhất ở ${best[1]}/${cols.length} cột`, en: `${items[+best[0]]} had the highest figures in most categories` });
+      lead.forEach(x => { if (x.hi && x.lo) ov.push({ vi: `${x.c}: cao nhất ${items[x.hi[1]]} (${N(x.hi[0])}), thấp nhất ${items[x.lo[1]]} (${N(x.lo[0])})`, en: `${items[x.hi[1]]} … the highest … ${x.c}` }); });
+      const h = Math.ceil(cols.length / 2);
+      b1.push({ h: `Đoạn thân bài 1: ${cols.slice(0, h).join(", ")}`, lines: lead.slice(0, h).map(x => `${x.c}: ${M.map((v, i) => `${items[i]} ${N(v[cols.indexOf(x.c)])}`).join(" · ")}`), st: "… had the highest …, at …, compared with …" });
+      if (cols.length > h) b2.push({ h: `Đoạn thân bài 2: ${cols.slice(h).join(", ")}`, lines: lead.slice(h).map(x => `${x.c}: ${M.map((v, i) => `${items[i]} ${N(v[cols.indexOf(x.c)])}`).join(" · ")}`), st: "In contrast, … By far the …" });
+    }
+  }
+  return { X, ov, body: b1.concat(b2), meta: [["Nhóm / đối tượng", items.join(", ")], [X.time ? "Mốc thời gian" : "Các cột", cols.join(", ")], ["Đơn vị", unit || "(xem đề)"]] };
+}
+const W1_MAPDIR = [["more residential", "nhiều nhà ở hơn"], ["more modern", "hiện đại hơn"], ["better equipped with facilities", "nhiều tiện ích hơn"], ["more pedestrian-friendly", "thân thiện cho người đi bộ hơn"], ["more tourism-oriented", "phục vụ du lịch hơn"], ["greener", "nhiều cây xanh hơn"], ["less green", "ít cây xanh hơn"], ["more commercial", "nhiều cửa hàng, kinh doanh hơn"]];
+function w1MapFacts(d) {
+  const later = String(d.years[1] || ""), fut = /plan|kế hoạch|future|20[3-9]\d/i.test(later) && !/^(19|20)[0-2]\d$/.test(later), now = /today|now|hiện nay/i.test(later);
+  const verb = r => { const a = String(r[1]), b = String(r[2]); if (/no change|unchanged|không đổi/i.test(b)) return ["remained / stayed where it was", "giữ nguyên"]; if (/^[—–-]?$/.test(a.trim())) return [fut ? "will be built / will be added" : "was built / was added", "xây mới"]; if (/^[—–-]?$/.test(b.trim())) return [fut ? "will be removed" : "was removed / was demolished", "bị bỏ"]; if (/\bnew\b|added|beside it|next to it/i.test(b) && b.toLowerCase().includes(a.toLowerCase().replace(/^(one|a|an|the) /, "").split(" ")[0])) return [fut ? "will be added (giữ cái cũ, thêm cái mới)" : "was added / was built next to it", "giữ cái cũ, thêm mới"]; if (/expand|extend|twice|larger|bigger/i.test(b)) return [fut ? "will be extended" : "was extended / expanded", "mở rộng"]; if (/moved|relocat/i.test(b)) return [fut ? "will be moved to" : "was moved / relocated to", "dời chỗ"]; if (/replaced|cleared/i.test(b)) return [fut ? "will be replaced by" : "was replaced by", "thay bằng"]; return [fut ? "will be replaced by / will be converted into" : "was replaced by / was converted into", "thay bằng / chuyển thành"]; };
+  const rows = d.rows.map(r => `${r[0]}: ${r[1]} → ${r[2]} · ${verb(r)[0]}`), h = Math.ceil(rows.length / 2);
+  const same = d.rows.filter(r => /no change|unchanged|không đổi/i.test(String(r[2])));
+  return { tense: fut ? "Kế hoạch tương lai → dùng will / will be + V3." : now ? "Có ‘today’ → dùng hiện tại hoàn thành (has been built) hoặc quá khứ đơn." : "Hai năm trong quá khứ → dùng quá khứ đơn, bị động: was built, was replaced by.",
+    ov: W1_MAPDIR.map(x => ({ vi: `Nơi này trở nên ${x[1]}`, en: `became ${x[0]}` })).concat(same.length ? [{ vi: `Giữ nguyên: ${same.map(r => r[1]).join(", ")}`, en: `Only … remained unchanged` }] : []),
+    body: [{ h: "Đoạn thân bài 1", lines: rows.slice(0, h), st: "To the north, … was …" }, { h: "Đoạn thân bài 2", lines: rows.slice(h), st: "In the south, … Finally, …" }] };
+}
+function w1ProcFacts(d) {
+  const st = d.steps || [], n = st.length, h = Math.ceil(n / 2);
+  return { ov: [{ vi: `Có ${n} bước`, en: `there are ${n} main stages in the process` }, { vi: `Bắt đầu: ${st[0] || ""}`, en: "begins with …" }, { vi: `Kết thúc: ${st[n - 1] || ""}`, en: "ends with …" }].concat(d.side ? [{ vi: `Có nhánh phụ: ${d.side}`, en: "… is also reused / an additional stage" }] : []),
+    body: [{ h: `Đoạn thân bài 1: bước 1–${h}`, lines: st.slice(0, h).map((s, i) => `${i + 1}. ${s}`), st: "First, … is …, after which … Then, …" }, { h: `Đoạn thân bài 2: bước ${h + 1}–${n}`, lines: st.slice(h).map((s, i) => `${h + i + 1}. ${s}`).concat(d.side ? [`+ ${d.side}`] : []), st: "At the following stage, … Finally, …" }],
+    tense: "Hiện tại đơn. Người/máy làm → bị động (is collected, are dried). Tự nhiên → chủ động (bees collect)." };
+}
+function w1Facts(d) {
+  if (!d) return null;
+  if (d.kind === "process") return w1ProcFacts(d);
+  if (d.kind === "map") return w1MapFacts(d);
+  if (d.kind === "mixed") { const P = d.parts.map(w1NumFacts).filter(Boolean); return { ov: P.flatMap((p, k) => p.ov.slice(0, 3).map(x => ({ vi: `Biểu đồ ${k + 1}: ${x.vi}`, en: x.en }))), body: P.map((p, k) => ({ h: `Đoạn thân bài ${k + 1}: biểu đồ ${k + 1}`, lines: p.body.flatMap(b => b.lines), st: k ? "Turning to the …, … accounted for …" : p.body[0] ? p.body[0].st : "" })), meta: P.flatMap((p, k) => p.meta.map(m => [`Biểu đồ ${k + 1} · ${m[0]}`, m[1]])) }; }
+  return w1NumFacts(d);
+}
+function w1Starter(type, sec) { const f = ((WC1T[type] || {}).frames || []).find(x => x.s === sec); return f ? f.f.replace(/\s\+\s/g, " ") : ""; }
+function w1Words(type) { return ((W1M[type] || {}).voc || []).map(v => v[0].split(/\s*[\/·]\s*/)[0]).slice(0, 14); }
+function prepIns(root, getTa) {
+  $$("[data-ins]", root).forEach(c => c.onclick = () => { const ta = getTa(c); if (!ta) return; const v = c.dataset.ins, s = ta.selectionStart ?? ta.value.length, e = ta.selectionEnd ?? s, pre = ta.value.slice(0, s), sp = pre && !/\s$/.test(pre) ? " " : ""; ta.value = pre + sp + v + " " + ta.value.slice(e); const p = (pre + sp + v + " ").length; ta.focus(); try { ta.setSelectionRange(p, p); } catch (x) { } ta.dispatchEvent(new Event("input", { bubbles: true })); });
+}
+const insChip = (t, label) => `<button type="button" class="chip en" data-ins="${esc(t)}" title="Bấm để chèn vào bài">${esc(label || t)}</button>`;
+
+/* Task 1, bài đầy đủ: khung chuẩn bị 4 phần + dàn ý ghim trên ô viết */
+function w1PrepUI(box, o) {
+  const F = w1Facts(o.data), type = o.type, h = H(); h.wprep = h.wprep || {}; const R = h.wprep[o.key] = h.wprep[o.key] || { ov: [] };
+  if (!F) { box.innerHTML = ""; return; }
+  const para = w1ParaRows(o.prompt);
+  box.innerHTML = `<details class="sheetcard wprep" ${R.done ? "" : "open"}><summary><b>Chuẩn bị trước khi viết (5 phút)</b>: đọc số, chọn ý, lấy từ. Xong mới viết.</summary>
+    <ol class="wprep-steps">
+      <li><b>Đọc đề.</b>${F.meta ? `<ul class="small">${F.meta.map(m => `<li>${esc(m[0])}: <span class="en">${esc(m[1])}</span></li>`).join("")}</ul>` : ""}${F.tense ? `<p class="small">⏱ ${esc(F.tense)}</p>` : ""}
+        ${para.length ? `<p class="small"><b>Đổi từ cho mở bài</b> (bấm để chèn):</p><div class="tblwrap"><table class="tbl small"><tbody>${para.map(r => `<tr><td class="en muted">${esc(r[0])}</td><td>→ ${r[1].map(x => insChip(x.replace(/ \(.+\)$/, ""), x)).join(" ")}</td></tr>`).join("")}</tbody></table></div>` : ""}
+        <p class="small"><b>Câu khởi đầu:</b> <span class="en">${w1Frame(w1Starter(type, "Mở bài"))}</span></p></li>
+      <li><b>Chọn 2 ý cho overview</b> (không ghi số). Trang tự tìm từ số liệu:<div class="wprep-ov">${F.ov.map((x, i) => `<label class="w1opt"><input type="checkbox" value="${i}" ${R.ov.includes(i) ? "checked" : ""}> <span>${esc(x.vi)}<br><span class="small en muted">${esc(x.en)}</span></span></label>`).join("")}</div>
+        <p class="small"><b>Câu khởi đầu:</b> <span class="en">${w1Frame(w1Starter(type, "Overview"))}</span></p></li>
+      <li><b>Số cho thân bài.</b> Mỗi đoạn lấy 4–6 số từ đây, mỗi câu gom 2–3 số kèm một phép so sánh.${F.body.map(b => `<div class="wprep-b"><p class="small"><b>${esc(b.h)}</b></p><ul class="small en">${b.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>${b.st ? `<p class="small">Khởi đầu: <span class="en">${esc(b.st)}</span></p>` : ""}</div>`).join("")}</li>
+      <li><b>Từ nên dùng</b> (bấm để chèn): <div class="row wrap">${w1Words(type).map(w => insChip(w)).join("")}</div></li>
+    </ol>
+    <div class="qbar"><button class="btn primary" type="button" data-pdone>Xong chuẩn bị → tạo dàn ý và viết</button></div></details>
+    <div data-plan></div>`;
+  const plan = () => {
+    const pb = $("[data-plan]", box); if (!R.done) { pb.innerHTML = ""; return; }
+    pb.innerHTML = `<div class="callout small wplan"><p><b>Dàn ý của bạn</b> (nhìn đây mà viết)</p>
+      <p><b>1. Mở bài:</b> <span class="en">${w1Frame(w1Starter(type, "Mở bài"))}</span></p>
+      <p><b>2. Overview:</b> ${R.ov.length ? R.ov.map(i => F.ov[i]).filter(Boolean).map(x => `${esc(x.vi)} <span class="en muted">(${esc(x.en)})</span>`).join(" · ") : "<span class='badt'>chưa chọn ý</span>"}</p>
+      ${F.body.map((b, k) => `<p><b>${k + 3}. ${esc(b.h.replace(/^Đoạn t/, "T"))}:</b> <span class="en">${b.lines.map(esc).join(" · ")}</span></p>`).join("")}
+      <button class="btn link sm" type="button" data-pedit>Sửa chuẩn bị</button></div>`;
+    const e = $("[data-pedit]", pb); if (e) e.onclick = () => { $("details.wprep", box).open = true; $("details.wprep", box).scrollIntoView({ block: "start", behavior: "smooth" }); };
+  };
+  $$(".wprep-ov input", box).forEach(c => c.onchange = () => { R.ov = $$(".wprep-ov input:checked", box).map(x => +x.value); save(); plan(); });
+  $("[data-pdone]", box).onclick = () => { if (R.ov.length < 1) { toast("Tick ít nhất 1–2 ý cho overview trước đã."); return; } R.done = 1; save(); $("details.wprep", box).open = false; plan(); o.ta && o.ta.focus(); };
+  prepIns(box, () => o.ta); plan();
+}
+
+/* Task 1, Viết thử trong bước học: gợi ý ngay trên từng ô */
+function w1PrepInline(el, L, type) {
+  const F = w1Facts(L.data); if (!F) return;
+  const prs = $$(".wpr", el); if (prs.length < 3) return;
+  const para = w1ParaRows(L.prompt), add = (w, html) => { if ($(".wpre-in", w)) return; const ta = $("textarea", w); const d = document.createElement("div"); d.className = "wpre-in small"; d.innerHTML = html; (ta || w.lastChild).before(d); prepIns(d, () => $("textarea", w)); };
+  add(prs[0], `<p><b>Có sẵn để dùng:</b> ${para.length ? para.map(r => `<span class="en muted">${esc(r[0])}</span> → ${r[1].map(x => insChip(x.replace(/ \(.+\)$/, ""), x)).join(" ")}`).join(" · ") : "đổi shows → illustrates / compares"}</p><p>Khởi đầu: <span class="en">${w1Frame(w1Starter(type, "Mở bài"))}</span></p>`);
+  add(prs[1], `<p><b>Ý cho overview, trang đã tìm từ số liệu</b> (chọn 2, viết thành câu, không ghi số):</p><ul>${F.ov.slice(0, 6).map(x => `<li>${esc(x.vi)} · <span class="en muted">${esc(x.en)}</span></li>`).join("")}</ul><p>Khởi đầu: <span class="en">${w1Frame(w1Starter(type, "Overview"))}</span></p>`);
+  add(prs[2], `<p><b>Số và động từ cho thân bài:</b></p>${F.body.map(b => `<p><b>${esc(b.h)}</b></p><ul class="en">${b.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>`).join("")}<p>Từ nên dùng: ${w1Words(type).slice(0, 10).map(w => insChip(w)).join(" ")}</p>`);
+}
+
+/* Task 2: hiểu đề → chọn hướng → chọn ý → dàn ý */
+const T2ASK = {
+  opinion: { ask: "Đề hỏi bạn đồng ý hay không, và đến mức nào. Nêu rõ quan điểm ngay ở mở bài và giữ nguyên tới kết bài.", st: [["Đồng ý hoàn toàn", "I completely agree that …"], ["Đồng ý phần lớn", "I largely agree that …, although …"], ["Không đồng ý phần lớn", "While I accept that …, I largely disagree that …"], ["Không đồng ý hoàn toàn", "I completely disagree that …"]], pick: "Chọn 2 ý cùng phía với quan điểm. Chọn ‘phần lớn’ thì được 1 ý nhượng bộ phía kia + 1 ý của bạn.", sides: ["Lý do đồng ý", "Lý do không đồng ý"] },
+  discuss: { ask: "Đề có hai quan điểm. Phải bàn CẢ HAI (mỗi quan điểm một đoạn) và nói bạn nghiêng về bên nào.", st: [["Nghiêng về quan điểm 1", "Although …, I believe that …"], ["Nghiêng về quan điểm 2", "While some argue that …, I believe that …"], ["Cả hai đúng một phần", "I believe both views have some merit, …"]], pick: "Chọn 1 ý cho mỗi quan điểm.", sides: ["Quan điểm 1", "Quan điểm 2"] },
+  advdis: { ask: "Nêu ưu điểm và nhược điểm. Nếu đề hỏi ‘Do the advantages outweigh the disadvantages?’ thì phải nói bên nào nặng hơn.", st: [["Ưu điểm nặng hơn", "I believe the advantages outweigh the disadvantages."], ["Nhược điểm nặng hơn", "I believe the drawbacks outweigh the benefits."], ["Đề không hỏi bên nào hơn", "This essay will discuss both the benefits and the drawbacks of …"]], pick: "Chọn 1 ưu điểm + 1 nhược điểm.", sides: ["Ưu điểm", "Nhược điểm"] },
+  probsol: { ask: "Nêu vấn đề (hoặc nguyên nhân), rồi đưa giải pháp cho đúng vấn đề đó.", st: [], pick: "Chọn 1 ý cho vấn đề/nguyên nhân + 1 ý cho giải pháp khớp với nó.", sides: ["Vấn đề / nguyên nhân", "Giải pháp"] },
+  twopart: { ask: "Đề có hai câu hỏi. Trả lời từng câu, mỗi câu một đoạn thân bài.", st: [], pick: "Chọn 1 ý cho mỗi câu hỏi.", sides: ["Câu hỏi 1", "Câu hỏi 2"] }
+};
+function w2BankIdeas(key, prompt) {
+  const tp = guessTopic(prompt, key), I = IDEAS[tp]; if (!I) return null;
+  let d = I.debates.find(x => x.link === key);
+  if (!d) { const ws = new Set(String(prompt).toLowerCase().match(/[a-z]{4,}/g) || []); let best = -1; I.debates.forEach(x => { const t = x.sides.flatMap(s => s.ideas.map(i => i.e)).join(" ").toLowerCase(); const sc = [...ws].filter(w => t.includes(w)).length; if (sc > best) { best = sc; d = x; } }); }
+  return d ? { q: d.q, sides: d.sides.map(s => ({ s: s.s, ideas: s.ideas })) } : null;
+}
+function w2PrepUI(box, o) {
+  const type = o.type || "opinion", A = T2ASK[type] || T2ASK.opinion, h = H(); h.wprep = h.wprep || {}; const R = h.wprep[o.key] = h.wprep[o.key] || { pick: [] };
+  const ck = "ta.w2p." + hocHash(o.prompt || ""), getC = () => { try { return JSON.parse(localStorage.getItem(ck) || "null"); } catch (e) { return null; } };
+  let AI = getC(); const bank = w2BankIdeas(o.key, o.prompt);
+  const tpl = (WR_TPL.t2 || {})[type];
+  const draw = () => {
+    const src = AI && AI.sides ? AI : bank, ideas = []; (src ? src.sides : []).forEach((s, si) => s.ideas.forEach((it, ii) => ideas.push({ si, s: s.s, it, id: si + "." + ii })));
+    box.innerHTML = `<details class="sheetcard wprep" ${R.done ? "" : "open"}><summary><b>Chuẩn bị trước khi viết (8–10 phút)</b>: hiểu đề, chọn hướng, lấy ý và ví dụ. Xong mới viết.</summary>
+      <ol class="wprep-steps">
+        <li><b>Đề hỏi gì?</b> <span class="chip">${esc(T2TYPES[type] || type)}</span><p class="small">${esc(A.ask)}</p>${AI && AI.vi ? `<p class="small"><b>Đề dịch:</b> ${esc(AI.vi)}</p>` : ""}${AI && AI.ask ? `<p class="small"><b>Bạn cần trả lời:</b> ${esc(AI.ask)}</p>` : ""}</li>
+        ${A.st.length ? `<li><b>Chọn hướng của bạn:</b><div class="row wrap">${A.st.map((s, i) => `<label class="chip"><input type="radio" name="w2st-${esc(o.key)}" value="${i}" ${R.st === i ? "checked" : ""}> ${esc(s[0])}</label>`).join("")}</div>${R.st != null && A.st[R.st] ? `<p class="small">Câu quan điểm: <span class="en">${esc(A.st[R.st][1])}</span></p>` : ""}</li>` : ""}
+        <li><b>Chọn 2 ý</b> (${esc(A.pick)})${src ? "" : ""}
+          ${src ? `<div class="w2sides">${src.sides.map((s, si) => `<div class="w2side"><p class="small"><b>${esc(s.s)}</b></p>${s.ideas.map((it, ii) => `<label class="w1opt"><input type="checkbox" value="${si}.${ii}" ${R.pick.includes(si + "." + ii) ? "checked" : ""}> <span>${esc(it.v || "")}<br><span class="small en">${esc(String(it.e || "").replace(/\[\[|\]\]/g, ""))}</span>${it.x ? `<br><span class="small muted en">Ví dụ: ${esc(it.x)}</span>` : ""}</span></label>`).join("")}</div>`).join("")}</div>` : `<p class="small muted">Chưa có kho ý cho đề này.</p>`}
+          <div class="row wrap">${aiReady() ? `<button class="btn ghost sm" type="button" data-aiidea>${AI ? "AI gợi ý lại ý cho đúng đề này" : "AI gợi ý ý cho đúng đề này (kèm dịch đề)"}</button>` : `<span class="small muted">Kết nối Gemini để AI gợi ý ý riêng cho đề này và dịch đề.</span>`}<span data-aist></span></div>
+          <label class="lbl">Hoặc ý của riêng bạn (tiếng Việt cũng được)</label><textarea class="inp small" rows="2" data-own>${esc(R.own || "")}</textarea></li>
+        <li><b>Nghĩ sẵn cho từng ý: vì sao, dẫn tới gì, ví dụ cụ thể.</b> <span class="small muted">(ghi nháp tiếng Việt cũng được)</span><div data-dev></div></li>
+      </ol>
+      <div class="qbar"><button class="btn primary" type="button" data-pdone>Xong chuẩn bị → tạo dàn ý và viết</button></div></details><div data-plan></div>`;
+    const picked = () => R.pick.map(id => ideas.find(x => x.id === id)).filter(Boolean);
+    const dev = () => { R.dev = R.dev || {}; $("[data-dev]", box).innerHTML = picked().map((x, k) => `<div class="w2dev"><p class="small"><b>Ý ${k + 1} (${esc(x.s)}):</b> <span class="en">${esc(String(x.it.e || "").replace(/\[\[|\]\]/g, ""))}</span></p><input class="inp small" data-why="${x.id}" placeholder="Vì sao? Dẫn tới gì? (1 dòng)" value="${esc((R.dev[x.id] || {}).why || "")}"><input class="inp small en" data-ex="${x.id}" placeholder="Ví dụ cụ thể" value="${esc((R.dev[x.id] || {}).ex || x.it.x || "")}"></div>`).join("") || `<p class="small muted">Chọn ý ở bước trên trước.</p>`;
+      $$("[data-why],[data-ex]", box).forEach(i => i.oninput = () => { const id = i.dataset.why || i.dataset.ex, f = i.dataset.why ? "why" : "ex"; R.dev[id] = Object.assign(R.dev[id] || {}, { [f]: i.value }); save(); }); };
+    $$(".w2sides input", box).forEach(c => c.onchange = () => { R.pick = $$(".w2sides input:checked", box).map(x => x.value); save(); dev(); plan(); });
+    $$(`input[name="w2st-${o.key}"]`, box).forEach(r => r.onchange = () => { R.st = +r.value; save(); draw(); });
+    const own = $("[data-own]", box); own.oninput = () => { R.own = own.value; save(); };
+    const ab = $("[data-aiidea]", box); if (ab) ab.onclick = async () => {
+      const st = $("[data-aist]", box); st.innerHTML = thinkingHTML("AI đang tìm ý cho đề này…");
+      try {
+        const j = await SAMPLE.json(`IELTS Writing Task 2 prompt (${T2TYPES[type] || type}):\n"""${o.prompt}"""\nThe learner is Vietnamese, around band 5, aiming for 7, and does not know what to write. Give ideas BEFORE writing. Reply with ONLY JSON:\n{"vi":"the prompt translated into natural Vietnamese","ask":"Vietnamese, one sentence: exactly what the essay must answer","sides":[{"s":"${A.sides[0]}${type === "discuss" || type === "twopart" ? ": (name it for this prompt, in Vietnamese)" : ""}","ideas":[{"v":"the idea in short Vietnamese","e":"one clear English topic sentence for a body paragraph, band 7, with 1–2 useful collocations in [[double brackets]]","g":["Vietnamese meaning of each [[collocation]]"],"x":"one specific, realistic example in English (a country, a group of people, a situation; no invented statistics)"}]},{"s":"${A.sides[1]}","ideas":[...]}]}\nGive 3 ideas per side, simple and convincing, each different.`, { cache: false });
+        if (j && j.sides) { AI = j; try { localStorage.setItem(ck, JSON.stringify(j)); } catch (e) { } R.pick = []; R.done = 0; save(); draw(); const dd = $("details.wprep", box); if (dd) dd.open = true; } else st.textContent = "AI chưa trả lời được, thử lại.";
+      } catch (e) { st.innerHTML = `<span class="badt">${esc(aiError(e))}</span>`; }
+    };
+    const plan = () => {
+      const pb = $("[data-plan]", box); if (!R.done) { pb.innerHTML = ""; return; }
+      const P = picked(), fr = k => tpl && tpl.paras && tpl.paras[k] ? tpl.paras[k].fr.map(x => x.replace(/\[\[|\]\]/g, "")).join(" ") : "";
+      pb.innerHTML = `<div class="callout small wplan"><p><b>Dàn ý của bạn</b> (nhìn đây mà viết)</p>
+        <p><b>1. Mở bài:</b> viết lại đề bằng từ khác + ${A.st.length && R.st != null ? `câu quan điểm <span class="en">“${esc(A.st[R.st][1])}”</span>` : "câu nêu bài sẽ bàn gì"}.${fr(0) ? `<br><span class="en muted">${esc(fr(0))}</span>` : ""}</p>
+        ${P.map((x, k) => `<p><b>${k + 2}. Thân bài ${k + 1}:</b> <span class="en">${esc(String(x.it.e || "").replace(/\[\[|\]\]/g, ""))}</span><br>→ Vì sao: ${esc((R.dev && R.dev[x.id] || {}).why || "…")}<br>→ Ví dụ: <span class="en">${esc((R.dev && R.dev[x.id] || {}).ex || x.it.x || "…")}</span></p>`).join("")}
+        ${R.own ? `<p><b>Ý riêng:</b> ${esc(R.own)}</p>` : ""}
+        <p><b>${P.length + 2}. Kết bài:</b> In conclusion, + nhắc lại quan điểm và 2 ý chính bằng từ khác.</p>
+        ${P.length ? `<p>Cụm nên dùng: ${P.flatMap(x => (String(x.it.e || "").match(/\[\[(.+?)\]\]/g) || []).map(m => m.slice(2, -2))).map(w => insChip(w)).join(" ")}</p>` : ""}
+        <button class="btn link sm" type="button" data-pedit>Sửa chuẩn bị</button></div>`;
+      prepIns(pb, () => o.ta);
+      const e = $("[data-pedit]", pb); if (e) e.onclick = () => { $("details.wprep", box).open = true; $("details.wprep", box).scrollIntoView({ block: "start", behavior: "smooth" }); };
+    };
+    $("[data-pdone]", box).onclick = () => { if (R.pick.length < 2 && !(R.own || "").trim()) { toast("Chọn 2 ý (hoặc ghi ý của riêng bạn) trước đã."); return; } if (A.st.length && R.st == null) { toast("Chọn hướng (quan điểm) trước đã."); return; } R.done = 1; save(); $("details.wprep", box).open = false; plan(); o.ta && o.ta.focus(); };
+    dev(); plan();
+  };
+  draw();
+  if (!AI && aiReady() && GEMINI.key() && !bank) { const b = $("[data-aiidea]", box); if (b) b.click(); }
+}
+renderWrite = (orig => async function (el, opt) {
+  await orig(el, opt);
+  if (opt.loadId || $(".wprep", el)) return;
+  const key = opt.key || "free"; if (/^mock/.test(key)) return;
+  const ta = $("#wp-text", el), bar = $(".wbar", el); if (!ta || !bar) return;
+  const info = taskInfo(opt.task, key), pEl = $("#wp-prompt", el), prompt = info.prompt || opt.cprompt || (pEl ? pEl.value : "");
+  $$("details.whelp, details.wrvoc", el).forEach(d => d.open = false);
+  const box = document.createElement("div"); box.className = "wprep-wrap";
+  const anchor = $(".hoc-wpre", el) || bar; anchor.before(box);
+  const type = info.type || opt.ctype;
+  if (opt.task === "t1") { const data = info.data || opt.cdata; if (data && W1M[type || data.kind]) w1PrepUI(box, { key, type: type || data.kind, prompt, data, ta }); }
+  else if (prompt) w2PrepUI(box, { key, type: type || "opinion", prompt, ta });
+})(renderWrite);
+renderWCourse = (orig => function (el, opt = {}) {
+  orig(el, opt);
+  const L = opt.id ? wcLesson(opt.id) : null;
+  if (L && L.custom && /^t1x-/.test(opt.id) && L.data) w1PrepInline(el, L, opt.id.slice(4));
+})(renderWCourse);
+(function () { const css = document.createElement("style"); css.textContent = `.wprep>summary{cursor:pointer}.wprep-steps{padding-left:20px}.wprep-steps>li{margin:10px 0}.wprep-steps ul{margin:4px 0;padding-left:18px}.wprep-ov{display:grid;gap:6px;margin:6px 0}.wprep-b{border-left:3px solid var(--rule);padding-left:10px;margin:6px 0}
+.wplan{margin:8px 0}.wplan p{margin:4px 0}.wpre-in{border:1px dashed var(--rule);border-radius:8px;padding:6px 10px;margin:6px 0;background:var(--sheet)}.wpre-in p,.wpre-in ul{margin:3px 0}.wpre-in .chip,.wprep .chip,.wplan .chip{cursor:pointer}
+.w2sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:6px 0}.w2side .w1opt{margin:6px 0}.w2dev{margin:6px 0}.w2dev input{width:100%;margin:3px 0}`; document.head.appendChild(css); })();
+
 
 
 
