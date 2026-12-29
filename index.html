@@ -17011,6 +17011,606 @@ hocDetect = (orig => function (P, s, day) {
   return orig(P, s, day);
 })(hocDetect);
 (function () { const css = document.createElement("style"); css.textContent = `.ltip{border:1px solid var(--rule);border-radius:10px;padding:10px 14px;margin:10px 0;background:var(--sheet)}.ltip-t{display:flex;gap:8px;align-items:baseline;margin:0 0 4px}.ltip-t .num{font-weight:700;opacity:.6}.ltip-try{border-top:1px dashed var(--rule);margin-top:8px;padding-top:8px}.ltip-opts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.ltip .inp{max-width:280px;margin:4px 8px 4px 0}.ltip .fb{margin-top:8px}.ltip .fb p{margin:3px 0}`; document.head.appendChild(css); })();
+/* ---------- Task 1: bài học đầy đủ cho từng dạng ----------
+   Mỗi dạng: 2 bài mẫu (phân tích từng câu: vai trò, khung dùng lại, vì sao hay, cụm từ), cách viết từng bước, từ vựng, 8 bài tập, video.
+   Câu: [câu, khung (rỗng = không phải câu khung), vì sao hay, [cụm từ nổi bật]]. Đoạn 0 = Mở bài, 1 = Overview, 2 = Thân bài 1, 3 = Thân bài 2.
+   Bài mẫu dùng số liệu riêng, khác đề luyện viết hằng tuần, để không chép được. */
+const W1M = {};
+W1M.line = {
+  m: [
+    { ref: "w1", p: [
+      [["The line graph illustrates the proportion of people in three age groups who took an online course in one country between 2010 and 2025.", "The line graph illustrates the proportion of [người] who [làm gì] in [nơi] between [năm] and [năm].", "Mở bài = viết lại đề bằng từ khác: shows → illustrates, percentage → proportion. Giữ đủ đối tượng, nơi, thời gian; không đưa số vào mở bài.", ["illustrates", "the proportion of"]]],
+      [["Overall, participation rose considerably in all three groups, and the youngest adults remained the most likely to study online throughout the period.", "Overall, [chỉ số] rose considerably in all [số] groups, and [nhóm] remained the most [tính từ] throughout the period.", "Overview nêu 2 đặc điểm lớn nhất: xu hướng chung (đều tăng) và nhóm luôn cao nhất. Không có con số nào.", ["Overall", "rose considerably", "remained the most likely to", "throughout the period"]],
+       ["In relative terms, however, the fastest growth was among those aged 45 and over, whose figure rose more than twelvefold.", "In relative terms, however, the fastest growth was among [nhóm], whose figure rose more than [n]-fold.", "Ý thứ hai: tăng nhanh nhất theo tỉ lệ (2% → 25% là gấp hơn 12 lần dù vẫn thấp). Mệnh đề ‘whose figure…’ thêm thông tin mà không cần câu mới.", ["In relative terms", "the fastest growth", "whose figure", "twelvefold"]]],
+      [["In 2010, 12% of 18- to 24-year-olds took an online course, compared with 8% of those aged 25 to 44 and just 2% of the oldest group.", "In [năm], [x] of [nhóm 1] [làm gì], compared with [y] of [nhóm 2] and just [z] of [nhóm 3].", "Một câu gói 3 số của mốc đầu. ‘compared with’ gom 3 nhóm; ‘just’ nhấn số nhỏ; ‘those aged…’ thay cho lặp ‘people aged’.", ["compared with", "those aged", "just"]],
+       ["Over the following decade, the figures for the two younger groups climbed steadily, reaching 41% and 30% respectively by 2020, while participation among people aged 45 and over grew far more slowly, to only 10%.", "Over the following decade, the figures for [A] and [B] climbed steadily, reaching [x] and [y] respectively by [năm], while [C] grew far more slowly, to only [z].", "V-ing ‘reaching…’ gắn số mà không cần câu mới; ‘respectively’ = lần lượt; ‘while’ đặt hai xu hướng tương phản cạnh nhau.", ["Over the following decade", "climbed steadily", "reaching", "respectively", "while", "far more slowly"]]],
+      [["Between 2020 and 2025, all three groups saw their largest five-year increases.", "Between [năm] and [năm], all [số] groups saw their largest [n]-year increases.", "Câu mở đoạn ngắn nêu ý chung của giai đoạn, rồi mới đưa số. ‘[thời gian/nhóm] saw an increase’ là cách nói rất tự nhiên.", ["saw their largest", "increases"]],
+       ["The proportion of the youngest adults rose to 58%, and that of 25- to 44-year-olds to 47%.", "The proportion of [A] rose to [x], and that of [B] to [y].", "‘that of’ thay cho ‘the proportion of’ để khỏi lặp; vế sau bỏ luôn động từ ‘rose’ vì đã rõ.", ["rose to", "that of"]],
+       ["The oldest group's figure more than doubled to 25%, although it remained well below the other two.", "[Nhóm]'s figure more than doubled to [x], although it remained well below the other [số].", "‘more than doubled’ (10 → 25). ‘although’ thêm ý nhượng bộ: tăng mạnh nhưng vẫn thấp nhất.", ["more than doubled", "although", "remained well below"]]]
+    ] },
+    { prompt: "The graph shows the number of passenger journeys made on three types of public transport in a city between 2000 and 2020 (millions per year).", data: { kind: "line", unit: "triệu lượt/năm", x: ["2000", "2005", "2010", "2015", "2020"], series: [{ name: "Bus", values: [90, 85, 78, 70, 62] }, { name: "Metro", values: [20, 35, 55, 80, 95] }, { name: "Tram", values: [15, 16, 15, 17, 16] }] }, p: [
+      [["The line graph illustrates how many journeys were made by bus, metro and tram in a city each year between 2000 and 2020.", "The line graph illustrates how many [đối tượng] were [V3] by [A], [B] and [C] in [nơi] between [năm] and [năm].", "Đổi cụm danh từ trong đề (the number of passenger journeys) thành mệnh đề ‘how many journeys were made’: cách paraphrase an toàn nhất.", ["illustrates how many", "were made"]]],
+      [["Overall, the metro replaced the bus as the most popular form of public transport, while bus use declined steadily.", "Overall, [A] replaced [B] as the most popular [loại], while [B] declined steadily.", "‘replaced … as the most popular’ gói hai ý (A vượt B, A thành số 1) vào một cụm. Không có số.", ["replaced", "as the most popular", "declined steadily"]],
+       ["Tram journeys, by contrast, remained almost unchanged throughout the period.", "[C], by contrast, remained almost unchanged throughout the period.", "Đường đứng yên cũng là đặc điểm chính. ‘by contrast’ đặt sau chủ ngữ: tự nhiên hơn đặt đầu câu mãi.", ["by contrast", "remained almost unchanged"]]],
+      [["In 2000, buses carried 90 million passengers, far more than the metro, at 20 million, and the tram, at 15 million.", "In [năm], [A] [động từ] [x], far more than [B], at [y], and [C], at [z].", "Cụm ‘, at 20 million’ gắn số ngay sau tên đối tượng, rất gọn. ‘far more than’ nhấn khoảng cách lớn.", ["far more than", "at 20 million"]],
+       ["Over the next twenty years, the number of bus journeys fell gradually, reaching a low of 62 million in 2020.", "Over the next [n] years, the number of [A] fell gradually, reaching a low of [x] in [năm].", "‘reaching a low of’ = chạm mức thấp nhất (ngược với ‘a peak of’). V-ing nối ngay số cuối.", ["Over the next twenty years", "fell gradually", "reaching a low of"]]],
+      [["The metro, on the other hand, saw a dramatic rise, with passenger numbers almost tripling to 55 million by 2010.", "[B], on the other hand, saw a dramatic rise, with [chỉ số] almost tripling to [x] by [năm].", "‘saw a dramatic rise’ dùng danh từ thay động từ (đổi cấu trúc). ‘with + danh từ + V-ing’ là cấu trúc band 7 để thêm số.", ["on the other hand", "saw a dramatic rise", "almost tripling"]],
+       ["It overtook the bus at some point between 2010 and 2015 and ended the period at 95 million, nearly five times its 2000 figure.", "It overtook [A] between [năm] and [năm] and ended the period at [x], nearly [n] times its [năm] figure.", "‘overtook’ (vượt) là động từ cần có khi hai đường cắt nhau. ‘nearly five times its 2000 figure’ cho thấy bạn so sánh chứ không chép số.", ["overtook", "ended the period at", "nearly five times its 2000 figure"]],
+       ["By the end of the period, the metro was carrying 33 million more passengers a year than the bus.", "By the end of the period, [A] was [V-ing] [x] more [đối tượng] than [B].", "Câu so sánh chốt đoạn: tự tính chênh lệch (95 − 62 = 33) cho thấy bạn phân tích số, không chỉ chép.", ["By the end of the period", "more passengers a year than"]],
+       ["Meanwhile, the tram fluctuated slightly between 15 and 17 million journeys.", "Meanwhile, [C] fluctuated slightly between [x] and [y].", "‘fluctuated between … and …’ cho đường lên xuống nhẹ, khỏi kể từng năm.", ["Meanwhile", "fluctuated slightly between"]]]
+    ] }
+  ],
+  how: [
+    ["Đọc đề và trục", "Xác định: có mấy đường, đơn vị (%, triệu, nghìn), mốc đầu và mốc cuối. Đơn vị quyết định cách viết số: ‘41%’ khác ‘41,000 students’.", "Bài mẫu 1: 3 nhóm tuổi · % · 2010–2025."],
+    ["Tìm 2 đặc điểm cho overview", "Nhìn cả bức tranh, đừng nhìn từng điểm: (1) xu hướng chung (tăng, giảm, đứng yên); (2) đường cao nhất hoặc thay đổi nổi bật nhất (vượt nhau, tăng nhanh nhất).", "Bài mẫu 2: metro vượt bus thành số 1; bus giảm đều; tram gần như không đổi."],
+    ["Chia 2 đoạn thân bài", "Cách 1, theo thời gian (đoạn 1 = giai đoạn đầu, đoạn 2 = giai đoạn sau): hợp khi các đường đi cùng hướng. Cách 2, theo nhóm (đường tăng / đường giảm): hợp khi các đường đi ngược nhau.", "Bài mẫu 1 chia theo thời gian (2010–2020 / 2020–2025). Bài mẫu 2 chia theo nhóm (bus / metro và tram)."],
+    ["Mỗi câu thân bài: xu hướng + số + so sánh", "Đừng viết ‘In 2005 it was 50. In 2010 it was 52.’ Gom lại: chủ ngữ + động từ xu hướng + số đầu, số cuối + một phép so sánh (compared with, while, overtook, x times).", "“the figures for the two younger groups climbed steadily, reaching 41% and 30% respectively by 2020, while…”"],
+    ["Soát bài", "Quá khứ cho năm đã qua (rose, fell); dự báo thì dùng ‘is expected to / is predicted to’; mỗi số có đơn vị; ít nhất 150 từ; overview không có số.", "Bài mẫu 1 có 174 từ, 4 đoạn, overview không một con số."]
+  ],
+  voc: [
+    ["rise / increase / climb / grow", "tăng", "rose from X to Y · climbed to Y · grew by Z", "the figures for the two younger groups climbed steadily"],
+    ["fall / decrease / decline / drop", "giảm", "fell from X to Y · declined steadily", "bus use declined steadily"],
+    ["remain stable / remain almost unchanged", "giữ ổn định", "remained at about X", "Tram journeys, by contrast, remained almost unchanged"],
+    ["fluctuate between X and Y", "dao động trong khoảng", "fluctuated slightly between 15 and 17", "the tram fluctuated slightly between 15 and 17 million journeys"],
+    ["reach a peak of / reach a low of", "đạt đỉnh / chạm đáy", "reaching a peak of X in [năm]", "reaching a low of 62 million in 2020"],
+    ["overtake", "vượt qua (đường này cắt lên trên đường kia)", "A overtook B in/between…", "It overtook the bus at some point between 2010 and 2015"],
+    ["steadily · gradually · sharply · dramatically · slightly", "đều · từ từ · mạnh · rất mạnh · nhẹ", "động từ + trạng từ: rose sharply · saw a dramatic rise", "saw a dramatic rise"],
+    ["double · triple · more than doubled · x times", "gấp đôi · gấp ba · hơn gấp đôi · gấp x lần", "doubled to X · nearly five times its 2000 figure", "The oldest group's figure more than doubled to 25%"],
+    ["respectively", "lần lượt (theo đúng thứ tự vừa kể)", "A and B reached X and Y respectively", "reaching 41% and 30% respectively by 2020"],
+    ["compared with", "so với", "X, compared with Y for B", "12% …, compared with 8% of those aged 25 to 44"],
+    ["while / whereas", "trong khi (đối lập hai ý)", "A rose, while B fell.", "while participation among people aged 45 and over grew far more slowly"],
+    ["over the period / throughout the period", "suốt giai đoạn", "dùng trong overview", "remained the most likely to study online throughout the period"],
+    ["the figure for X · that of X", "số liệu của X · thay cho danh từ đã nhắc", "the figure for A rose; that of B fell", "and that of 25- to 44-year-olds to 47%"]
+  ],
+  ex: [
+    { k: "mc", q: "The number of bus journeys fell ___ 90 million ___ 62 million.", o: ["from / to", "by / to", "from / at"], a: 0, why: "from (điểm đầu) … to (điểm cuối). ‘by’ dùng cho mức thay đổi: fell by 28 million." },
+    { k: "mc", q: "Sales rose ___ 15 percentage points, from 40% to 55%.", o: ["to", "by", "at"], a: 1, why: "by + mức chênh lệch (55 − 40 = 15). ‘to’ là mức mới đạt tới." },
+    { k: "mc", q: "The metro ___ the bus between 2010 and 2015.", o: ["overtook", "overtaked", "exceeded to"], a: 0, why: "overtake – overtook – overtaken (bất quy tắc). ‘exceed’ không đi với ‘to’." },
+    { k: "mc", q: "Câu nào là overview tốt? Dữ liệu 2000–2020: xe đạp 5 → 20 nghìn người, xe máy 80 → 60 nghìn, ô tô 10 → 12 nghìn.", o: ["Overall, cycling rose from 5,000 to 20,000, while motorbike use fell from 80,000 to 60,000.", "Overall, cycling became increasingly popular and motorbike use declined, although motorbikes remained the most common way to travel.", "In 2000, 80,000 people used motorbikes, compared with 10,000 for cars and 5,000 for bicycles."], a: 1, why: "Overview không có số mà nêu bức tranh chung. Câu 1 có số (là câu thân bài); câu 3 chỉ tả mốc đầu." },
+    { k: "mc", q: "Đề: “The graph shows the amount of rice exported by three countries from 2000 to 2020.” Câu mở bài nào tốt nhất?", o: ["The graph shows the amount of rice exported by three countries from 2000 to 2020.", "The line graph illustrates how much rice three countries exported between 2000 and 2020.", "The line graph illustrates that Country A exported the most rice."], a: 1, why: "Câu 1 chép nguyên đề (không được điểm từ vựng). Câu 3 đưa kết luận vào mở bài. Câu 2 đổi từ (shows → illustrates, the amount of → how much) mà giữ đủ thông tin." },
+    { k: "mc", q: "Câu nào đúng ngữ pháp?", o: ["The number of visitors were increased sharply in 2010.", "The number of visitors increased sharply in 2010.", "The number of visitors was increase sharply in 2010."], a: 1, why: "‘increase’ nghĩa ‘tăng’ là nội động từ, không dùng bị động. ‘The number of…’ là số ít." },
+    { k: "w", q: "Viết 1 câu theo khung “[A] rose from [x] to [y] between [năm] and [năm], while [B] fell from [x] to [y].” Dữ liệu 2010–2025: mua sắm online 20% → 55%; mua ở chợ 60% → 35%.", need: [["rose", "increased", "grew", "climbed"], ["20%", "20 %", "20 per"], ["55"], ["while", "whereas"], ["fell", "decreased", "dropped", "declined"], ["60"], ["35"], ["2010"], ["2025"]], model: "The proportion of people who shopped online rose from 20% to 55% between 2010 and 2025, while the proportion who shopped at markets fell from 60% to 35%." },
+    { k: "w", q: "Viết 1 câu có “reaching a peak of [x] in [năm], before falling to [y] in [năm]”. Dữ liệu khách du lịch (triệu): 2015: 8 · 2019: 18 (cao nhất) · 2021: 4.", need: [["rose", "increased", "grew", "climbed"], ["8"], ["peak"], ["18"], ["2019"], ["before"], ["4"], ["2021"]], model: "The number of tourists rose from 8 million in 2015, reaching a peak of 18 million in 2019, before falling to just 4 million in 2021." }
+  ],
+  vid: [
+    ["How to describe line graphs: Adam, cựu giám khảo IELTS", "IELTS-Blog", "https://www.ielts-blog.com/ielts-preparation-tips/writing-tips/academic-ielts-writing-task-1-how-to-describe-line-graphs/", "EN", "Xem cách phân tích biểu đồ trước khi viết, cách viết overview và so sánh."],
+    ["Line graph: viết câu phức", "IELTS Liz", "https://ieltsliz.com/ielts-line-graph-video-tutorial-transcript/", "EN", "Có bản chép lời ngay dưới video, dễ theo."],
+    ["Cách viết Line Graph (video bài học)", "IELTS Fighter", "https://ielts-fighter.ebomb.edu.vn/writing/ielts-writing-task-1-line-graph_mt1590598818.html", "VI", "Giảng bằng tiếng Việt, có bài tập điền theo video."],
+    ["Cách làm Line graph", "IELTS Nguyễn Huyền", "https://ielts-nguyenhuyen.com/cach-lam-ielts-writing-task-1-line-graph", "VI", "Video tiếng Việt và cấu trúc 4 đoạn."]
+  ]
+};
+W1M.bar = {
+  m: [
+    { ref: "w2", p: [
+      [["The bar chart compares the average weekly working hours of full-time employees in four sectors in 2005 and 2025.", "The bar chart compares [chỉ số] of [đối tượng] in [số] [nhóm] in [năm] and [năm].", "‘compares’ hợp với bar chart vì bài chủ yếu so sánh các cột. ‘the average weekly working hours’ là cụm danh từ thay cho ‘the average number of hours worked per week’ trong đề.", ["compares", "average weekly working hours"]]],
+      [["Overall, working hours fell in three of the four sectors, and agriculture remained the sector with the longest working week in both years.", "Overall, [chỉ số] fell in [số] of the [số] [nhóm], and [A] remained the [nhóm] with the [cao nhất] in both years.", "Hai ý: xu hướng chung (3/4 ngành giảm) và ngành cao nhất cả hai năm. ‘three of the four sectors’ là cách đếm gọn, rất hay dùng.", ["three of the four", "remained the sector with the longest", "in both years"]],
+       ["Technology was the only sector in which hours rose.", "[B] was the only [nhóm] in which [chỉ số] rose.", "Câu ngắn nêu ngoại lệ, đi liền sau ý xu hướng chung. ‘the only … in which’ = duy nhất … mà.", ["the only sector in which"]]],
+      [["In 2005, agricultural workers put in an average of 48 hours a week, compared with 44 hours in manufacturing, 42 in technology and 40 in retail.", "In [năm], [A] [động từ] an average of [x], compared with [y] in [B], [z] in [C] and [t] in [D].", "Một câu gói 4 số của năm đầu. Số đầu có đơn vị ‘hours’, các số sau bỏ đơn vị cho gọn. ‘put in … hours’ = bỏ ra … giờ (cụm tự nhiên).", ["put in an average of", "compared with"]],
+       ["Over the following twenty years, the figures for agriculture and manufacturing fell by four and three hours respectively, to 44 and 41, while the retail working week decreased slightly to 38 hours.", "Over the following [n] years, the figures for [A] and [B] fell by [x] and [y] respectively, to [a] and [b], while [C] decreased slightly to [c].", "Phân biệt ‘fell by 4’ (mức giảm) và ‘to 44’ (mức mới) ngay trong một câu. ‘respectively’ ghép đúng thứ tự.", ["fell by", "respectively", "decreased slightly to"]]],
+      [["By contrast, technology employees were working 43 hours a week in 2025, one hour more than in 2005.", "By contrast, [B] [chỉ số] in [năm], [x] more than in [năm].", "‘By contrast’ mở đoạn để chuyển sang ngoại lệ. ‘, one hour more than in 2005’ là phép so sánh nhanh.", ["By contrast", "one hour more than"]],
+       ["As a result, technology overtook manufacturing to become the sector with the second-longest hours, just one hour behind agriculture.", "As a result, [B] overtook [C] to become the [nhóm] with the second-[cao nhất], just [x] behind [A].", "‘overtook … to become’ nêu hệ quả; ‘second-longest’ = dài thứ hai; ‘just one hour behind’ = chỉ kém 1 giờ.", ["As a result", "overtook", "to become", "second-longest", "behind"]],
+       ["Retail, meanwhile, continued to have the shortest working week in both years.", "[D], meanwhile, continued to have the shortest [chỉ số] in both years.", "Nhắc cả nhóm thấp nhất để thân bài có đủ đầu cao và đầu thấp của bảng xếp hạng.", ["continued to have the shortest", "in both years"]]]
+    ] },
+    { prompt: "The chart shows the percentage of households in one country that owned three types of device in 2010, 2016 and 2022.", data: { kind: "bar", unit: "% hộ gia đình", x: ["Laptop", "Tablet", "Smart TV"], series: [{ name: "2010", values: [45, 5, 8] }, { name: "2016", values: [62, 38, 30] }, { name: "2022", values: [70, 44, 68] }] }, p: [
+      [["The bar chart compares the proportion of households in one country that had a laptop, a tablet and a smart TV in 2010, 2016 and 2022.", "The bar chart compares the proportion of [đối tượng] that had [A], [B] and [C] in [năm], [năm] and [năm].", "Đổi ‘percentage’ → ‘proportion’, ‘owned three types of device’ → kể tên 3 thiết bị: vừa paraphrase vừa cụ thể.", ["compares the proportion of", "that had"]]],
+      [["Overall, ownership of all three devices increased over the period, and laptops were the most widely owned in every year.", "Overall, [chỉ số] of all [số] [nhóm] increased over the period, and [A] were the most widely [V3] in every year.", "Xu hướng chung + cái cao nhất. ‘the most widely owned’ (được sở hữu rộng rãi nhất) là collocation hay.", ["ownership of", "increased over the period", "the most widely owned"]],
+       ["The most dramatic growth, however, was in smart TVs.", "The most dramatic growth, however, was in [C].", "Câu ngắn nhấn thay đổi lớn nhất. ‘however’ đặt giữa câu, khỏi mở đầu bằng However mãi.", ["The most dramatic growth", "however"]]],
+      [["In 2010, almost half of all households (45%) owned a laptop, whereas tablets and smart TVs were rare, at just 5% and 8% respectively.", "In [năm], almost half of all [đối tượng] ([x]%) [động từ] [A], whereas [B] and [C] were rare, at just [y]% and [z]% respectively.", "Nói số bằng phân số (‘almost half’ + số trong ngoặc) cho đa dạng. ‘whereas’ đối lập ‘phổ biến’ với ‘hiếm’.", ["almost half of", "whereas", "were rare", "respectively"]],
+       ["Six years later, the figure for laptops had risen to 62%, and tablet ownership had jumped to 38%.", "[n] years later, the figure for [A] had risen to [x], and [B] had jumped to [y].", "‘Six years later’ nối mốc thời gian mượt hơn ‘In 2016’. Quá khứ hoàn thành ‘had risen’ nhìn từ mốc 2016 về trước.", ["Six years later", "the figure for", "had risen to", "had jumped to"]]],
+      [["By 2022, 70% of households had a laptop and 44% had a tablet.", "", "Câu ngắn, đơn giản cũng được điểm khi đúng và rõ. Xen câu ngắn với câu dài giúp bài dễ đọc.", ["By 2022"]],
+       ["In other words, tablet ownership grew by only six percentage points in the second period, compared with 33 points between 2010 and 2016.", "In other words, [B] grew by only [x] percentage points in the second period, compared with [y] points between [năm] and [năm].", "‘percentage points’ (điểm phần trăm) là cách nói đúng khi so hai tỉ lệ %. Câu này so tốc độ tăng của hai giai đoạn (+33 rồi chỉ +6).", ["In other words", "percentage points", "compared with"]],
+       ["Smart TV ownership, meanwhile, rose from 30% in 2016 to 68% in 2022, more than eight times its 2010 level and only slightly below the figure for laptops.", "[C], meanwhile, rose from [x] in [năm] to [y] in [năm], more than [n] times its [năm] level and only slightly below the figure for [A].", "Câu đắt nhất bài: from … to … + so với chính nó (more than eight times its 2010 level) + so với nhóm khác (only slightly below…).", ["meanwhile", "rose from", "more than eight times its 2010 level", "only slightly below"]]]
+    ] }
+  ],
+  how: [
+    ["Xem biểu đồ có thời gian không", "Bar chart có 2 kiểu: có nhiều năm → vừa so sánh vừa tả thay đổi (như line graph); không có năm → chỉ so sánh lớn nhỏ, xếp hạng.", "Hai bài mẫu đều có năm, nên có cả so sánh lẫn thay đổi."],
+    ["Overview: xu hướng chung + cột cao nhất hoặc ngoại lệ", "Tự hỏi: phần lớn các cột tăng hay giảm? Cột nào luôn cao nhất? Có cột nào đi ngược số đông không?", "Bài mẫu 1: 3/4 ngành giảm giờ làm; nông nghiệp luôn cao nhất; công nghệ là ngoại lệ."],
+    ["Chia thân bài", "Theo năm (năm đầu / các năm sau) hoặc theo nhóm (nhóm giảm / nhóm tăng). Mỗi đoạn 2–3 câu, mỗi câu gom 2–4 số.", "Bài mẫu 1: đoạn 1 = năm 2005 + các ngành giảm; đoạn 2 = ngoại lệ công nghệ."],
+    ["Viết câu so sánh, không liệt kê", "Dùng compared with, whereas, while, the highest / the lowest, twice as many as, x more than. Đừng mỗi cột một câu.", "“agricultural workers put in an average of 48 hours a week, compared with 44 hours in manufacturing, 42 in technology and 40 in retail.”"],
+    ["Soát bài", "Đơn vị (giờ, %), so sánh hơn/nhất đúng dạng (longer, the longest, second-longest), ít nhất 150 từ.", ""]
+  ],
+  voc: [
+    ["compare", "so sánh (động từ mở bài hợp với bar chart)", "The bar chart compares…", "The bar chart compares the average weekly working hours…"],
+    ["the highest / the lowest / the second-highest", "cao nhất / thấp nhất / cao thứ hai", "the sector with the second-longest hours", "to become the sector with the second-longest hours"],
+    ["three of the four…", "3 trên 4 …", "fell in three of the four sectors", "working hours fell in three of the four sectors"],
+    ["the only … in which / the only … to", "duy nhất … mà", "the only sector in which hours rose", "Technology was the only sector in which hours rose."],
+    ["whereas", "trong khi đó (đối lập)", "A was common, whereas B was rare.", "whereas tablets and smart TVs were rare"],
+    ["almost half / a quarter / a third", "gần một nửa / một phần tư / một phần ba", "almost half of all households (45%)", "almost half of all households (45%) owned a laptop"],
+    ["fell by X · rose to Y", "giảm (một lượng) X · tăng lên (mức) Y", "fell by four hours, to 44", "fell by four and three hours respectively, to 44 and 41"],
+    ["overtake … to become", "vượt … để trở thành", "B overtook C to become…", "technology overtook manufacturing to become…"],
+    ["behind / ahead of", "kém / hơn (vị trí xếp hạng)", "just one hour behind A", "just one hour behind agriculture"],
+    ["the most widely owned / used", "được sở hữu / dùng rộng rãi nhất", "", "laptops were the most widely owned in every year"],
+    ["x times its [năm] level", "gấp x lần mức của năm …", "more than eight times its 2010 level", "more than eight times its 2010 level"],
+    ["twice as many / much as", "nhiều gấp đôi", "A had twice as many members as B.", ""]
+  ],
+  ex: [
+    { k: "mc", q: "In 2025, technology workers worked 43 hours, one hour ___ than in 2005.", o: ["more", "most", "much"], a: 0, why: "So sánh hơn với số lượng: ‘one hour more than’." },
+    { k: "mc", q: "Agriculture had the ___ working week in both years.", o: ["longest", "most long", "longer"], a: 0, why: "Tính từ ngắn: long – longer – the longest." },
+    { k: "mc", q: "Retail hours decreased ___ two hours, ___ 38.", o: ["by / to", "to / by", "with / at"], a: 0, why: "by + mức giảm (2 giờ); to + mức mới (38)." },
+    { k: "mc", q: "Overview nào tốt? Tỉ lệ sinh viên học 3 ngoại ngữ, 2005 và 2025: English 80 → 85%, Chinese 10 → 30%, French 15 → 8%.", o: ["Overall, English was by far the most studied language in both years, while Chinese grew rapidly and French declined.", "Overall, English rose from 80% to 85%, Chinese from 10% to 30% and French fell from 15% to 8%.", "Overall, I think Chinese will become more popular in the future."], a: 0, why: "Câu 2 chỉ chép số (đó là việc của thân bài). Câu 3 là ý kiến cá nhân: Task 1 không được nêu ý kiến." },
+    { k: "mc", q: "Câu nào dùng ‘whereas’ đúng?", o: ["Laptops were common, whereas tablets were rare.", "Laptops were common. Whereas tablets were rare.", "Laptops were common, whereas tablets rare."], a: 0, why: "‘whereas’ nối hai mệnh đề trong cùng một câu (không tách thành câu riêng), và vế sau phải có động từ (were)." },
+    { k: "mc", q: "Câu nào đúng?", o: ["The figure for laptops rose to 62% in 2016.", "The figure of laptops rose to 62% in 2016.", "The figure for laptops rose at 62% in 2016."], a: 0, why: "‘the figure for’ (số liệu của); ‘rose to’ (lên mức)." },
+    { k: "w", q: "Viết 1 câu theo khung “In [năm], [A] … [x], compared with [y] for [B] and [z] for [C].” Dữ liệu năm 2020, giờ dùng mạng xã hội mỗi ngày: thiếu niên 4 giờ, người lớn 2.5 giờ, người trên 60 tuổi 1 giờ.", need: [["2020"], ["4", "four"], ["compared with", "compared to"], ["2.5", "two and a half", "two-and-a-half"], ["1 hour", "one hour", " 1 ", "just one", "only one"]], model: "In 2020, teenagers spent an average of four hours a day on social media, compared with 2.5 hours for adults and just one hour for people over 60." },
+    { k: "w", q: "Viết 1 câu có “overtook … to become the … with the second-highest …”. Dữ liệu khách du lịch (triệu): 2015: Country Y 25, Country Z 15; 2025: Country X 30 (cao nhất), Country Z 22, Country Y 20.", need: [["overtook", "overtaken"], ["become"], ["second-highest", "second highest", "second-largest", "second largest"], ["22"]], model: "By 2025, Country Z had overtaken Country Y to become the country with the second-highest number of tourists, at 22 million." }
+  ],
+  vid: [
+    ["Describing a bar chart step by step", "IELTS Liz", "https://ieltsliz.com/ielts-writing-task-1-bar-chart-lesson/", "EN", "Bài học từng bước, có bài mẫu đi kèm video."]
+  ]
+};
+W1M.pie = {
+  m: [
+    { ref: "w3", p: [
+      [["The pie charts compare how adults in one country divided their online leisure time between five activities in 2015 and 2025.", "The pie charts compare how [đối tượng] divided their [cái gì] between [số] [loại] in [năm] and [năm].", "‘how … divided … between’ là cách paraphrase rất hợp với pie chart (chia một tổng thành nhiều phần).", ["compare how", "divided their online leisure time between"]]],
+      [["Overall, video streaming replaced social media as the most popular online activity over the decade, while the share of time spent reading news fell sharply.", "Overall, [A] replaced [B] as the most popular [loại] over the [giai đoạn], while the share of [C] fell sharply.", "Với pie chart, đặc điểm quan trọng nhất là phần lớn nhất có đổi chỗ không. ‘the share of’ = phần, tỉ trọng: từ khóa của pie chart.", ["replaced", "as the most popular", "the share of", "fell sharply"]],
+       ["Gaming was the only category that remained unchanged.", "[D] was the only category that remained unchanged.", "Nêu ngoại lệ đứng yên; câu ngắn cân bằng câu dài phía trước.", ["the only category that", "remained unchanged"]]],
+      [["In 2015, social media accounted for the largest proportion of online leisure time, at 35%, followed by video streaming and reading news, at 20% each.", "In [năm], [A] accounted for the largest proportion of [tổng], at [x]%, followed by [B] and [C], at [y]% each.", "‘accounted for’ (chiếm) là động từ số 1 của pie chart. ‘followed by’ xếp hạng tiếp; ‘at 20% each’ = mỗi phần 20%.", ["accounted for", "the largest proportion of", "followed by", "at 20% each"]],
+       ["Gaming made up 15%, and other activities the remaining 10%.", "[D] made up [x]%, and [E] the remaining [y]%.", "‘made up’ thay cho ‘accounted for’ để khỏi lặp. ‘the remaining 10%’ = phần còn lại; vế sau bỏ động từ.", ["made up", "the remaining"]],
+       ["Together, social media and video streaming therefore made up more than half of all online leisure time.", "Together, [A] and [B] therefore made up more than half of [tổng].", "Cộng hai phần lớn nhất (35 + 20 = 55%) để có một nhận xét: thêm ý mà không cần số mới.", ["Together", "made up more than half of"]]],
+      [["By 2025, the proportion of time spent streaming videos had doubled to 40%, making it the dominant activity.", "By [năm], the proportion of [A] had doubled to [x]%, making it the dominant [loại].", "‘had doubled to 40%’ (20 → 40). ‘, making it the dominant activity’ nêu hệ quả: thành phần chiếm ưu thế.", ["By 2025", "had doubled to", "making it the dominant"]],
+       ["Social media fell slightly to 30%, and reading news dropped to just 8%, less than half its earlier level.", "[B] fell slightly to [x]%, and [C] dropped to just [y]%, less than half its earlier level.", "Hai thay đổi cùng chiều ghép bằng ‘and’, mỗi vế một động từ khác (fell / dropped). ‘less than half its earlier level’ = chưa bằng nửa mức cũ.", ["fell slightly to", "dropped to just", "less than half its earlier level"]],
+       ["Other activities also declined, to 7%, while gaming stayed at 15%.", "[E] also declined, to [x]%, while [D] stayed at [y]%.", "Gom nốt hai phần nhỏ; ‘stayed at’ cho phần không đổi.", ["also declined", "while", "stayed at"]]]
+    ] },
+    { prompt: "The pie charts show how a university spent its annual budget in 2010 and 2025.", data: { kind: "pie", unit: "%", x: ["Staff salaries", "Buildings", "Research", "Student services", "Technology"], series: [{ name: "2010", values: [55, 20, 12, 8, 5] }, { name: "2025", values: [48, 10, 18, 9, 15] }] }, p: [
+      [["The pie charts illustrate the proportion of a university's annual budget that was spent on five areas in 2010 and 2025.", "The pie charts illustrate the proportion of [tổng] that was spent on [số] [loại] in [năm] and [năm].", "‘the proportion of … that was spent on’ thay cho ‘how … spent’ trong đề: đổi động từ thành cụm danh từ.", ["illustrate the proportion of", "that was spent on"]]],
+      [["Overall, staff salaries took the largest share of spending in both years, although their proportion fell.", "Overall, [A] took the largest share of [tổng] in both years, although [its/their] proportion fell.", "‘took the largest share’ = chiếm phần lớn nhất; ‘although’ thêm ý ngược (vẫn lớn nhất nhưng giảm).", ["took the largest share of", "in both years", "although"]],
+       ["The most notable changes were a sharp drop in spending on buildings and a threefold increase in the share for technology.", "The most notable changes were a sharp drop in [B] and a threefold increase in [C].", "Dùng danh từ (a sharp drop, a threefold increase) thay động từ: cấu trúc danh từ hóa được giám khảo đánh giá cao.", ["The most notable changes were", "a sharp drop in", "a threefold increase in"]]],
+      [["In 2010, more than half of the budget (55%) went on salaries, while buildings accounted for a fifth.", "In [năm], more than half of [tổng] ([x]%) went on [A], while [B] accounted for a fifth.", "‘went on’ = được chi cho (cụm tự nhiên khi nói về tiền). Viết 20% thành ‘a fifth’ để đa dạng cách nói số.", ["more than half of", "went on", "accounted for a fifth"]],
+       ["Research received 12%, student services 8% and technology only 5%.", "[C] received [x]%, [D] [y]% and [E] only [z]%.", "Liệt kê nhanh 3 phần nhỏ, chỉ dùng động từ một lần.", ["received", "only"]],
+       ["Salaries and buildings together, therefore, accounted for three-quarters of all spending.", "[A] and [B] together, therefore, accounted for three-quarters of [tổng].", "Cộng hai phần (55 + 20 = 75%) rồi nói bằng phân số: three-quarters.", ["together", "accounted for three-quarters of"]]],
+      [["By 2025, the share for salaries had decreased to 48%, and spending on buildings had halved to 10%.", "By [năm], the share for [A] had decreased to [x]%, and [B] had halved to [y]%.", "‘had halved’ (giảm một nửa: 20 → 10) là động từ mạnh, ngắn gọn.", ["the share for", "had decreased to", "had halved to"]],
+       ["In contrast, research rose to 18%, and technology tripled to 15%, overtaking buildings.", "In contrast, [C] rose to [x]%, and [E] tripled to [y]%, overtaking [B].", "‘tripled’ (gấp 3: 5 → 15); ‘, overtaking buildings’ (V-ing) nêu thứ hạng thay đổi.", ["In contrast", "tripled to", "overtaking"]],
+       ["The proportion spent on student services stayed almost the same, at 9%.", "The proportion spent on [D] stayed almost the same, at [x]%.", "‘stayed almost the same’ cho thay đổi rất nhỏ (8 → 9).", ["stayed almost the same"]],
+       ["By 2025, therefore, research had become the second-largest area of spending, a position held by buildings in 2010.", "By [năm], therefore, [C] had become the second-largest [loại], a position held by [B] in [năm].", "Câu tổng kết thứ hạng thay đổi; cụm ‘a position held by …’ là đồng vị ngữ, rất gọn.", ["had become the second-largest", "a position held by"]]]
+    ] }
+  ],
+  how: [
+    ["Xác định tổng và số biểu đồ", "Pie chart chia một tổng (100%). Có 2 biểu đồ (2 năm) → so sánh phần nào lớn lên, nhỏ đi. Chỉ 1 biểu đồ → xếp hạng các phần.", "Hai bài mẫu đều 2 năm, 5 phần."],
+    ["Overview: phần lớn nhất (có đổi chỗ không?) + thay đổi lớn nhất", "Hỏi: phần nào lớn nhất mỗi năm? Có đổi chỗ không? Phần nào tăng/giảm mạnh nhất? Phần nào không đổi?", "Bài mẫu 1: streaming thay social media thành số 1; news giảm mạnh; gaming không đổi."],
+    ["Chia thân bài", "Theo năm (đoạn 1 = năm đầu xếp hạng, đoạn 2 = thay đổi tới năm sau) hoặc theo phần tăng / phần giảm.", "Bài mẫu 1 chia theo năm. Bài mẫu 2 cũng vậy."],
+    ["Đổi động từ, viết số bằng phân số", "accounted for / made up / took / went on (tiền) / received. 50% = half, 25% = a quarter, 20% = a fifth, 33% ≈ a third, 75% = three-quarters.", "“buildings accounted for a fifth”"],
+    ["Soát bài", "Cộng các phần = 100% để chắc đọc số đúng; đơn vị %; không lặp ‘the pie chart shows’.", ""]
+  ],
+  voc: [
+    ["account for / make up", "chiếm (bao nhiêu phần)", "A accounted for 35% of …", "social media accounted for the largest proportion of online leisure time"],
+    ["the share of / the proportion of", "tỉ trọng, phần", "the share of time spent reading news", "the share of time spent reading news fell sharply"],
+    ["the largest proportion / the largest share", "phần lớn nhất", "took the largest share of spending", "staff salaries took the largest share of spending"],
+    ["followed by", "tiếp theo là (xếp hạng)", "A, at 35%, followed by B, at 20%", "followed by video streaming and reading news, at 20% each"],
+    ["the remaining X%", "X% còn lại", "", "other activities the remaining 10%"],
+    ["half · a quarter · a fifth · a third", "một nửa · một phần tư · một phần năm · một phần ba", "more than half of the budget (55%)", "more than half of the budget (55%) went on salaries"],
+    ["double · halve · triple", "gấp đôi · giảm một nửa · gấp ba", "had halved to 10%", "spending on buildings had halved to 10%"],
+    ["dominant", "chiếm ưu thế", "making it the dominant activity", "making it the dominant activity"],
+    ["replace … as …", "thay … làm …", "A replaced B as the most popular…", "video streaming replaced social media as the most popular online activity"],
+    ["stay at / stay almost the same", "giữ ở mức / gần như không đổi", "stayed at 15%", "while gaming stayed at 15%"],
+    ["go on (money)", "(tiền) được chi cho", "55% went on salaries", "more than half of the budget (55%) went on salaries"]
+  ],
+  ex: [
+    { k: "mc", q: "Coal ___ half of the electricity in 2000.", o: ["accounted for", "accounted", "was accounted for"], a: 0, why: "‘account for’ luôn có ‘for’, và dùng chủ động." },
+    { k: "mc", q: "25% = ?", o: ["a quarter", "a fourth part", "a quarterly"], a: 0, why: "25% = a quarter; 75% = three-quarters." },
+    { k: "mc", q: "Social media was the largest category, ___ by video streaming.", o: ["followed", "following", "follows"], a: 0, why: "‘, followed by …’ = tiếp theo là … (dạng bị động rút gọn)." },
+    { k: "mc", q: "Overview nào tốt? Chi tiêu gia đình — 2000: ăn uống 40%, nhà ở 25%, đi lại 15%, giải trí 10%, khác 10%; 2020: ăn uống 25%, nhà ở 35%, đi lại 15%, giải trí 15%, khác 10%.", o: ["Overall, housing replaced food as the largest area of spending, while the share for leisure grew and transport stayed the same.", "Overall, food fell from 40% to 25%.", "Overall, people spent money on five things."], a: 0, why: "Câu 1 nêu đổi chỗ phần lớn nhất + xu hướng khác, không có số. Câu 2 là chi tiết; câu 3 không nói gì." },
+    { k: "mc", q: "Chi cho tòa nhà giảm từ 20% xuống 10%. Động từ nào chính xác và gọn nhất?", o: ["halved", "doubled", "decreased by half percent"], a: 0, why: "20 → 10 là giảm một nửa: halved." },
+    { k: "mc", q: "Câu nào đúng?", o: ["The proportion of students who walked to school was 30%.", "The proportion of students who walked to school were 30%.", "The proportion students who walked to school was 30%."], a: 0, why: "Chủ ngữ ‘The proportion of…’ là số ít → was; và cần ‘of’." },
+    { k: "w", q: "Viết 1 câu theo khung “In [năm], [A] accounted for the largest proportion of [tổng], at [x]%, followed by [B], at [y]%.” Dữ liệu 2024, cách đi làm: xe máy 60%, ô tô 20%, xe buýt 12%, xe đạp 8%.", need: [["2024"], ["accounted for", "made up"], ["60"], ["followed by"], ["20"]], model: "In 2024, motorbikes accounted for the largest proportion of journeys to work, at 60%, followed by cars, at 20%." },
+    { k: "w", q: "Viết 1 câu có “had doubled to [x]%, making it the dominant …”. Dữ liệu: điện mặt trời 2015: 15%, 2025: 30% (lớn nhất).", need: [["doubled"], ["30"], ["making it", "which made it"], ["dominant", "largest", "biggest", "main"]], model: "By 2025, the share of solar power had doubled to 30%, making it the dominant source of electricity." }
+  ],
+  vid: [
+    ["6 video Task 1 (có How to Describe Pie Charts)", "Ted IELTS", "https://ted-ielts.com/6-free-ielts-writing-task-1-video-lessons/", "EN", "Kéo xuống phần ‘How to Describe Pie Charts’."]
+  ]
+};
+
+W1M.table = {
+  m: [
+    { ref: "w4", p: [
+      [["The table compares how much household waste per person was recycled, sent to landfill and incinerated in four cities in 2024.", "The table compares how much [cái gì] was [V3], [V3] and [V3] in [số] [nơi] in [năm].", "Dùng mệnh đề ‘how much … was …’ thay cho ‘the amount of’ trong đề, kể đủ 3 cách xử lý.", ["compares how much", "was recycled", "sent to landfill", "incinerated"]]],
+      [["Overall, although each city produced the same total amount of waste per person, they dealt with it in very different ways.", "Overall, although [đối tượng] [điểm giống], they [điểm khác].", "Bảng không có thời gian nên overview nêu điểm giống / khác nổi bật nhất. ‘although’ đặt cái giống trước, cái khác sau.", ["although", "the same total amount", "dealt with it in very different ways"]],
+       ["City A recycled the most, City C relied mainly on incineration, and Cities B and D sent the majority of their waste to landfill.", "[A] [làm gì] the most, [C] relied mainly on [X], and [B] and [D] sent the majority of [cái gì] to [Y].", "Mỗi nhóm một đặc điểm, gom thành một câu ba vế: bức tranh cả bảng mà không cần số.", ["the most", "relied mainly on", "the majority of"]]],
+      [["City A recycled 220 kg per person, almost half of its 450 kg total, while 150 kg went to landfill and only 80 kg was burned.", "[A] [V] [x] per person, almost half of its [tổng] total, while [y] went to [X] and only [z] was [V3].", "Kèm phép tính nhỏ ‘almost half of its 450 kg total’: cho thấy bạn phân tích số chứ không chép bảng.", ["almost half of its", "total", "while", "went to landfill", "only"]],
+       ["City C recycled a slightly smaller amount, at 180 kg, but incinerated 210 kg, the highest figure for this method, and used landfill for just 60 kg.", "[C] [V] a slightly smaller amount, at [x], but [V] [y], the highest figure for this [loại], and [V] just [z].", "So với thành phố trước (‘a slightly smaller amount’), rồi chỉ ra số cao nhất của cột (‘the highest figure for this method’).", ["a slightly smaller amount", "the highest figure for", "just"]]],
+      [["In contrast, landfill was by far the main method in City B and City D, at 300 kg and 340 kg respectively.", "In contrast, [X] was by far the main [loại] in [B] and [D], at [x] and [y] respectively.", "Gom hai thành phố giống nhau vào một đoạn: cách tổ chức thông minh cho bảng. ‘by far’ nhấn mạnh.", ["In contrast", "by far the main", "respectively"]],
+       ["These two cities also recycled the least, with 120 kg in City B and only 90 kg in City D, and burned very little waste, at 30 kg and 20 kg.", "These two [nơi] also [V] the least, with [x] in [B] and only [y] in [D], and [V] very little, at [a] and [b].", "‘These two cities’ nối với câu trước (liên kết ý). ‘with + số + in + nơi’ gắn số linh hoạt.", ["These two cities", "the least", "very little"]]]
+    ] },
+    { prompt: "The table shows the number of international visitors (millions) to five countries in 2015, 2020 and 2025.", data: { kind: "table", head: ["Country", "2015", "2020", "2025"], rows: [["Country A", 30, 9, 34], ["Country B", 22, 6, 18], ["Country C", 15, 5, 25], ["Country D", 8, 3, 9], ["Country E", 5, 2, 11]] }, p: [
+      [["The table compares the number of international visitors to five countries in 2015, 2020 and 2025.", "The table compares the number of [đối tượng] to [số] [nơi] in [năm], [năm] and [năm].", "Mở bài đơn giản mà đủ: loại biểu đồ + chỉ số + nhóm + thời gian. Đổi ‘shows’ → ‘compares’.", ["compares the number of"]]],
+      [["Overall, all five countries saw a sharp fall in visitor numbers in 2020, followed by a recovery.", "Overall, all [số] [nơi] saw a sharp fall in [chỉ số] in [năm], followed by a recovery.", "Bảng có nhiều năm thì vẫn có xu hướng: ‘giảm mạnh rồi hồi phục’ là điểm chung của cả 5 nước.", ["saw a sharp fall in", "followed by a recovery"]],
+       ["Country A attracted the most tourists throughout, while Country C and Country E enjoyed the strongest growth over the period as a whole.", "[A] attracted the most [đối tượng] throughout, while [C] and [E] enjoyed the strongest growth over the period as a whole.", "Ý thứ hai: nước lớn nhất + nước tăng mạnh nhất. ‘over the period as a whole’ = xét cả giai đoạn (bỏ qua cú giảm ở giữa).", ["attracted the most", "throughout", "enjoyed the strongest growth", "over the period as a whole"]]],
+      [["In 2015, Country A welcomed 30 million visitors, well ahead of Country B, with 22 million, and Country C, with 15 million.", "In [năm], [A] welcomed [x], well ahead of [B], with [y], and [C], with [z].", "‘welcomed’ thay cho ‘had/received’ cho đa dạng; ‘well ahead of’ = vượt xa.", ["welcomed", "well ahead of", "with 22 million"]],
+       ["Countries D and E received far fewer, at 8 million and 5 million respectively.", "[D] and [E] received far fewer, at [x] and [y] respectively.", "‘far fewer’ (ít hơn nhiều) dùng cho danh từ đếm được.", ["far fewer", "respectively"]],
+       ["By 2020, however, every country had lost more than half of its visitors; Country A, for example, received only 9 million.", "By [năm], however, every [nơi] had lost more than half of its [đối tượng]; [A], for example, received only [x].", "Câu khái quát + ví dụ (for example): không cần kể đủ 5 số mà vẫn chính xác. Dấu chấm phẩy nối hai mệnh đề liên quan.", ["had lost more than half of", "for example", "only"]]],
+      [["Five years later, Country A had recovered to 34 million, above its 2015 level.", "[n] years later, [A] had recovered to [x], above its [năm] level.", "‘recovered to’ (hồi phục lên); ‘above its 2015 level’ so với chính nó.", ["Five years later", "had recovered to", "above its 2015 level"]],
+       ["Country C's figure rose to 25 million, overtaking Country B, which recovered only partly to 18 million.", "[C]'s figure rose to [x], overtaking [B], which recovered only partly to [y].", "V-ing ‘overtaking’ + mệnh đề ‘which…’ trong một câu: hai cấu trúc phức mà vẫn rõ.", ["overtaking", "which recovered only partly to"]],
+       ["Country E more than doubled its 2015 total, to 11 million, whereas Country D returned to roughly its original level, at 9 million.", "[E] more than doubled its [năm] total, to [x], whereas [D] returned to roughly its original level, at [y].", "Hai cách so với mốc đầu: ‘more than doubled its 2015 total’ (5 → 11) và ‘returned to roughly its original level’ (8 → 9).", ["more than doubled", "whereas", "returned to roughly its original level"]]]
+    ] }
+  ],
+  how: [
+    ["Khoanh số trước khi viết", "Bảng có rất nhiều số; đừng tả hết. Khoanh: số lớn nhất, nhỏ nhất mỗi cột; hàng nào nổi bật; có năm không (có năm thì tìm xu hướng).", "Bài mẫu 1: tổng 4 thành phố bằng nhau (450 kg) → chi tiết đáng nói nhất."],
+    ["Overview: giống / khác nổi bật hoặc xu hướng chung", "Không có năm: nêu ai cao nhất, ai thấp nhất, điểm giống/khác. Có năm: xu hướng chung + ai tăng mạnh nhất.", "Bài mẫu 1: cùng tổng nhưng cách xử lý khác. Bài mẫu 2: giảm mạnh 2020 rồi hồi phục."],
+    ["Gom các hàng giống nhau vào một đoạn", "Đừng mỗi hàng một đoạn. Tìm 2 nhóm hàng có cùng kiểu số liệu.", "Bài mẫu 1: đoạn 1 = City A và C (tái chế, đốt nhiều); đoạn 2 = B và D (chôn lấp nhiều)."],
+    ["Chọn số để đưa", "Mỗi đoạn 4–6 số là đủ: số lớn/nhỏ nhất và vài số minh họa. Dùng ‘for example’, ‘the highest figure for’, ‘almost half of’.", "“By 2020, however, every country had lost more than half of its visitors; Country A, for example, received only 9 million.”"],
+    ["Soát bài", "Đơn vị (kg, triệu), tên hàng/cột viết đúng, fewer (đếm được) / less (không đếm được), ít nhất 150 từ.", ""]
+  ],
+  voc: [
+    ["by far the main / the most", "… nhất, vượt xa", "landfill was by far the main method", "landfill was by far the main method in City B and City D"],
+    ["the highest figure for", "số cao nhất của (cột/loại)", "", "the highest figure for this method"],
+    ["the majority of", "phần lớn", "sent the majority of their waste to landfill", "Cities B and D sent the majority of their waste to landfill"],
+    ["rely mainly on", "chủ yếu dựa vào", "", "City C relied mainly on incineration"],
+    ["almost half of / more than half of", "gần một nửa / hơn một nửa", "", "almost half of its 450 kg total"],
+    ["in contrast / by contrast", "ngược lại", "đầu đoạn hoặc đầu câu", "In contrast, landfill was by far the main method…"],
+    ["far fewer / far less", "ít hơn nhiều (fewer: đếm được; less: không đếm được)", "far fewer visitors · far less water", "Countries D and E received far fewer"],
+    ["well ahead of", "vượt xa", "", "well ahead of Country B, with 22 million"],
+    ["recover to / return to its original level", "hồi phục lên / trở lại mức ban đầu", "", "Country D returned to roughly its original level"],
+    ["welcome / attract (visitors)", "đón / thu hút (khách)", "", "Country A welcomed 30 million visitors"],
+    ["per person / per capita", "trên mỗi người", "220 kg per person", "City A recycled 220 kg per person"],
+    ["respectively", "lần lượt", "", "at 300 kg and 340 kg respectively"]
+  ],
+  ex: [
+    { k: "mc", q: "Country D received ___ visitors than Country A.", o: ["far fewer", "far less", "very fewer"], a: 0, why: "visitors đếm được → fewer; ‘far’ nhấn mạnh so sánh (không dùng ‘very’)." },
+    { k: "mc", q: "City C burned 210 kg, the ___ figure for this method.", o: ["highest", "most high", "higher"], a: 0, why: "high – higher – the highest." },
+    { k: "mc", q: "Landfill was ___ the main method in City B.", o: ["by far", "far by", "very far"], a: 0, why: "‘by far + the + so sánh nhất’ = vượt xa." },
+    { k: "mc", q: "Overview nào tốt? Giá vé (USD) ở 3 thành phố — X: bus 1, metro 2, taxi 15; Y: 2, 3, 25; Z: 0.5, 1, 8.", o: ["Overall, taxis were by far the most expensive form of transport in all three cities, and City Y had the highest fares for every type, while City Z had the lowest.", "Overall, a bus ticket cost $1 in City X, $2 in City Y and $0.5 in City Z.", "Overall, the table is about transport."], a: 0, why: "Câu 1 nêu đặc điểm chung cho cả bảng. Câu 2 là chi tiết một cột; câu 3 không có thông tin." },
+    { k: "mc", q: "Bảng 4 thành phố: A và C tái chế nhiều; B và D chôn lấp nhiều. Chia thân bài thế nào hợp lý nhất?", o: ["Đoạn 1: A và C · Đoạn 2: B và D", "Mỗi thành phố một đoạn (4 đoạn)", "Đoạn 1: cột Recycled · Đoạn 2: cột Total"], a: 0, why: "Gom các hàng giống nhau để so sánh trong cùng đoạn; 4 đoạn thân bài là quá dài và rời rạc." },
+    { k: "mc", q: "Câu nào đúng?", o: ["City A recycled almost half of its total waste.", "City A recycled almost the half of its total waste.", "City A recycled almost half its of total waste."], a: 0, why: "‘almost half of + danh từ’ (không có ‘the’ trước half)." },
+    { k: "w", q: "Viết 1 câu theo khung “In [năm], [A] welcomed [x], well ahead of [B], with [y], and [C], with [z].” Dữ liệu 2023 (triệu khách): Country X 28, Country Y 20, Country Z 12.", need: [["2023"], ["28"], ["ahead of"], ["20"], ["12"]], model: "In 2023, Country X welcomed 28 million visitors, well ahead of Country Y, with 20 million, and Country Z, with 12 million." },
+    { k: "w", q: "Viết 1 câu có “more than doubled its [năm] total … whereas … returned to …”. Dữ liệu thành viên: Club A 2015: 40, 2025: 95; Club B 2015: 60, 2020: 30, 2025: 62.", need: [["doubled"], ["95"], ["whereas", "while"], ["returned to", "recovered to", "back to"], ["62"]], model: "Club A more than doubled its 2015 total, to 95 members, whereas Club B returned to roughly its original level, at 62." }
+  ],
+  vid: []
+};
+W1M.process = {
+  m: [
+    { prompt: "The diagram shows how rice is processed from harvest to packaged white rice.", data: { kind: "process", steps: ["Ripe rice is harvested in the field by a combine harvester.", "The grains are dried in the sun or in a dryer to reduce moisture.", "The dried rice is cleaned to remove stones and straw.", "The husk is removed by a huller, producing brown rice.", "Brown rice is polished to remove the bran layer.", "The white rice is sorted by size, and broken grains are separated.", "The rice is weighed and packed into bags for sale."], side: "The husks are burned to provide heat for the dryer, and the bran is sold as animal feed." }, p: [
+      [["The diagram illustrates the stages involved in turning freshly harvested rice into packaged white rice.", "The diagram illustrates the stages involved in turning [nguyên liệu] into [sản phẩm].", "‘the stages involved in turning X into Y’ là khung mở bài dùng được cho hầu hết quy trình sản xuất.", ["the stages involved in", "turning", "into"]]],
+      [["Overall, there are seven main stages in the process, which begins with harvesting in the field and ends with the rice being packed for sale.", "Overall, there are [số] main stages in the process, which begins with [bước đầu] and ends with [bước cuối].", "Overview của process = số bước + bước đầu + bước cuối. Không đi vào chi tiết.", ["there are seven main stages", "begins with", "ends with"]],
+       ["Two by-products, husks and bran, are also reused.", "[Số] by-products, [A] and [B], are also reused.", "Sơ đồ có nhánh phụ (tái sử dụng, phế phẩm) thì nhắc trong overview: đó là đặc điểm chính.", ["by-products", "are also reused"]]],
+      [["First, ripe rice is harvested by a combine harvester, after which the grains are dried, either in the sun or in a dryer, to reduce their moisture.", "First, [A] is [V3] by [công cụ], after which [B] are [V3], either [cách 1] or [cách 2], to [mục đích].", "Bị động (is harvested, are dried) vì người làm không quan trọng. ‘after which’ nối 2 bước trong một câu; ‘to reduce’ nêu mục đích.", ["First", "is harvested", "after which", "either", "to reduce"]],
+       ["The dried rice is then cleaned so that stones and pieces of straw are removed.", "The [V3] [A] is then [V3] so that [B] are removed.", "‘then’ đứng sau ‘is’ (is then cleaned) là vị trí tự nhiên. ‘so that’ nêu mục đích bằng mệnh đề.", ["is then cleaned", "so that"]],
+       ["Next, a huller takes off the husk, producing brown rice.", "Next, [máy] [V] [cái gì], producing [kết quả].", "Chủ động cũng được khi chủ ngữ là máy. ‘, producing brown rice’ (V-ing) nêu kết quả của bước.", ["Next", "takes off", "producing"]]],
+      [["At the following stage, the brown rice is polished to remove its bran layer, and the resulting white rice is sorted by size, with broken grains being separated.", "At the following stage, [A] is [V3] to [mục đích], and the resulting [B] is [V3] by [tiêu chí], with [C] being [V3].", "‘the resulting white rice’ (gạo trắng thu được) nối với kết quả bước trước. ‘with … being separated’ là bị động dạng V-ing.", ["At the following stage", "to remove", "the resulting", "being separated"]],
+       ["Finally, the rice is weighed and packed into bags.", "Finally, [sản phẩm] is [V3] and [V3] into [bao bì].", "‘Finally’ báo bước cuối; hai động từ bị động chung một chủ ngữ.", ["Finally", "is weighed and packed"]],
+       ["Throughout the process, the husks are burned to provide heat for the dryer, while the bran is sold as animal feed.", "Throughout the process, [A] are [V3] to [mục đích], while [B] is [V3] as [công dụng].", "Tả nhánh phụ ở cuối bài; ‘Throughout the process’ cho thấy việc này diễn ra song song.", ["Throughout the process", "to provide", "while", "is sold as"]]]
+    ] },
+    { prompt: "The diagram shows how honey is produced and packaged.", data: { kind: "process", steps: ["Bees collect nectar from flowers.", "In the hive, the nectar is stored in wax cells.", "Bees fan their wings to evaporate water, turning the nectar into honey.", "The cells are sealed with wax.", "Beekeepers remove the frames from the hive and cut off the wax caps.", "The honey is spun out of the cells in an extractor.", "The honey is filtered and poured into jars."] }, p: [
+      [["The diagram shows how honey is made by bees and then collected and packaged by beekeepers.", "The diagram shows how [sản phẩm] is [V3] by [A] and then [V3] and [V3] by [B].", "‘how + bị động’ là khung mở bài an toàn; tách hai giai đoạn (ong / người nuôi ong) ngay từ câu đầu.", ["shows how", "is made by", "and then"]]],
+      [["Overall, the process has seven stages and can be divided into two phases: a natural phase inside the hive and a manufacturing phase carried out by people.", "Overall, the process has [số] stages and can be divided into two phases: [giai đoạn 1] and [giai đoạn 2].", "Quy trình có cả phần tự nhiên và phần người làm → chia 2 pha; mỗi pha sẽ thành một đoạn thân bài.", ["can be divided into two phases", "carried out by"]],
+       ["It begins with bees collecting nectar from flowers and ends with the honey being poured into jars.", "It begins with [bước đầu] and ends with [bước cuối].", "‘begins with … and ends with …’ + V-ing (bees collecting / honey being poured): khung dùng cho mọi process.", ["begins with", "ends with", "being poured"]]],
+      [["To begin with, bees collect nectar from flowers, which is then stored in wax cells inside the hive.", "To begin with, [A] [V] [B], which is then [V3] in [nơi].", "Pha tự nhiên dùng chủ động (bees collect) vì con ong là chủ thể. ‘which is then stored’ nối bước tiếp.", ["To begin with", "which is then stored"]],
+       ["The bees then fan their wings to evaporate the water in the nectar, which gradually turns it into honey.", "[A] then [V] to [mục đích], which gradually turns [B] into [C].", "‘to evaporate’ (mục đích) + ‘which gradually turns it into honey’ (kết quả).", ["to evaporate", "which gradually turns it into"]],
+       ["Once this has happened, the cells are sealed with wax.", "Once this has happened, [A] are [V3] with [B].", "‘Once this has happened’ = sau khi việc đó xong: từ nối thời gian giúp đổi khỏi ‘then, next’ mãi.", ["Once this has happened", "are sealed with"]]],
+      [["In the second phase, beekeepers remove the frames from the hive and cut off the wax caps.", "In the second phase, [người] [V] [A] and [V] [B].", "Mở đoạn 2 bằng tên pha: người đọc biết ngay đang ở đâu trong quy trình.", ["In the second phase", "cut off"]],
+       ["The honey is then spun out of the cells in a machine called an extractor.", "[A] is then [V3] out of [B] in a machine called [tên máy].", "Bị động với động từ bất quy tắc: spin – spun – spun. ‘a machine called …’ giới thiệu tên máy trên sơ đồ.", ["is then spun out of", "a machine called"]],
+       ["Finally, it is filtered to remove any remaining wax and poured into jars.", "Finally, it is [V3] to remove [B] and [V3] into [C].", "Bước cuối gộp 2 động từ bị động; ‘any remaining wax’ = phần sáp còn sót.", ["Finally", "is filtered to remove", "poured into"]]]
+    ] }
+  ],
+  how: [
+    ["Đếm bước, tìm điểm đầu và điểm cuối", "Đánh số từng bước trên đề. Overview chỉ cần: có mấy bước, bắt đầu bằng gì, kết thúc bằng gì.", "Bài mẫu 1: 7 bước, thu hoạch → đóng bao."],
+    ["Biết loại quy trình để chọn chủ động / bị động", "Sản xuất (con người, máy làm) → bị động: is harvested, is dried. Tự nhiên (vòng đời, nước, ong) → chủ động: bees collect, the frog lays eggs. Có nhánh phụ, tái sử dụng → nhắc trong overview.", "Bài mẫu 2 có cả hai: pha ong làm (chủ động), pha người làm (bị động)."],
+    ["Chia thân bài làm hai nửa", "Theo số bước (bước 1–3 / 4–7) hoặc theo pha (tự nhiên / con người).", "Bài mẫu 1: đoạn 1 = thu hoạch → bóc vỏ; đoạn 2 = xát → đóng bao + nhánh phụ."],
+    ["Nối bước bằng nhiều cách", "First, Then, Next, After that, At the following stage, Once this has happened, Finally; và ‘after which’, ‘which is then…’, V-ing (producing…).", "“First, ripe rice is harvested…, after which the grains are dried…”"],
+    ["Soát bài", "Hiện tại đơn; bị động đúng dạng (is + V3); không thêm thông tin không có trong hình. Process hay bị ngắn: tả kỹ từng bước để đủ 150 từ.", ""]
+  ],
+  voc: [
+    ["the stages involved in … ing", "các bước trong việc …", "the stages involved in turning X into Y", "the stages involved in turning freshly harvested rice into packaged white rice"],
+    ["begin with … / end with …", "bắt đầu bằng / kết thúc bằng", "begins with harvesting and ends with packing", "which begins with harvesting in the field and ends with the rice being packed"],
+    ["is + V3 (bị động)", "được …", "is harvested · are dried · is polished", "ripe rice is harvested by a combine harvester"],
+    ["after which", "sau đó (nối hai bước trong một câu)", "A is done, after which B is done", "after which the grains are dried"],
+    ["once / once this has happened", "khi (việc đó) xong", "", "Once this has happened, the cells are sealed with wax."],
+    ["at the following stage / in the next stage", "ở bước tiếp theo", "", "At the following stage, the brown rice is polished"],
+    ["the resulting …", "… thu được (sau bước trước)", "the resulting white rice", "the resulting white rice is sorted by size"],
+    ["by-product", "sản phẩm phụ", "", "Two by-products, husks and bran, are also reused."],
+    ["to + V / so that", "để (nêu mục đích)", "dried to reduce moisture · cleaned so that stones are removed", "to reduce their moisture"],
+    ["turn … into …", "biến … thành …", "", "which gradually turns it into honey"],
+    ["finally", "cuối cùng", "", "Finally, the rice is weighed and packed into bags."],
+    ["throughout the process", "suốt quá trình", "", "Throughout the process, the husks are burned…"]
+  ],
+  ex: [
+    { k: "mc", q: "The rice ___ by a combine harvester.", o: ["is harvested", "harvests", "is harvest"], a: 0, why: "Bị động hiện tại: is + V3 (harvested)." },
+    { k: "mc", q: "The grains are dried ___ reduce their moisture.", o: ["to", "for", "so"], a: 0, why: "‘to + động từ’ chỉ mục đích; ‘for’ đi với danh từ hoặc V-ing." },
+    { k: "mc", q: "Câu nào đúng cho bước tự nhiên?", o: ["Bees collect nectar from flowers.", "Nectar collects bees from flowers.", "Bees are collected nectar from flowers."], a: 0, why: "Ong là chủ thể làm việc → chủ động." },
+    { k: "mc", q: "Overview nào tốt? Sơ đồ tái chế giấy: 6 bước, từ thu gom giấy cũ đến cuộn giấy mới.", o: ["Overall, there are six stages in the process, beginning with the collection of used paper and ending with the production of new paper rolls.", "Overall, first used paper is collected, and then it is sorted.", "Overall, recycling paper is good for the environment."], a: 0, why: "Câu 2 là chi tiết bước 1–2 (việc của thân bài). Câu 3 là ý kiến: Task 1 không nêu ý kiến." },
+    { k: "mc", q: "Câu nào nối hai bước hay nhất?", o: ["The bottles are washed, after which they are crushed into small pieces.", "The bottles are washed. After they are crushed.", "The bottles washed, then crushed into small pieces."], a: 0, why: "Câu 2 có một mệnh đề cụt (After they are crushed.). Câu 3 thiếu ‘are’ nên không phải bị động." },
+    { k: "mc", q: "Câu nào đúng?", o: ["The honey is then spun out of the cells.", "The honey is then spinned out of the cells.", "The honey then is spin out of the cells."], a: 0, why: "spin – spun – spun; ‘then’ đứng sau ‘is’." },
+    { k: "w", q: "Viết 1 câu theo khung “First, [A] is/are [V3] by [công cụ], after which [B] are [V3] to [mục đích].” Dữ liệu: bước 1 quả cà phê được hái bằng tay; bước 2 quả được phân loại để bỏ quả chưa chín.", need: [["picked"], ["by hand"], ["after which", "then", "after that"], ["sorted"], ["to remove", "to separate", "so that", "to take out"]], model: "First, the coffee cherries are picked by hand, after which they are sorted to remove any unripe fruit." },
+    { k: "w", q: "Viết overview theo khung “Overall, there are [số] main stages in the process, which begins with … and ends with …”. Dữ liệu: tái chế chai thủy tinh, 8 bước, từ thu gom chai cũ đến giao chai mới cho cửa hàng.", need: [["overall"], ["eight", "8"], ["stage", "step"], ["begin", "start"], ["collect"], ["end", "finish"], ["deliver", "shop", "store"]], model: "Overall, there are eight main stages in the process, which begins with the collection of used bottles and ends with new bottles being delivered to shops." }
+  ],
+  vid: [
+    ["How to describe process diagrams: Adam, cựu giám khảo", "IELTS-Blog", "https://ielts-blog.com/?p=31067", "EN", "Cách phân tích sơ đồ trước khi viết, đếm bước, chú ý gì."],
+    ["IELTS Writing Task 1: how to describe a process", "engVid", "https://www.engvid.com/ielts-writing-task-1-how-to-describe-a-process/", "EN", "Video ngắn về ngôn ngữ mô tả quy trình."],
+    ["How to describe a process diagram", "Ted IELTS", "https://ted-ielts.com/describe-a-process-diagram/", "EN", "Dùng từ vựng có sẵn trên sơ đồ thế nào cho đúng."]
+  ]
+};
+W1M.map = {
+  m: [
+    { prompt: "The maps show a shopping street in a town in 2010 and 2025.", data: { kind: "map", years: ["2010", "2025"], rows: [["Cả con phố", "Road with two lanes of traffic and parking on both sides", "Pedestrian street with trees and benches"], ["Giữa phố", "—", "Small playground"], ["Đầu phía bắc", "Post office", "Café"], ["Phía đông", "Three small clothes shops", "One large department store"], ["Đầu phía nam", "Petrol station", "Bicycle parking and a bus stop"], ["Phía tây", "Bank", "Bank (no change)"]] }, p: [
+      [["The maps illustrate how a shopping street in a town changed between 2010 and 2025.", "The maps illustrate how [nơi] changed between [năm] and [năm].", "Khung mở bài chuẩn cho hai bản đồ quá khứ: ‘how + nơi + changed’.", ["illustrate how", "changed between"]]],
+      [["Overall, the street was transformed from a busy road for cars into a pedestrian area, and its facilities became more focused on leisure and public transport.", "Overall, [nơi] was transformed from [trước] into [sau], and [cái gì] became more [tính chất].", "Overview bản đồ = thay đổi tổng thể (từ… thành…) + xu hướng chung của các thay đổi.", ["was transformed from", "into", "became more focused on"]],
+       ["Only the bank remained unchanged.", "Only [A] remained unchanged.", "Cái không đổi cũng là đặc điểm chính; một câu ngắn là đủ.", ["Only", "remained unchanged"]]],
+      [["In 2010, the street had two lanes of traffic with parking on both sides, but by 2025 it had been pedestrianised, and trees and benches had been added.", "In [năm], [nơi] had [trước], but by [năm] it had been [V3], and [A] had been added.", "Bị động hoàn thành ‘had been pedestrianised / added’ nhìn từ mốc 2025 về trước. ‘but by 2025’ chuyển từ cũ sang mới.", ["on both sides", "but by 2025", "had been pedestrianised", "had been added"]],
+       ["In addition, a small playground was built in the middle of the street.", "In addition, [công trình mới] was built in the middle of [nơi].", "‘was built’ cho công trình mới; ‘in the middle of’ là cụm vị trí.", ["In addition", "was built", "in the middle of"]]],
+      [["At the northern end, the post office was converted into a café, while on the eastern side, three small clothes shops were replaced by a single department store.", "At the [hướng] end, [A] was converted into [B], while on the [hướng] side, [C] were replaced by [D].", "Mỗi thay đổi mở đầu bằng vị trí (At the northern end…). Hai động từ thay đổi khác nhau: converted into, replaced by.", ["At the northern end", "was converted into", "on the eastern side", "were replaced by"]],
+       ["The petrol station at the southern end was demolished to make way for bicycle parking and a bus stop, which reflects the shift away from cars.", "[A] at the [hướng] end was demolished to make way for [B], which reflects [xu hướng chung].", "‘was demolished to make way for’ = bị phá để nhường chỗ cho: cụm rất đắt cho bản đồ. ‘which reflects…’ nối chi tiết với ý chung trong overview.", ["was demolished to make way for", "which reflects the shift away from"]],
+       ["The bank on the western side, however, stayed where it was.", "[A] on the [hướng] side, however, stayed where it was.", "‘stayed where it was’ = vẫn ở chỗ cũ: tự nhiên hơn ‘did not change’.", ["on the western side", "however", "stayed where it was"]]]
+    ] },
+    { prompt: "The maps show a secondary school now and the plan for its development by 2030.", data: { kind: "map", years: ["Hiện nay", "2030 (kế hoạch)"], rows: [["Phía bắc", "Main school building", "Main school building with a new second floor"], ["Phía đông", "Large sports field", "Smaller sports field and a new indoor sports hall"], ["Góc đông nam", "Trees", "Science building"], ["Phía tây", "Car park", "Car park moved underground; garden above it"], ["Cổng chính", "On the main road", "Moved to the quieter side road"]] }, p: [
+      [["The maps show a secondary school at present and the changes that are planned for it by 2030.", "The maps show [nơi] at present and the changes that are planned for it by [năm].", "Bản đồ kế hoạch → mở bài nói rõ ‘at present’ và ‘planned … by 2030’; cả bài dùng ‘will’.", ["at present", "the changes that are planned"]]],
+      [["Overall, the school will become larger and better equipped, with more space for indoor learning and sport.", "Overall, [nơi] will become larger and better [V3], with more space for [A].", "Overview dùng tương lai ‘will become’; ‘better equipped’ (được trang bị tốt hơn) là collocation hay.", ["will become", "better equipped", "with more space for"]],
+       ["The main changes will be the addition of two new buildings and the relocation of both the car park and the main entrance.", "The main changes will be the addition of [A] and the relocation of [B].", "Danh từ hóa (the addition of, the relocation of) giúp tóm nhiều thay đổi trong một câu.", ["the addition of", "the relocation of"]]],
+      [["The main school building in the north will remain, but a second floor will be added to it.", "[A] in the [hướng] will remain, but [B] will be added to it.", "Bị động tương lai ‘will be added’; ‘will remain’ cho thứ giữ nguyên.", ["in the north", "will remain", "will be added to"]],
+       ["To the east, part of the sports field will be used for a new indoor sports hall, so the field will be smaller than it is now.", "To the east, part of [A] will be used for [B], so [A] will be smaller than it is now.", "‘so’ nêu hệ quả; ‘than it is now’ so với hiện tại.", ["To the east", "part of", "will be used for", "smaller than it is now"]],
+       ["The trees in the south-east corner will be cut down to make room for a science building.", "[A] in the [hướng] corner will be cut down to make room for [B].", "‘to make room for’ = để lấy chỗ cho (giống ‘make way for’).", ["in the south-east corner", "will be cut down", "to make room for"]]],
+      [["On the western side, the car park will be moved underground, and a garden will be created above it.", "On the [hướng] side, [A] will be moved underground, and [B] will be created above it.", "Hai bị động tương lai nối bằng ‘and’; ‘above it’ là vị trí tương đối.", ["On the western side", "will be moved underground", "will be created above it"]],
+       ["Finally, the main entrance, which currently faces the main road, will be moved to the quieter side road.", "Finally, [A], which currently [hiện trạng], will be moved to [vị trí mới].", "Mệnh đề ‘which currently faces…’ tả hiện tại, vế chính tả tương lai: một câu nói được cả cũ lẫn mới.", ["which currently faces", "will be moved to"]]]
+    ] }
+  ],
+  how: [
+    ["Xem năm để chọn thì", "Hai năm trong quá khứ → quá khứ đơn, bị động quá khứ (was built). ‘Now’ + kế hoạch → tương lai (will be built). Có ‘today’ → được dùng hiện tại hoàn thành (has been built).", "Bài mẫu 1: 2010 → 2025, dùng quá khứ. Bài mẫu 2: hiện nay → 2030, dùng will."],
+    ["Overview: thay đổi tổng thể + cái không đổi", "Hỏi: nơi này trở nên thế nào (đông dân hơn, hiện đại hơn, nhiều cây hơn)? Thay đổi lớn nhất là gì? Cái gì giữ nguyên?", "Bài mẫu 1: từ đường cho ô tô thành phố đi bộ; chỉ ngân hàng giữ nguyên."],
+    ["Đi theo khu vực", "Chia bản đồ thành khu (bắc / nam, giữa / xung quanh) và đi lần lượt; mỗi câu mở đầu bằng vị trí (To the north, At the southern end…).", "Bài mẫu 1: đoạn 1 = cả con phố và giữa phố; đoạn 2 = bắc, đông, nam, tây."],
+    ["Dùng đúng động từ thay đổi", "was built / constructed (xây mới) · was demolished / knocked down (phá) · was replaced by · was converted into · was extended / expanded (mở rộng) · was relocated / moved to (dời) · remained (giữ nguyên).", "“the post office was converted into a café”"],
+    ["Soát bài", "Thì nhất quán; giới từ vị trí (in the north of, to the north of, next to, opposite); không bỏ sót thay đổi lớn.", ""]
+  ],
+  voc: [
+    ["was built / was constructed", "được xây (mới)", "", "a small playground was built in the middle of the street"],
+    ["was demolished / was knocked down", "bị phá bỏ", "", "The petrol station … was demolished"],
+    ["was replaced by", "được thay bằng", "", "three small clothes shops were replaced by a single department store"],
+    ["was converted into", "được chuyển thành", "", "the post office was converted into a café"],
+    ["was extended / was expanded", "được mở rộng", "the park was extended to twice its size", ""],
+    ["was relocated to / was moved to", "được dời tới", "", "the main entrance … will be moved to the quieter side road"],
+    ["to make way for / to make room for", "để nhường chỗ / lấy chỗ cho", "", "was demolished to make way for bicycle parking"],
+    ["remained unchanged / stayed where it was", "giữ nguyên", "", "The bank on the western side, however, stayed where it was."],
+    ["in the north of / to the north of", "ở phía bắc (bên trong) / về phía bắc (bên ngoài)", "", "The main school building in the north will remain"],
+    ["at the northern end / on the eastern side", "ở đầu phía bắc / ở phía đông", "", "At the northern end, the post office was converted…"],
+    ["next to · opposite · beside · in the middle of", "cạnh · đối diện · bên cạnh · ở giữa", "", "in the middle of the street"],
+    ["pedestrianised · residential", "dành cho người đi bộ · thành khu dân cư", "", "it had been pedestrianised"]
+  ],
+  ex: [
+    { k: "mc", q: "The factory ___ by apartment blocks.", o: ["was replaced", "replaced", "was replacing"], a: 0, why: "Bị động: was replaced by (được thay bằng)." },
+    { k: "mc", q: "The car park ___ into a pedestrian square.", o: ["was converted", "was replaced", "was demolished"], a: 0, why: "convert into = chuyển thành; replace đi với ‘by’; demolish không đi với ‘into’." },
+    { k: "mc", q: "The shops were demolished to make ___ for a shopping centre.", o: ["way", "road", "place"], a: 0, why: "Cụm cố định: to make way for." },
+    { k: "mc", q: "Bản đồ ‘Hiện nay’ và ‘2030 (kế hoạch)’. Câu nào đúng thì?", o: ["A new library will be built next to the school.", "A new library was built next to the school.", "A new library has built next to the school."], a: 0, why: "Kế hoạch tương lai → will be + V3." },
+    { k: "mc", q: "Overview nào tốt cho bản đồ làng chài 1995 và 2025 (cảng cá → bến du thuyền, nhà dân → khách sạn, ruộng → sân golf)?", o: ["Overall, the village was transformed into a tourist resort, with fishing and farming facilities replaced by hotels and leisure facilities.", "Overall, a hotel was built next to the beach.", "Overall, the maps show many things."], a: 0, why: "Câu 1 nêu thay đổi tổng thể. Câu 2 chỉ là một chi tiết; câu 3 không có thông tin." },
+    { k: "mc", q: "The park is ___ the south-west of the town. (Công viên nằm trong thị trấn.)", o: ["in", "to", "at"], a: 0, why: "in the south-west of = bên trong khu vực đó; to the south-west of = ở ngoài, về phía đó." },
+    { k: "w", q: "Viết 1 câu theo khung “At the [hướng] end, [A] was converted into [B], while … [C] was replaced by [D].” Dữ liệu: đầu phía nam: rạp chiếu phim → nhà hàng; phía tây: chợ → siêu thị.", need: [["south"], ["converted into"], ["restaurant"], ["replaced by"], ["supermarket"]], model: "At the southern end, the cinema was converted into a restaurant, while on the western side, the market was replaced by a supermarket." },
+    { k: "w", q: "Viết 1 câu có “will be demolished to make way for”. Dữ liệu kế hoạch 2030: nhà máy cũ ở phía bắc sẽ bị phá để làm công viên.", need: [["will be"], ["demolished", "knocked down", "pulled down"], ["make way for", "make room for"], ["park"], ["north"]], model: "The old factory in the north will be demolished to make way for a park." }
+  ],
+  vid: [
+    ["How to describe maps: Adam, cựu giám khảo", "IELTS-Blog", "https://ielts-blog.com/?p=30966", "EN", "Các câu hỏi cần tự đặt khi gặp hai bản đồ."],
+    ["Maps: vocabulary and sentence structures (có video)", "IELTS Liz", "https://ieltsliz.com/ielts-maps-vocabulary", "EN", "Từ vựng vị trí, thay đổi và cấu trúc câu."],
+    ["How to describe an IELTS map (có video của Eliot)", "Magoosh", "https://magoosh.com/ielts/describe-ielts-map-academic-writing-task-1/", "EN", "5 bước viết bài bản đồ, có bài mẫu."]
+  ]
+};
+W1M.mixed = {
+  m: [
+    { prompt: "The line graph shows the number of cinema tickets sold in one country between 2015 and 2025, and the pie chart shows the types of film watched in 2025.", data: { kind: "mixed", parts: [{ kind: "line", unit: "triệu vé", x: ["2015", "2017", "2019", "2021", "2023", "2025"], series: [{ name: "Tickets", values: [60, 68, 75, 30, 55, 72] }] }, { kind: "pie", unit: "% vé năm 2025", x: ["Action", "Animation", "Comedy", "Drama", "Horror"], series: [{ name: "2025", values: [38, 22, 18, 12, 10] }] }] }, p: [
+      [["The line graph illustrates cinema ticket sales in one country between 2015 and 2025, while the pie chart shows the proportion of tickets sold for five film genres in 2025.", "The line graph illustrates [A] between [năm] and [năm], while the pie chart shows [B] in [năm].", "Biểu đồ kết hợp: mở bài nêu đủ hai biểu đồ trong MỘT câu, nối bằng ‘while’.", ["illustrates", "while the pie chart shows"]]],
+      [["Overall, ticket sales rose until 2019, collapsed in 2021 and then recovered almost to their previous peak.", "Overall, [A] rose until [năm], collapsed in [năm] and then recovered almost to [its/their] previous peak.", "Overview phải có ý chính của CẢ HAI biểu đồ: câu này cho biểu đồ đường, câu sau cho biểu đồ tròn.", ["rose until", "collapsed", "recovered almost to their previous peak"]],
+       ["In 2025, action films were by far the most popular genre.", "In [năm], [X] were by far the most popular [loại].", "Ý chính của biểu đồ tròn = phần lớn nhất.", ["by far the most popular"]]],
+      [["In 2015, 60 million tickets were sold, and this figure increased steadily to a high of 75 million in 2019.", "In [năm], [x] [đối tượng] were [V3], and this figure increased steadily to a high of [y] in [năm].", "‘this figure’ tránh lặp ‘ticket sales’; ‘a high of’ = mức cao nhất (đỉnh).", ["this figure", "increased steadily to a high of"]],
+       ["Sales then plunged to 30 million in 2021, less than half the 2019 level, before climbing back to 55 million in 2023 and 72 million in 2025.", "[A] then plunged to [x] in [năm], less than half the [năm] level, before climbing back to [y] in [năm] and [z] in [năm].", "‘plunged’ (lao dốc) mạnh hơn ‘fell’; ‘before climbing back’ nối giai đoạn hồi phục trong cùng câu.", ["plunged to", "less than half the 2019 level", "before climbing back to"]]],
+      [["As for the types of film, action films accounted for 38% of tickets in 2025, followed by animation, at 22%, and comedy, at 18%.", "As for [biểu đồ 2], [A] accounted for [x]% of [tổng] in [năm], followed by [B], at [y]%, and [C], at [z]%.", "‘As for…’ (còn về…) chuyển sang biểu đồ thứ hai: đoạn 2 = biểu đồ 2, dùng ngôn ngữ pie chart (accounted for, followed by).", ["As for", "accounted for", "followed by"]],
+       ["Dramas and horror films were the least popular genres, with 12% and 10% respectively, together accounting for just over a fifth of sales.", "[D] and [E] were the least popular [loại], with [x]% and [y]% respectively, together accounting for just over a fifth of [tổng].", "‘the least popular’ kết thúc phần xếp hạng; ‘together accounting for just over a fifth’ cộng hai phần (12 + 10 = 22%) và nói bằng phân số.", ["the least popular", "respectively", "together accounting for just over a fifth"]]]
+    ] },
+    { prompt: "The table shows the number of members of four activities at a sports club in 2015 and 2025, and the pie chart shows the ages of members in 2025.", data: { kind: "mixed", parts: [{ kind: "table", head: ["Activity", "2015", "2025"], rows: [["Swimming", 320, 410], ["Tennis", 180, 150], ["Yoga", 60, 240], ["Football", 250, 260]] }, { kind: "pie", unit: "% thành viên năm 2025", x: ["Under 18", "18–35", "36–60", "Over 60"], series: [{ name: "2025", values: [25, 30, 35, 10] }] }] }, p: [
+      [["The table shows how many people were members of four activities at a sports club in 2015 and 2025, and the pie chart illustrates the age profile of the club's members in 2025.", "The table shows how many [đối tượng] [V] in [năm] and [năm], and the pie chart illustrates [B] in [năm].", "Nêu đủ hai biểu đồ; ‘the age profile’ = cơ cấu độ tuổi (cụm hay).", ["how many people were members of", "the age profile of"]]],
+      [["Overall, membership grew in three of the four activities, with yoga showing by far the largest increase, while tennis was the only activity to lose members.", "Overall, [chỉ số] grew in [số] of the [số] [nhóm], with [A] showing by far the largest increase, while [B] was the only [nhóm] to [giảm].", "Ý chính của bảng: xu hướng chung + cái tăng mạnh nhất + ngoại lệ. ‘the only activity to lose’ (to + V sau ‘the only’).", ["three of the four", "with yoga showing", "by far the largest increase", "the only activity to"]],
+       ["In 2025, people aged 36 to 60 made up the largest age group.", "In [năm], [nhóm] made up the largest [loại].", "Ý chính của biểu đồ tròn.", ["made up the largest"]]],
+      [["Swimming was the most popular activity in both years, with membership rising from 320 to 410.", "[A] was the most popular [loại] in both years, with [chỉ số] rising from [x] to [y].", "‘with + danh từ + V-ing’ gắn số vào câu xếp hạng.", ["the most popular activity in both years", "with membership rising from"]],
+       ["Yoga grew fourfold, from just 60 members to 240, overtaking tennis, which fell from 180 to 150.", "[B] grew fourfold, from just [x] to [y], overtaking [C], which fell from [a] to [b].", "‘grew fourfold’ (gấp 4); ‘overtaking’ + ‘which…’: hai thay đổi liên quan trong một câu.", ["grew fourfold", "overtaking", "which fell from"]],
+       ["Football rose only slightly, from 250 to 260.", "[D] rose only slightly, from [x] to [y].", "Câu ngắn cho thay đổi nhỏ.", ["rose only slightly"]]],
+      [["Turning to the age of members in 2025, 35% were aged between 36 and 60, and a further 30% were aged 18 to 35.", "Turning to [biểu đồ 2], [x]% were aged between [a] and [b], and a further [y]% were aged [c] to [d].", "‘Turning to…’ chuyển biểu đồ; ‘a further 30%’ = thêm 30% nữa (tránh lặp).", ["Turning to", "a further"]],
+       ["Under-18s accounted for a quarter of the total, while the over-60s formed the smallest group, at just 10%.", "[A] accounted for a quarter of the total, while [B] formed the smallest group, at just [x]%.", "25% = ‘a quarter’; ‘formed the smallest group’ đổi động từ cho khỏi lặp.", ["accounted for a quarter of", "formed the smallest group"]]]
+    ] }
+  ],
+  how: [
+    ["Đọc từng biểu đồ, tìm điểm nối", "Hai biểu đồ thường cùng chủ đề (vé xem phim: số lượng theo năm + thể loại năm cuối). Xác định biểu đồ nào là chính.", "Bài mẫu 1: biểu đồ đường (xu hướng) + biểu đồ tròn (cơ cấu năm 2025)."],
+    ["Overview có một ý cho mỗi biểu đồ", "Câu 1: ý chính biểu đồ 1; câu 2: ý chính biểu đồ 2. Không có số.", "“Overall, ticket sales rose until 2019, collapsed in 2021 and then recovered… In 2025, action films were by far the most popular genre.”"],
+    ["Mỗi đoạn thân bài = một biểu đồ", "Đoạn 1 tả biểu đồ 1; đoạn 2 mở bằng ‘As for…’ / ‘Turning to…’ tả biểu đồ 2. Dùng ngôn ngữ đúng loại: line → xu hướng; pie → tỉ trọng; table → so sánh.", "Bài mẫu 2: đoạn 1 = bảng thành viên; đoạn 2 = biểu đồ tuổi."],
+    ["Chọn ít số hơn", "Hai biểu đồ là rất nhiều số; mỗi đoạn 4–6 số là đủ. Ưu tiên số đầu, số cuối, cao nhất, thấp nhất.", ""],
+    ["Soát bài", "Mở bài và overview đều nhắc cả hai biểu đồ; 170–200 từ là vừa, đừng viết quá dài vì còn Task 2.", ""]
+  ],
+  voc: [
+    ["…, while the [chart] shows …", "…, trong khi biểu đồ … cho thấy … (mở bài)", "", "while the pie chart shows the proportion of tickets…"],
+    ["As for … / Turning to …", "Còn về … / Chuyển sang …", "mở đoạn 2", "As for the types of film, …"],
+    ["this figure", "con số này (tránh lặp)", "", "and this figure increased steadily to a high of 75 million"],
+    ["a high of / a peak of", "mức cao nhất", "", "to a high of 75 million in 2019"],
+    ["plunge / collapse", "lao dốc / sụp mạnh", "", "Sales then plunged to 30 million in 2021"],
+    ["recover / climb back to", "hồi phục / tăng trở lại", "", "before climbing back to 55 million in 2023"],
+    ["the age profile", "cơ cấu độ tuổi", "", "the age profile of the club's members"],
+    ["account for · make up · form", "chiếm · tạo thành", "", "the over-60s formed the smallest group"],
+    ["the least popular", "kém phổ biến nhất", "", "were the least popular genres"],
+    ["a further X%", "thêm X% nữa", "", "and a further 30% were aged 18 to 35"],
+    ["fourfold · threefold", "gấp 4 · gấp 3", "grew fourfold", "Yoga grew fourfold"],
+    ["by far the most / the largest", "… nhất, vượt xa", "", "action films were by far the most popular genre"]
+  ],
+  ex: [
+    { k: "mc", q: "Cách chuyển sang biểu đồ thứ hai tốt nhất:", o: ["Turning to the pie chart, …", "Second chart, …", "And the pie chart it shows …"], a: 0, why: "‘Turning to …’ / ‘As for …’ là cụm chuyển đoạn chuẩn." },
+    { k: "mc", q: "Overview của biểu đồ kết hợp cần:", o: ["Một ý chính cho mỗi biểu đồ", "Chỉ ý của biểu đồ đầu", "Các con số quan trọng nhất"], a: 0, why: "Bỏ một biểu đồ khỏi overview là mất điểm Task Achievement; overview không có số." },
+    { k: "mc", q: "Sales ___ to 30 million in 2021, less than half the 2019 level.", o: ["plunged", "plunging", "were plunged"], a: 0, why: "Động từ chính, quá khứ đơn, chủ động." },
+    { k: "mc", q: "60 → 240 là:", o: ["grew fourfold", "grew four", "grew by fourfold times"], a: 0, why: "‘grew fourfold’ = tăng gấp 4." },
+    { k: "mc", q: "Câu mở bài nào tốt nhất?", o: ["The line graph shows museum visitor numbers between 2015 and 2025, while the bar chart breaks down the 2025 visitors by age group.", "The line graph shows visitor numbers. The bar chart shows age groups. They are about a museum.", "The graphs show information about a museum."], a: 0, why: "Câu 1 nêu đủ cả hai biểu đồ trong một câu. Câu 2 rời rạc; câu 3 thiếu thông tin." },
+    { k: "mc", q: "Câu nào đúng?", o: ["A further 30% were aged 18 to 35.", "A farther 30% were aged 18 to 35.", "Further 30% were aged 18 to 35."], a: 0, why: "‘a further + số’ = thêm nữa; ‘farther’ chỉ khoảng cách." },
+    { k: "w", q: "Viết overview 2 câu. Dữ liệu: biểu đồ đường số chuyến bay 2016–2019 tăng, 2020 giảm mạnh, 2023 hồi phục; biểu đồ tròn 2023: hạng phổ thông (economy) 75%, phổ thông đặc biệt 15%, thương gia 10%.", need: [["overall"], ["rose", "increased", "grew"], ["fell", "dropped", "plunged", "collapsed", "decreased"], ["recover"], ["economy"], ["largest", "most popular", "by far", "majority"]], model: "Overall, the number of flights rose until 2019, collapsed in 2020 and then recovered. In 2023, economy class accounted for by far the largest share of passengers." },
+    { k: "w", q: "Viết 1 câu theo khung “As for [biểu đồ 2], [A] accounted for [x]% of [tổng], followed by [B], at [y]%.” Dữ liệu biểu đồ tròn 2025, cách đi học: xe buýt 45%, xe đạp 30%, ô tô 25%.", need: [["as for", "turning to"], ["accounted for", "made up"], ["45"], ["followed by"], ["30"]], model: "As for the pie chart, buses accounted for 45% of journeys to school in 2025, followed by bicycles, at 30%, and cars, at 25%." }
+  ],
+  vid: []
+};
+
+/* ---------- Bước “Học khung Task 1”: bài học đầy đủ, chia thẻ, mỗi lúc một phần ----------
+   Khung câu · Bài mẫu 1 · Bài mẫu 2 · Cách viết · Từ vựng · Bài tập (đạt 6/8 mới xong bước) · Video · Viết thử */
+const W1_ROLE = ["Mở bài", "Overview", "Thân bài 1", "Thân bài 2"];
+const W1_YT = { line: "line graph", bar: "bar chart", pie: "pie chart", table: "table", process: "process diagram", map: "map", mixed: "multiple charts" };
+function w1Model(m) {
+  if (m.ref && T1[m.ref] && T1[m.ref].sample) return Object.assign({ prompt: T1[m.ref].sample.prompt, data: T1[m.ref].sample.data }, m);
+  return m;
+}
+function w1HL(text, phrases) {
+  const lo = text.toLowerCase(), rg = [];
+  (phrases || []).forEach(ph => String(ph).split(/\s*…\s*/).forEach(part => {
+    part = part.trim(); if (part.length < 2) return; const pl = part.toLowerCase(); let from = 0, i;
+    while ((i = lo.indexOf(pl, from)) >= 0) { const e = i + pl.length; if (!rg.some(r => i < r[1] && e > r[0])) { rg.push([i, e]); break; } from = i + 1; }
+  }));
+  rg.sort((a, b) => a[0] - b[0]);
+  let out = "", p = 0; rg.forEach(([a, b]) => { out += esc(text.slice(p, a)) + `<b class="w1v">${esc(text.slice(a, b))}</b>`; p = b; });
+  return out + esc(text.slice(p));
+}
+function w1Frame(f) { return esc(f).replace(/\[([^\]]+)\]/g, '<span class="w1slot">[$1]</span>'); }
+function w1Card(pi, si, s) {
+  return `<div class="w1card"><p class="small"><b>${W1_ROLE[pi]}</b> · câu ${si + 1}${s[1] ? " · ⭐ câu khung" : ""}</p>
+    <p class="en">${w1HL(s[0], s[3])} <button class="btn link sm" type="button" data-say="${esc(s[0])}" title="Nghe">🔊</button></p>
+    ${s[1] ? `<p><b>Khung dùng lại:</b> <span class="en w1frame">${w1Frame(s[1])}</span></p>` : ""}
+    <p><b>Vì sao hay:</b> ${esc(s[2])}</p>
+    ${(s[3] || []).length ? `<p class="small"><b>Cụm nên học:</b> ${s[3].map(v => `<span class="chip en">${esc(v)}</span>`).join(" ")}</p>` : ""}</div>`;
+}
+function w1Wire(root) { $$("[data-say]", root).forEach(b => b.onclick = e => { e.stopPropagation(); speak(b.dataset.say); }); }
+function w1ModelPanel(box, type, k) {
+  const M = w1Model(W1M[type].m[k]); if (!M) { box.innerHTML = ""; return; }
+  const words = M.p.flat().map(s => s[0]).join(" ").split(/\s+/).length, stars = [];
+  M.p.forEach((p, pi) => p.forEach((s, si) => { if (s[1]) stars.push([pi, si, s]); }));
+  let chart = ""; try { chart = chartHTML(M.data); } catch (e) { chart = ""; }
+  box.innerHTML = `<div class="prompt"><p class="en"><b>Đề:</b> ${esc(M.prompt)}</p>${chart}</div>
+    <div class="row wrap w1legend">${W1_ROLE.map((r, i) => `<span class="w1tag r${i}">${r}</span>`).join("")}<label class="chip"><input type="checkbox" data-all> Hiện phân tích mọi câu</label></div>
+    <p class="small muted">Đọc cả bài một lượt. Sau đó <b>chạm vào từng câu</b> để xem: câu đó làm nhiệm vụ gì, khung dùng lại được, vì sao hay, cụm nên học. ⭐ = câu nên thuộc làm khung. Bài có ${words} từ.</p>
+    <div class="w1essay">${M.p.map((p, pi) => `<div class="w1para"><p class="w1ptag r${pi}">${W1_ROLE[pi]}</p><p class="en w1ptext">${p.map((s, si) => `<span class="w1s r${pi}${s[1] ? " star" : ""}" data-s="${pi}.${si}" tabindex="0" role="button">${esc(s[0])}</span>`).join(" ")}</p><div data-an="${pi}"></div></div>`).join("")}</div>
+    <details class="hoc-book" open><summary><b>${stars.length} câu khung trong bài này</b> (chép vào vở, thay chữ trong [ ] bằng số liệu của đề khác)</summary><ol class="w1flist">${stars.map(([pi, si, s]) => `<li><span class="small muted">${W1_ROLE[pi]}</span><br><span class="en w1frame">${w1Frame(s[1])}</span><br><span class="small en muted">Trong bài: ${esc(s[0])}</span></li>`).join("")}</ol></details>
+    <div class="row wrap"><button class="btn ghost sm" type="button" data-sayall>🔊 Nghe cả bài</button></div>`;
+  const show = (pi, si, only) => {
+    const an = $(`[data-an="${pi}"]`, box), s = M.p[pi][si];
+    if (only) { $$("[data-an]", box).forEach(x => x.innerHTML = ""); $$(".w1s.on", box).forEach(x => x.classList.remove("on")); }
+    an.insertAdjacentHTML("beforeend", w1Card(pi, si, s)); $(`[data-s="${pi}.${si}"]`, box).classList.add("on"); w1Wire(an);
+  };
+  $$(".w1s", box).forEach(sp => { const go = () => { const [pi, si] = sp.dataset.s.split(".").map(Number); if ($("[data-all]", box).checked) return; if (sp.classList.contains("on")) { $(`[data-an="${pi}"]`, box).innerHTML = ""; sp.classList.remove("on"); return; } show(pi, si, true); }; sp.onclick = go; sp.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }; });
+  $("[data-all]", box).onchange = e => { $$("[data-an]", box).forEach(x => x.innerHTML = ""); $$(".w1s.on", box).forEach(x => x.classList.remove("on")); if (e.target.checked) M.p.forEach((p, pi) => p.forEach((s, si) => show(pi, si, false))); };
+  $("[data-sayall]", box).onclick = () => speak(M.p.flat().map(s => s[0]).join(" "));
+}
+function w1FramePanel(box, type) {
+  const W = WC1T[type], order = ["Mở bài", "Overview", "Thân bài"];
+  box.innerHTML = `<p class="small muted">Khung chung cho dạng ${esc(W.name)}. Đọc to câu ví dụ (bấm 🔊 để nghe). Ở hai thẻ Bài mẫu, bạn sẽ thấy khung được dùng trong cả bài thế nào.</p>
+    ${order.map(sec => { const fs = W.frames.filter(x => x.s === sec); return fs.length ? `<div class="w1sec"><p class="w1sech">${sec}</p>${fs.map(x => `<div class="w1fr"><p class="en w1frame">${w1Frame(x.f.replace(/\s\+\s/g, " "))}</p><p class="small muted">${esc(x.vi)}</p>${(x.ex || []).map(e => `<p class="en small">→ ${esc(e)} <button class="btn link sm" type="button" data-say="${esc(e)}">🔊</button></p>`).join("")}</div>`).join("")}</div>` : ""; }).join("")}
+    ${(W.tips || []).length ? `<h5>Mẹo cho dạng này</h5><ul class="hoc-ol">${W.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+    ${(W.check || []).length ? `<h5>Tự soát sau khi viết</h5><ul class="hoc-ol">${W.check.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}`;
+  w1Wire(box);
+}
+function w1HowPanel(box, type) {
+  box.innerHTML = `<p class="small muted">Làm đúng thứ tự này mỗi khi gặp dạng ${esc(WC1T[type].name)}. Phần “Áp dụng” lấy từ hai bài mẫu.</p><ol class="w1how">${W1M[type].how.map(h => `<li><b>${esc(h[0])}</b><p>${esc(h[1])}</p>${h[2] ? `<p class="small w1apply"><b>Áp dụng:</b> <span>${esc(h[2])}</span></p>` : ""}</li>`).join("")}</ol>
+    <div class="callout small"><p><b>Thời gian 20 phút:</b> 3 phút đọc đề và chọn ý cho overview · 2 phút chia đoạn, khoanh số · 13 phút viết · 2 phút soát.</p></div>`;
+}
+function w1VocPanel(box, type) {
+  box.innerHTML = `<p class="small muted">Cụm cần có để viết dạng này. Cột cuối là câu thật trong bài mẫu: học cụm trong câu, không học từ rời.</p>
+    <div class="tblwrap"><table class="tbl w1voc"><thead><tr><th>Cụm</th><th>Nghĩa</th><th>Cách dùng</th><th>Trong bài mẫu</th></tr></thead><tbody>${W1M[type].voc.map(v => `<tr><td class="en"><b>${esc(v[0])}</b> <button class="btn link sm" type="button" data-say="${esc(v[0].split(/\s*[\/·]\s*/)[0])}">🔊</button></td><td>${esc(v[1])}</td><td class="en small">${esc(v[2] || "")}</td><td class="en small">${v[3] ? "“" + esc(v[3]) + "”" : ""}</td></tr>`).join("")}</tbody></table></div>`;
+  w1Wire(box);
+}
+function w1VidPanel(box, type, task) {
+  const V = W1M[type].vid || [], q = encodeURIComponent("IELTS writing task 1 " + W1_YT[type]);
+  box.innerHTML = `<p class="small muted">Xem 1 video trước khi làm bài tập là đủ. Video tiếng Anh: bật phụ đề (CC), dừng lại chép câu mẫu.</p>
+    <ul class="w1vid">${V.map(v => `<li><a href="${esc(v[2])}" target="_blank" rel="noopener"><b>${esc(v[0])}</b></a> <span class="chip">${esc(v[3] === "VI" ? "Tiếng Việt" : "Tiếng Anh")}</span><br><span class="small muted">${esc(v[1])} · ${esc(v[4])}</span></li>`).join("")}
+      <li><a href="https://www.youtube.com/results?search_query=${q}+h%C6%B0%E1%BB%9Bng+d%E1%BA%ABn" target="_blank" rel="noopener"><b>Tìm thêm video tiếng Việt trên YouTube</b></a><br><span class="small muted">Tìm “IELTS writing task 1 ${esc(W1_YT[type])} hướng dẫn”</span></li>
+      <li><a href="https://www.youtube.com/results?search_query=${q}+band+7" target="_blank" rel="noopener"><b>Tìm thêm video tiếng Anh trên YouTube</b></a><br><span class="small muted">Tìm “IELTS writing task 1 ${esc(W1_YT[type])} band 7”</span></li></ul>
+    <details class="sheetcard"><summary><b>Tài liệu khác trong trang</b> (bài tập thuộc khung, tài liệu 7.5)</summary><div data-tpl data-only="1"></div></details>`;
+  const d = $("details", box); d.addEventListener("toggle", () => { const t = $("[data-tpl]", box); if (d.open && !t.innerHTML) renderWrTpl(t, task, type); });
+}
+function w1ExPanel(box, type, R, dk, onPass) {
+  const X = W1M[type].ex, need = Math.ceil(X.length * 0.75);
+  R.ex = R.ex || {};
+  const checkW = (x, v) => { const t = " " + String(v || "").toLowerCase().replace(/\s+/g, " ") + " "; const miss = x.need.filter(g => !g.some(a => t.includes(a.toLowerCase()))); return { ok: !miss.length && t.trim().split(" ").length >= 6, miss }; };
+  const draw = () => {
+    box.innerHTML = `<p class="small muted">${X.length} câu. Đúng từ ${need}/${X.length} là xong bước này. Hai câu cuối là viết câu theo khung: viết cả câu tiếng Anh, có đủ số liệu.</p>
+      ${X.map((x, i) => { const r = R.ex[i] || {}; return `<div class="w1ex" data-i="${i}"><p><span class="num">${i + 1}</span> ${esc(x.q)}</p>
+        ${x.k === "mc" ? `<div class="w1opts">${x.o.map((o, j) => `<label class="w1opt"><input type="radio" name="w1x-${type}-${i}" value="${j}" ${r.v === j ? "checked" : ""}> <span class="${/^[A-Z]/.test(o) && !/[à-ỹ]/i.test(o) ? "en" : ""}">${esc(o)}</span></label>`).join("")}</div>` : `<textarea class="inp en" rows="3" data-w placeholder="Viết câu của bạn">${esc(r.v || "")}</textarea>`}
+        <div class="fb small" ${r.done ? "" : "hidden"}></div></div>`; }).join("")}
+      <div class="qbar wrap"><button class="btn primary" type="button" data-sub>Nộp bài → Chấm</button><span class="small" data-sc></span></div>`;
+    X.forEach((x, i) => { const r = R.ex[i]; if (r && r.done) fb(i); });
+    $$("textarea[data-w]", box).forEach(t => t.oninput = () => { const i = +t.closest("[data-i]").dataset.i; R.ex[i] = Object.assign(R.ex[i] || {}, { v: t.value }); save(); });
+    $("[data-sub]", box).onclick = submit;
+    score();
+  };
+  const fb = i => {
+    const x = X[i], r = R.ex[i], el = $(`[data-i="${i}"] .fb`, box); el.hidden = false; el.className = "fb small " + (r.ok ? "okt" : "badt");
+    if (x.k === "mc") el.innerHTML = `<p><b>${r.ok ? "Đúng." : "Chưa đúng."}</b> Đáp án: <span class="en">${esc(x.o[x.a])}</span></p><p>${esc(x.why)}</p>`;
+    else {
+      const c = checkW(x, r.v);
+      el.innerHTML = `<p><b>${r.ok ? "Đạt: câu có đủ ý và số liệu." : "Chưa đủ."}</b>${c.miss.length ? ` Còn thiếu: ${c.miss.map(g => `<span class="en">“${esc(g[0])}”</span>`).join(", ")}.` : ""}</p><p><b>Câu mẫu:</b> <span class="en">${esc(x.model)}</span></p>${aiReady() ? `<button class="btn ghost sm" type="button" data-ai>Nhờ AI sửa câu của bạn</button><div data-aio></div>` : ""}`;
+      const b = $("[data-ai]", el); if (b) b.onclick = async () => {
+        const o = $("[data-aio]", el); o.innerHTML = thinkingHTML("AI đang đọc câu của bạn…");
+        try { const { text } = await SAMPLE(`You are an IELTS Writing Task 1 tutor for a Vietnamese learner (band 4.5–5, aiming for 7). Exercise: ${x.q}\nModel sentence: ${x.model}\nLearner's sentence: ${r.v}\nReply in Vietnamese, at most 5 short lines: (1) câu có đúng số liệu và đủ ý không; (2) từng lỗi ngữ pháp/từ vựng: trích đúng chữ sai → cách sửa; (3) dòng cuối: câu đã sửa bằng tiếng Anh, giữ ý và cách viết của người học. No markdown headings.`, { cache: false }); o.innerHTML = `<div class="callout small">${esc(String(text || "")).replace(/\n/g, "<br>")}</div>`; }
+        catch (e) { o.innerHTML = `<p class="badt">${esc(aiError(e))}</p>`; }
+      };
+    }
+  };
+  const score = () => { const ok = X.filter((x, i) => (R.ex[i] || {}).ok).length, done = X.every((x, i) => (R.ex[i] || {}).done); const sc = $("[data-sc]", box); if (sc && done) sc.innerHTML = ok >= need ? `<b class="okt">${ok}/${X.length} · Đạt</b>` : `<b class="badt">${ok}/${X.length}</b> · cần ${need}. Sửa các câu sai rồi nộp lại.`; return { ok, done }; };
+  const submit = () => {
+    let empty = 0;
+    X.forEach((x, i) => {
+      const card = $(`[data-i="${i}"]`, box);
+      if (x.k === "mc") { const c = $("input:checked", card); if (!c) { empty++; return; } const v = +c.value; R.ex[i] = { v, ok: v === x.a, done: 1 }; }
+      else { const v = $("textarea", card).value.trim(); if (!v) { empty++; return; } const r0 = R.ex[i] || {}; const c = checkW(x, v); R.ex[i] = { v, ok: c.ok, done: 1, tries: (r0.tries || 0) + 1 }; }
+      fb(i);
+    });
+    if (empty) toast(`Còn ${empty} câu chưa làm.`);
+    save(); const s = score();
+    if (s.done && s.ok >= need) { R.pass = R.pass || []; if (!R.pass.includes(dk)) R.pass.push(dk); save(); toast("Đạt phần bài tập. Sang thẻ Video hoặc Viết thử."); if (onPass) onPass(); }
+  };
+  draw();
+}
+hocLearnW = (orig => function (el, task, type, wc, ctx) {
+  if (task !== "t1" || !W1M[type] || !WC1T[type]) return orig(el, task, type, wc, ctx);
+  const W = WC1T[type], dk = (ctx && ctx.P && ctx.P.d) || vnToday(), h = H(); h.w1l = h.w1l || {};
+  const R = h.w1l[type] = h.w1l[type] || {}; R.seen = R.seen || {};
+  const TABS = [["k", "Khung câu"], ["m0", "Bài mẫu 1"], ["m1", "Bài mẫu 2"], ["how", "Cách viết"], ["voc", "Từ vựng"], ["ex", "Bài tập"], ["vid", "Video"], ["try", "Viết thử"]];
+  el.innerHTML = `<p class="lead">${esc(W.why)}</p>
+    <div class="w1paras"><span class="w1p"><b>Mở bài</b> 1 câu</span><span class="w1arr">→</span><span class="w1p"><b>Overview</b> 1–2 câu, không số</span><span class="w1arr">→</span><span class="w1p"><b>Thân bài 1</b> 2–3 câu</span><span class="w1arr">→</span><span class="w1p"><b>Thân bài 2</b> 2–3 câu</span></div>
+    <div class="w1tabs" role="tablist">${TABS.map((t, i) => `<button type="button" role="tab" class="w1tab" data-tab="${t[0]}"><span class="num">${i + 1}</span> ${t[1]}<span class="w1ok" hidden> ✓</span></button>`).join("")}</div>
+    ${TABS.map(t => `<section class="w1panel" data-pn="${t[0]}" hidden></section>`).join("")}
+    <div class="qbar w1nav"><button class="btn ghost" type="button" data-prev>‹ Phần trước</button><button class="btn primary" type="button" data-next>Phần sau ›</button></div>`;
+  const built = {}, passed = () => (R.pass || []).includes(dk);
+  const mark = () => TABS.forEach(t => { const ok = t[0] === "ex" ? passed() : !!R.seen[t[0]]; $(`[data-tab="${t[0]}"] .w1ok`, el).hidden = !ok; });
+  const build = k => {
+    const box = $(`[data-pn="${k}"]`, el); if (built[k]) return; built[k] = 1;
+    if (k === "k") w1FramePanel(box, type);
+    else if (k === "m0" || k === "m1") w1ModelPanel(box, type, +k[1]);
+    else if (k === "how") w1HowPanel(box, type);
+    else if (k === "voc") w1VocPanel(box, type);
+    else if (k === "ex") w1ExPanel(box, type, R, dk, mark);
+    else if (k === "vid") w1VidPanel(box, type, task);
+    else if (k === "try") {
+      box.innerHTML = `<div data-wc></div>`; renderWCourse($("[data-wc]", box), { id: wc });
+      const inner = $("[data-wc]", box), fr = $(".w1frames", inner);
+      $$(":scope > h4", inner).forEach(hh => { if (/Khung câu/.test(hh.textContent)) hh.hidden = true; });
+      if (fr) { const d = document.createElement("details"); d.className = "small"; d.innerHTML = "<summary>Xem lại khung câu</summary>"; fr.before(d); d.appendChild(fr); }
+    }
+  };
+  let cur = Math.max(0, TABS.findIndex(t => t[0] === R.tab));
+  const go = i => {
+    cur = Math.max(0, Math.min(TABS.length - 1, i)); const k = TABS[cur][0]; R.tab = k; R.seen[k] = 1; save();
+    build(k); TABS.forEach(t => { $(`[data-pn="${t[0]}"]`, el).hidden = t[0] !== k; $(`[data-tab="${t[0]}"]`, el).classList.toggle("cur", t[0] === k); });
+    $("[data-prev]", el).disabled = cur === 0; $("[data-next]", el).hidden = cur === TABS.length - 1; mark();
+  };
+  $$("[data-tab]", el).forEach((b, i) => b.onclick = () => { go(i); b.scrollIntoView({ block: "nearest", inline: "nearest" }); });
+  $("[data-prev]", el).onclick = () => { go(cur - 1); el.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  $("[data-next]", el).onclick = () => { go(cur + 1); el.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  go(cur);
+})(hocLearnW);
+lessonW1 = (orig => function (wk, withTry) {
+  const L = orig(wk, withTry), t = L.t, s = L.steps.find(x => x.id === "learn");
+  if (s && W1M[t] && WC1T[t]) Object.assign(s, { min: 30, how: `Học trọn dạng ${T1TYPES[t] || t} theo 8 phần: khung câu, 2 bài mẫu phân tích từng câu, cách viết, từ vựng, bài tập, video, viết thử. Chạm từng câu trong bài mẫu để xem câu đó hay ở đâu.`, done: "Phần Bài tập đạt từ 6/8.", det: { t: "w1l", type: t }, render: (el, ctx) => hocLearnW(el, "t1", t, "t1x-" + t, ctx) });
+  return L;
+})(lessonW1);
+hocDetect = (orig => function (P, s, day) {
+  if ((s.det || {}).t === "w1l") { const R = ((H().w1l || {})[s.det.type]) || {}; return (R.pass || []).includes(P.d) ? { done: true } : { done: false, allowForce: false, msg: "Làm phần 6. Bài tập, đúng từ 6/8 là xong bước này." }; }
+  return orig(P, s, day);
+})(hocDetect);
+(function () { const css = document.createElement("style"); css.textContent = `
+.w1tabs{display:flex;gap:4px;overflow-x:auto;padding:4px 0 8px;margin:8px 0 6px;border-bottom:1px solid var(--rule);scrollbar-width:thin}
+.w1tab{flex:0 0 auto;border:1px solid var(--rule);background:var(--sheet);border-radius:999px;padding:5px 12px;font:inherit;font-size:.9em;cursor:pointer;color:inherit}
+.w1tab .num{opacity:.55;margin-right:2px}.w1tab.cur{background:var(--ink);color:var(--bg);border-color:var(--ink)}.w1tab .w1ok{color:var(--ok)}.w1tab.cur .w1ok{color:inherit}
+.w1panel{padding:6px 0}.w1legend{gap:6px;align-items:center;margin:8px 0}
+.w1tag{font-size:.8em;padding:2px 8px;border-radius:6px;border-left:4px solid}.w1tag.r0,.w1ptag.r0{border-color:var(--c1)}.w1tag.r1,.w1ptag.r1{border-color:var(--c2)}.w1tag.r2,.w1ptag.r2{border-color:var(--c3)}.w1tag.r3,.w1ptag.r3{border-color:var(--c4)}
+.w1para{margin:10px 0 4px}.w1ptag{font-size:.78em;font-weight:600;margin:0 0 2px;padding-left:6px;border-left:4px solid;text-transform:uppercase;letter-spacing:.04em;opacity:.8}
+.w1ptext{line-height:1.85;margin:0}.w1s{cursor:pointer;border-bottom:2px solid transparent;border-radius:2px;padding:1px 0}.w1s:hover,.w1s:focus{background:var(--accent-soft);outline:none}
+.w1s.r0{border-color:var(--c1)}.w1s.r1{border-color:var(--c2)}.w1s.r2{border-color:var(--c3)}.w1s.r3{border-color:var(--c4)}.w1s.star::before{content:"⭐";font-size:.7em;margin-right:2px}.w1s.on{background:var(--accent-soft)}
+.w1card{border:1px solid var(--rule);border-radius:10px;background:var(--sheet);padding:8px 12px;margin:6px 0}.w1card p{margin:4px 0}
+.w1frame{font-weight:600}.w1slot{color:var(--accent);font-weight:600}b.w1v{background:var(--accent-soft);font-weight:600;border-radius:3px;padding:0 2px}
+.w1flist li{margin:6px 0}.w1how li{margin:10px 0}.w1how p{margin:3px 0}.w1apply{border-left:3px solid var(--accent);padding-left:8px}
+.w1fr{margin:6px 0 10px}.w1fr p{margin:2px 0}.w1voc td{vertical-align:top}.w1vid li{margin:8px 0}
+.w1ex{border:1px solid var(--rule);border-radius:10px;padding:8px 12px;margin:8px 0;background:var(--sheet)}.w1ex .num{font-weight:700;opacity:.6;margin-right:4px}.w1opts{display:grid;gap:4px;margin:4px 0}.w1opt{display:flex;gap:6px;align-items:flex-start;cursor:pointer}.w1ex textarea{width:100%;margin:4px 0}.w1ex .fb p{margin:3px 0}
+.w1nav{margin-top:14px}`; document.head.appendChild(css); })();
+
 
 
 
