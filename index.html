@@ -16522,10 +16522,17 @@ function hocBookView(el, key, from, to, label) {
   };
   const show = async () => {
     const doc = await bookDoc(key); if (!doc) return pick();
-    box.innerHTML = `<div class="row wrap hoc-bknav"><button class="btn ghost sm" type="button" data-pv ${page <= from ? "disabled" : ""}>‹ Trang trước</button><span class="small">Trang <b class="num">${page}</b> (${from}–${to})</span><button class="btn ghost sm" type="button" data-nx ${page >= to ? "disabled" : ""}>Trang sau ›</button></div><div data-pg></div>`;
-    $("[data-pv]", box).onclick = () => { if (page > from) { page--; show(); } };
-    $("[data-nx]", box).onclick = () => { if (page < to) { page++; show(); } };
-    await showPdfPage($("[data-pg]", box), key, page);
+    const pages = []; for (let p = from; p <= to; p++) pages.push(p);
+    box.innerHTML = `<div class="hoc-bktext en" data-tx>${pages.map(p => `<div data-bp="${p}">${thinkingHTML("Đang đọc chữ trang " + p + "…")}</div>`).join("")}</div><details class="small"><summary>Xem ảnh trang gốc (khi chữ đọc chưa chuẩn, ví dụ bảng, bản đồ)</summary><div class="row wrap hoc-bknav">${pages.map(p => `<button class="btn ghost sm" type="button" data-ipg="${p}">Trang ${p}</button>`).join("")}</div><div data-pg></div></details>`;
+    $$("[data-ipg]", box).forEach(b => b.onclick = () => showPdfPage($("[data-pg]", box), key, +b.dataset.ipg));
+    for (const p of pages) {
+      const slot = $(`[data-bp="${p}"]`, box); if (!slot) return;
+      try {
+        const t = await hocPageText(key, p);
+        if (t && t.scan) { slot.innerHTML = `<p class="small">Trang ${p} là ảnh scan. Kết nối Gemini (Cài đặt) để trang chép chữ giúp bạn, hoặc mở “Xem ảnh trang gốc”.</p>`; continue; }
+        slot.innerHTML = t ? hocFmtBookText(t) : `<p class="small">Chưa đọc được chữ trang ${p}.</p>`;
+      } catch (e) { slot.innerHTML = `<p class="small badt">${esc(aiError(e))}</p>`; }
+    }
   };
   det.addEventListener("toggle", () => { if (det.open && !box.innerHTML) show(); });
 }
@@ -16582,6 +16589,346 @@ renderHocReview = (orig => function (main) {
 })(renderHocReview);
 VIEWS["on-tap"] = renderHocReview;
 (function () { const css = document.createElement("style"); css.textContent = `.hoc-book{margin:10px 0;border:1px solid var(--rule);border-radius:10px;padding:8px 12px}.hoc-book summary{cursor:pointer}.hoc-bknav{gap:8px;align-items:center;margin:8px 0}.hoc-book img.pdfpage{max-width:100%;border:1px solid var(--rule);border-radius:6px}.hoc-fclist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}`; document.head.appendChild(css); })();
+/* ---------- Sách hiện bằng CHỮ, không hiện ảnh ----------
+   Chữ được đọc từ file PDF của bạn ngay trên máy bạn: file có chữ thì lấy thẳng; file scan thì Gemini đọc ảnh trang
+   (một lần, lưu lại trong trình duyệt máy này). Chữ của sách không nằm trong mã trang và không bị đồng bộ lên GitHub. */
+const BOOKTXT = {
+  open() { return new Promise((res, rej) => { try { const r = indexedDB.open("ielts-booktext", 1); r.onupgradeneeded = () => r.result.createObjectStore("t"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); },
+  async get(k) { try { const db = await this.open(); return await new Promise(res => { const q = db.transaction("t").objectStore("t").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } },
+  async put(k, v) { try { const db = await this.open(); await new Promise(res => { const tx = db.transaction("t", "readwrite"); tx.objectStore("t").put(v, k); tx.oncomplete = res; tx.onerror = res; }); } catch (e) { } }
+};
+async function hocPageText(key, n) {
+  const k = key + ":" + n, c = await BOOKTXT.get(k); if (c) return c;
+  const doc = await bookDoc(key); if (!doc) return null;
+  const page = await doc.getPage(n), tc = await page.getTextContent();
+  const rows = []; tc.items.forEach(it => { if (!it.str || !it.str.trim()) return; const y = Math.round(it.transform[5] / 3), x = it.transform[4]; let r = rows.find(r => Math.abs(r.y - y) <= 1); if (!r) { r = { y, items: [] }; rows.push(r); } r.items.push({ x, s: it.str }); });
+  rows.sort((a, b) => b.y - a.y);
+  let text = rows.map(r => r.items.sort((a, b) => a.x - b.x).map(i => i.s).join(" ").replace(/\s+/g, " ").trim()).join("\n");
+  if (text.replace(/\s/g, "").length < 120) {
+    if (!GEMINI.key()) return { scan: 1 };
+    const blob = await pdfPageBlob(doc, n, 1500);
+    const r = await SAMPLE(`Transcribe this page of a book that the learner owns, for the learner's private study. Copy ALL the text exactly, in reading order. Keep headings, numbering (1., 2., a), b)), bullet points, question gaps (write them as ……), speaker names in scripts ("Rita: …"), phonetic symbols and Vietnamese text. Write a table as lines "cell | cell | cell". Do not add, summarise or translate anything. Reply with the plain text only.`, { images: [blob], cache: false, urgent: true });
+    text = String(r && r.text || r || "").trim();
+    if (!text) return null;
+  }
+  await BOOKTXT.put(k, text);
+  return text;
+}
+function hocFmtBookText(t) {
+  const lines = String(t).replace(/\r/g, "").split("\n");
+  let html = "", para = [];
+  const flush = () => { if (para.length) { html += `<p>${para.map(esc).join(" ")}</p>`; para = []; } };
+  lines.forEach(l0 => {
+    const l = l0.trim();
+    if (!l) { flush(); return; }
+    if (/^\d{1,3}\s*[>›]?$|^[<‹]\s*\d{1,3}$/.test(l)) return;
+    if (/^([A-Z0-9][A-Z0-9 &'’:,.\-–]{3,})$/.test(l) && l.length < 70) { flush(); html += `<h5>${esc(l)}</h5>`; return; }
+    if (/^(\d{1,2}[.)]|[a-h][.)]|[•●»▶►\-–]|[A-Z][a-zA-Z]{1,15}:\s)/.test(l) || l.includes(" | ") || /\.{4,}|…{2,}/.test(l)) { flush(); html += `<p class="bkl">${esc(l)}</p>`; return; }
+    if (/^audio$/i.test(l) || /^[.\-–•·,]+$/.test(l)) return;
+    if (l.length < 50 && !/[.,;:!?"”)]$/.test(l) && !/^[a-z]/.test(l)) { flush(); html += `<h5>${esc(l.replace(/\s+Audio$/i, ""))}</h5>`; return; }
+    para.push(l); if (/[.!?:"”]$/.test(l) && l.length < 60) flush();
+  });
+  flush();
+  return html;
+}
+hocBookView = function (el, key, from, to, label) {
+  const B = MYBOOKS[key]; if (!B) { el.innerHTML = ""; return; }
+  let page = from; to = to || from;
+  el.innerHTML = `<details class="hoc-book"><summary>📖 ${esc(label || "Xem trong sách của bạn")}: <b>${esc(B.name)}</b>, trang ${from}${to > from ? `–${to}` : ""}</summary><div data-bk></div></details>`;
+  const box = $("[data-bk]", el), det = $("details", el);
+  const pick = msg => {
+    box.innerHTML = `<p class="small">${msg || ""}Mở file <b class="en">${esc(B.file)}</b> trên máy bạn. Chỉ cần chọn <b>một lần trên mỗi máy</b>; file nằm lại trong trình duyệt của máy này, không bị tải lên mạng.</p><label class="btn ghost sm">Chọn file PDF<input type="file" class="vh" accept="application/pdf,.pdf"></label> <span class="small muted" data-st></span>`;
+    $("input", box).onchange = async e => {
+      const f = e.target.files[0]; if (!f) return; $("[data-st]", box).textContent = "Đang mở file…";
+      try { const d = await openPdfFile(f); if (B.n && d.numPages && Math.abs(d.numPages - B.n) > 2) { $("[data-st]", box).textContent = `File này có ${d.numPages} trang, sách cần khoảng ${B.n} trang. Kiểm tra lại đúng file chưa.`; return; } PDF_OPEN[key] = d; try { await PDFDB.put(key, f); } catch (x) { } show(); }
+      catch (x) { $("[data-st]", box).textContent = "Không mở được file PDF này."; }
+    };
+  };
+  const show = async () => {
+    const doc = await bookDoc(key); if (!doc) return pick();
+    box.innerHTML = `<div class="row wrap hoc-bknav"><button class="btn ghost sm" type="button" data-pv ${page <= from ? "disabled" : ""}>‹ Trang trước</button><span class="small">Trang <b class="num">${page}</b> (${from}–${to})</span><button class="btn ghost sm" type="button" data-nx ${page >= to ? "disabled" : ""}>Trang sau ›</button></div><div class="hoc-bktext en" data-tx>${thinkingHTML("Đang đọc chữ trên trang…")}</div><details class="small"><summary>Xem ảnh trang gốc (khi chữ đọc chưa chuẩn, ví dụ bảng, bản đồ)</summary><div data-pg></div></details>`;
+    $("[data-pv]", box).onclick = () => { if (page > from) { page--; show(); } };
+    $("[data-nx]", box).onclick = () => { if (page < to) { page++; show(); } };
+    const pd = $("details", box); pd.addEventListener("toggle", () => { const g = $("[data-pg]", box); if (pd.open && !g.innerHTML) showPdfPage(g, key, page); });
+    try {
+      const t = await hocPageText(key, page), tx = $("[data-tx]", box); if (!tx) return;
+      if (t && t.scan) tx.innerHTML = `<p class="small">Trang này là ảnh scan. Kết nối Gemini (Cài đặt) để trang đọc chữ giúp bạn, hoặc mở “Xem ảnh trang gốc”.</p>`;
+      else tx.innerHTML = t ? hocFmtBookText(t) : `<p class="small">Chưa đọc được chữ trang này. Mở “Xem ảnh trang gốc”.</p>`;
+    } catch (e) { const tx = $("[data-tx]", box); if (tx) tx.innerHTML = `<p class="small badt">${esc(aiError(e))}</p>`; }
+  };
+  det.addEventListener("toggle", () => { if (det.open && !box.innerHTML) show(); });
+};
+(function () { const css = document.createElement("style"); css.textContent = `.hoc-bktext{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;line-height:1.65;max-height:70vh;overflow:auto}.hoc-bktext h5{margin:12px 0 6px;font-size:1em}.hoc-bktext p{margin:0 0 8px}.hoc-bktext p.bkl{margin:2px 0}`; document.head.appendChild(css); })();
+
+/* ---------- Sách "Tự học IELTS Listening – Từ dễ đến khó" (Nguyễn Lừng Danh) ----------
+   36 bài: A (band 4.0–5.0) bài 1–12, B (5.0–6.0) bài 13–24, C (6.0–7.0) bài 25–36. Mỗi bài: từ vựng, câu hỏi, ghi chú giải thích;
+   audio script trang 107+, đáp án trang 183+ (số trang in; trang PDF = trang in + 4).
+   Chữ được chép từ file PDF của bạn ngay trên máy bạn (Gemini đọc trang scan), lưu trong trình duyệt máy này; mã trang không chứa chữ của sách.
+   Bảng: [tên bài, Part, trang PDF câu hỏi từ–đến, trang audio script từ–đến, trang đáp án]. */
+MYBOOKS.tdl = { name: "Tự học IELTS Listening – Từ dễ đến khó (Nguyễn Lừng Danh)", file: "Tự học IELTS Listening Nguyen Lung Danh.pdf", n: 196 };
+const TDL_EX = [["A Hiking Holiday",1,18,21,111,112,187],["A Cookery Course",1,22,25,112,114,187],["An Animal Park",2,26,29,114,115,187],["An Adventure Park",2,30,32,116,117,187],["A Conservation Group",1,33,34,118,119,188],["A Boat Trip",2,35,36,119,121,188],["A Marketing Presentation",3,37,39,121,123,188],["An Inspiring Person",3,40,42,124,127,188],["A Crime Report",1,43,44,127,129,189],["An Ancient Castle",2,45,47,129,130,189],["Angkor Wat",4,48,49,130,131,189],["Wind Power",4,50,53,131,132,189],["A Cleaning Service",1,54,55,132,134,190],["A Local Park",2,56,58,135,136,190],["A Study Skills Tutorial",3,59,60,136,139,190],["A Sociology Assignment",3,61,63,139,141,190],["The History of the Pencil",4,64,65,142,143,191],["The Irish Language",4,66,67,144,145,191],["Volunteer Activities",1,68,69,145,148,191],["A Workshop Centre",2,70,72,148,150,191],["Linguistic Studies",3,73,75,150,152,192],["Art History",3,76,77,153,156,192],["Mindfulness",4,78,79,156,157,192],["Whale Migration",4,80,83,158,159,192],["An Electricity Account",1,84,85,159,161,193],["A Zoo",2,86,87,162,162,193],["An Internship",3,88,90,163,166,193],["El Nino",4,91,92,166,167,193],["An Adventure Holiday",1,93,94,168,169,194],["An Office Park",2,95,97,170,171,194],["Climate Change",3,98,100,172,174,194],["Sumatran Orangutan",4,101,102,174,176,194],["A Part-time Job",1,103,104,176,179,195],["An Advertising Conference",2,105,106,179,180,195],["Air Conditioning",3,107,108,181,184,195],["Start-ups",4,109,110,184,186,195]];
+const TDL_TIER = n => n <= 12 ? 0 : n <= 24 ? 1 : 2, TDL_TN = ["A · band 4.0–5.0", "B · band 5.0–6.0", "C · band 6.0–7.0"];
+const tdlRange = (a, b) => { const r = []; for (let i = a; i <= b; i++) r.push(i); return r; };
+
+/* Chọn file sách (một lần trên mỗi máy) */
+function hocBookPick(box, key, onReady, extra) {
+  const B = MYBOOKS[key];
+  box.innerHTML = `<div class="callout small"><p>Mở file <b class="en">${esc(B.file)}</b> (${esc(B.name)}) trên máy bạn. Chỉ cần chọn <b>một lần trên mỗi máy</b>; file nằm lại trong trình duyệt của máy này, không bị tải lên mạng.</p><div class="row wrap"><label class="btn primary sm">Chọn file PDF<input type="file" class="vh" accept="application/pdf,.pdf"></label><span class="small muted" data-st></span></div>${extra || ""}</div>`;
+  $("input", box).onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; const st = $("[data-st]", box); st.textContent = "Đang mở file…";
+    try { const d = await openPdfFile(f); if (B.n && d.numPages && Math.abs(d.numPages - B.n) > 2) { st.textContent = `File này có ${d.numPages} trang, sách cần khoảng ${B.n} trang. Kiểm tra lại đúng file chưa.`; return; } PDF_OPEN[key] = d; try { await PDFDB.put(key, f); } catch (x) { } onReady(); }
+    catch (x) { st.textContent = "Không mở được file PDF này."; }
+  };
+}
+
+/* Chép chữ các trang scan (gom 3 trang một lượt), lưu từng trang trên máy này */
+function tdlPrompt(pages, kind) {
+  const base = `These images are pages of the learner's own copy of the book "Tự học IELTS Listening – Từ dễ đến khó" (Nguyễn Lừng Danh), transcribed for their private study. Transcribe EACH page completely and exactly, in reading order. Begin each page with a line "=== PAGE n ===" using these page numbers in order: ${pages.join(", ")}. Leave out running heads, the author's name in the corner and page numbers. Join the wrapped lines of one paragraph into one line, and put each heading, list item, form row and question on its own line. Keep headings exactly (for example "EXERCISE 3", "AN ANIMAL PARK - Part 2", "I. VOCABULARY", "II. LISTENING", "III. NOTES", "Questions 11-14"). Keep Vietnamese with all its diacritics, and IPA symbols, exactly. Do not translate, summarise, correct or add anything.`;
+  if (kind === "s") return base + ` These are AUDIO SCRIPTS. Write every speaking turn on its own line as "Name: words" (one person talking alone: just the words). Keep the small answer markers exactly where they appear, written as (1), (2), (11&12)…, and keep each "EXERCISE n" heading on its own line where that exercise starts.`;
+  if (kind === "k") return base + ` These are ANSWER KEYS. Under each "EXERCISE n" heading write ONE answer per line as "n. answer", finishing the left column before the right column. Write answers that may go in either order as one line, like "11&12. IN EITHER ORDER: B, E". Keep "/" between alternative answers and brackets around optional parts.`;
+  return base + ` Questions: keep the numbering; write each gap as its question number followed by "……" (for example "Name: 1 …… Fitzwilliam"); put each multiple-choice option on its own line ("A …", "B …"); write tables and forms one row per line with " | " between cells. If a page shows a map, plan, diagram or picture that the questions use, write one line starting with "[HÌNH]" followed by an English description listing every label, letter and number visible on it.`;
+}
+async function tdlPages(pages, kind, say) {
+  const out = {}, need = [];
+  for (const p of pages) { const c = await BOOKTXT.get("tdl:" + p); if (c) out[p] = c; else need.push(p); }
+  if (!need.length) return out;
+  const doc = await bookDoc("tdl"); if (!doc) { const e = new Error("Chưa mở file sách trên máy này."); e.code = "nofile"; throw e; }
+  if (!aiReady() || !GEMINI.key()) { const e = new Error("Cần khóa Gemini để chép chữ trang scan."); e.code = "noai"; throw e; }
+  const per = Math.max(1, Math.min(3, imgMax()));
+  for (let i = 0; i < need.length; i += per) {
+    const batch = need.slice(i, i + per);
+    say && say(`Đang chép chữ trang ${batch.join(", ")} (lần đầu mới phải chép, ${Object.keys(out).length}/${pages.length} trang đã có)…`);
+    const blobs = []; for (const p of batch) blobs.push(await pdfPageBlob(doc, p, 1500));
+    const { text } = await SAMPLE(tdlPrompt(batch, kind), { images: blobs, cache: false });
+    const parts = String(text || "").split(/^\s*=+\s*PAGE\s*(\d+)\s*=+\s*$/m);
+    if (parts.length > 2) { for (let j = 1; j < parts.length; j += 2) { const p = +parts[j]; if (batch.includes(p)) out[p] = parts[j + 1].trim(); } }
+    else if (batch.length === 1) out[batch[0]] = String(text || "").trim();
+    for (const p of batch) { if (out[p]) await BOOKTXT.put("tdl:" + p, out[p]); else out[p] = ""; }
+  }
+  return out;
+}
+function tdlSections(txt) {
+  const t = String(txt || "").replace(/\r/g, "");
+  const f = re => { const m = re.exec(t); return m ? m.index : -1; };
+  const iV = f(/^\s*I\s*\.\s*VOCABULARY.*$/im), iL = f(/^\s*II\s*\.\s*LISTENING.*$/im), iN = f(/^\s*III\s*\.\s*NOTES.*$/im);
+  const cut = (a, b) => a < 0 ? "" : t.slice(a, b < 0 ? undefined : b).replace(/^.*\n?/, "").trim();
+  return { v: cut(iV, iL >= 0 ? iL : iN), l: iL >= 0 ? cut(iL, iN) : (iN >= 0 ? t.slice(0, iN) : t).trim(), n: cut(iN, -1) };
+}
+function tdlCut(txt, n) {
+  let s = String(txt || ""); const re = new RegExp(`EXERCISE\\s*${n}(?!\\d)`, "i"), a = s.search(re);
+  if (a >= 0) s = s.slice(a).replace(re, "");
+  const b = s.search(new RegExp(`EXERCISE\\s*${n + 1}(?!\\d)|ANSWER KEYS`, "i")); if (b >= 0) s = s.slice(0, b);
+  return s.replace(/^\s*[-–:]?\s*/, "").trim();
+}
+function tdlKeyParse(txt) {
+  const K = {}, pairs = []; let t = String(txt || "").replace(/\r/g, "");
+  t = t.replace(/(\d{1,2})\s*&\s*(\d{1,2})\s*\.?\s*IN\s+EITHER\s+ORDER\s*:?\s*([A-Z])\s*[,;\s]\s*([A-Z])\b/gi, (m, a, b, x, y) => { pairs.push([+a, +b, x.toUpperCase(), y.toUpperCase()]); return "\n"; });
+  t.split("\n").forEach(l => { const s = l.trim(), re = /(\d{1,2})\s*[.)]\s*(\S[^\n]*?)(?=\s+\d{1,2}\s*[.)&]\s*\S|$)/g; let m; while ((m = re.exec(s))) K[+m[1]] = m[2].trim(); });
+  pairs.forEach(([a, b, x, y]) => { K[a] = x; K[b] = y; });
+  return { K, pairs };
+}
+const TDL_QR = p => [p * 10 - 9, p * 10];
+async function tdlLoad(n, say) {
+  const [title, part, q0, q1, s0, s1, kp] = TDL_EX[n - 1];
+  const qP = tdlRange(q0, q1), sP = tdlRange(s0, s1);
+  const qT = await tdlPages(qP, "q", say), sT = await tdlPages(sP, "s", say), kT = await tdlPages([kp], "k", say);
+  const sec = tdlSections(qP.map(p => qT[p]).join("\n\n"));
+  const script = tdlCut(sP.map(p => sT[p]).join("\n"), n);
+  const keyTxt = tdlCut(kT[kp], n);
+  let key = tdlKeyParse(keyTxt);
+  const [qa, qb] = TDL_QR(part), inR = k => +k >= qa && +k <= qb;
+  if (Object.keys(key.K).filter(inR).length < 4) {
+    const c = await BOOKTXT.get("tdlkey:" + n);
+    if (c) key = c;
+    else if (keyTxt && aiReady()) {
+      try { const j = await SAMPLE.json(`Below is the answer key of one listening exercise (questions ${qa}-${qb}) from a book the learner owns. Reply with ONLY JSON: {"K":{"${qa}":"answer",…},"pairs":[[11,12,"B","E"]]} where pairs lists answers that may go in either order. Keep "/" between alternatives and brackets around optional parts.\n\n${keyTxt}`, { cache: false }); if (j && j.K) { key = { K: j.K, pairs: Array.isArray(j.pairs) ? j.pairs : [] }; await BOOKTXT.put("tdlkey:" + n, key); } } catch (e) { }
+    }
+  }
+  let nums = Object.keys(key.K).map(Number).filter(inR).sort((a, b) => a - b);
+  if (nums.length < 3) nums = tdlRange(qa, qb);
+  const imgP = qP.filter(p => /\[HÌNH\]/.test(qT[p] || ""));
+  return { n, title, part, sec, script, key, nums, imgP, ok: !!(sec.l && script) };
+}
+/* Chấm: "/" là đáp án thay thế, (…) là phần có thể bỏ */
+function tdlVariants(k) {
+  const out = [];
+  String(k || "").split("/").forEach(x => { x = x.trim(); if (!x) return; out.push(x.replace(/\([^)]*\)/g, "").trim(), x.replace(/[()]/g, "").trim()); });
+  return out.filter(Boolean);
+}
+function tdlMatch(k, a) {
+  const na = norm(a).replace(/\s/g, ""); if (!na) return false;
+  return tdlVariants(k).some(v => norm(v).replace(/\s/g, "") === na);
+}
+function tdlGrade(D, ans) {
+  const res = {}; D.nums.forEach(q => res[q] = tdlMatch(D.key.K[q], ans[q]));
+  (D.key.pairs || []).forEach(([a, b, x, y]) => {
+    if (!D.nums.includes(+a) || !D.nums.includes(+b)) return;
+    const pool = [String(x).toUpperCase(), String(y).toUpperCase()];
+    [a, b].forEach(q => { const v = String(ans[q] || "").trim().toUpperCase(), i = pool.indexOf(v); res[q] = i >= 0; if (i >= 0) pool.splice(i, 1); });
+  });
+  return res;
+}
+const TDL_MK = /\((\d{1,2})(?:\s*&\s*(\d{1,2}))?\)/g;
+function tdlScriptLines(script) {
+  return String(script || "").replace(/\r/g, "").split("\n").map(l => l.trim()).filter(l => l && !/^EXERCISE\s*\d/i.test(l) && !/^AUDIO SCRIPTS?$/i.test(l));
+}
+function tdlPlayable(script) {
+  return tdlScriptLines(script).map(l => l.replace(TDL_MK, "").replace(/^([A-Z][A-Za-z.'’\- ]{0,24}?)\s*:\s+/, (m, nm) => nm.toUpperCase() + ": ")).join("\n");
+}
+function tdlEvidence(script, q) {
+  for (const l of tdlScriptLines(script)) {
+    const re = new RegExp(`\\((?:\\d{1,2}\\s*&\\s*)?${q}(?:\\s*&\\s*\\d{1,2})?\\)`), m = re.exec(l); if (!m) continue;
+    const sp = (l.match(/^([A-Z][A-Za-z.'’\- ]{0,24}?)\s*:\s+/) || [])[1] || "";
+    let s = l.slice(m.index + m[0].length); const end = s.search(/[.!?](\s|$)/); if (end >= 0 && end < 260) s = s.slice(0, end + 1); else s = s.slice(0, 260);
+    return { sp, s: s.replace(TDL_MK, "").trim() };
+  }
+  return null;
+}
+function tdlScriptHTML(script) {
+  return tdlScriptLines(script).map(l => { const m = l.match(/^([A-Z][A-Za-z.'’\- ]{0,24}?)\s*:\s+(.*)$/); const body = esc(m ? m[2] : l).replace(/\((\d{1,2})(?:\s*&amp;\s*(\d{1,2}))?\)/g, (x, a, b) => `<mark class="tdl-mk">${a}${b ? "&" + b : ""}</mark>`); return `<p>${m ? `<b>${esc(m[1])}:</b> ` : ""}${body}</p>`; }).join("");
+}
+function tdlVocabHTML(v) {
+  const items = []; String(v || "").split("\n").map(l => l.trim()).filter(Boolean).forEach(l => {
+    const m = l.match(/^(\d{1,2})\s*[.)]\s*(.+)$/);
+    if (m) { const word = m[2].split(/\s*[\/(]|:\s/)[0].trim(); items.push({ w: word, line: m[2], more: [] }); }
+    else if (items.length) items[items.length - 1].more.push(l); else items.push({ w: "", line: l, more: [] });
+  });
+  return `<ol class="tdl-voc">${items.map(it => `<li>${it.w ? `<button class="btn link sm" type="button" data-say="${esc(it.w)}" title="Nghe">🔊</button> ` : ""}<span class="en">${esc(it.line).replace(esc(it.w), `<b>${esc(it.w)}</b>`)}</span>${it.more.map(x => `<p class="small">${esc(x)}</p>`).join("")}</li>`).join("")}</ol>`;
+}
+function tdlQHTML(t) {
+  return reflow(String(t || "")).split("\n").map(l => l.trim()).filter(l => l && !/^[<‹]?\s*\d{1,3}\s*[>›]?$/.test(l) && !/^PART\s+[ABC]\s*:?\s*BAND/i.test(l) && !/^EXERCISE\s*\d+\s*:.*PART\s*\d\s*$/i.test(l) && !/^II\s*\.\s*LISTENING/i.test(l)).map(l => {
+    if (/^\[HÌNH\]/.test(l)) return `<div class="callout small tdl-img"><p>🗺 <span class="en">${esc(l.replace(/^\[HÌNH\]\s*/, ""))}</span></p><details data-img><summary>Xem hình này trong sách</summary><div data-imgbox></div></details></div>`;
+    if (/^Questions?\s+\d/i.test(l)) return `<h5>${esc(l)}</h5>`;
+    if (/^[A-Z0-9][A-Z0-9 &'’:,.\-–]{3,}$/.test(l) && l.length < 70) return `<h5>${esc(l)}</h5>`;
+    return `<p>${esc(l).replace(/(^|\s)(\d{1,2})\s*(…+|\.{3,})/g, '$1<b class="num">$2</b> ……')}</p>`;
+  }).join("");
+}
+
+/* Một bài trong sách: 1 Từ vựng → 2 Nghe & làm → 3 Chấm & giải thích */
+async function renderTdl(el, n, opts) {
+  opts = opts || {};
+  const [title, part] = TDL_EX[n - 1], tier = TDL_TIER(n), dk = opts.d || vnToday();
+  S.tdl = S.tdl || {}; const R = S.tdl[n] = S.tdl[n] || { ans: {}, hist: [] };
+  R.ans = R.ans || {}; R.hist = R.hist || [];
+  el.innerHTML = `<div class="tdl"><p class="eyebrow">Tự học IELTS Listening · Exercise ${n} · Part ${part} · ${esc(TDL_TN[tier])}</p><h3 class="en">${esc(title)}</h3><div data-tb></div></div>`;
+  const box = $("[data-tb]", el);
+  const doc = await bookDoc("tdl");
+  if (!doc) { hocBookPick(box, "tdl", () => renderTdl(el, n, opts), opts.skipHTML || ""); if (opts.onNoFile) opts.onNoFile(box); return; }
+  box.innerHTML = `<div data-st>${thinkingHTML("Đang chuẩn bị bài…")}</div>`;
+  let D;
+  try { D = await tdlLoad(n, m => { const st = $("[data-st]", box); if (st) st.innerHTML = thinkingHTML(m); }); }
+  catch (e) {
+    if (e.code === "noai") { box.innerHTML = noAIHTML("Chép chữ từ sách scan"); return; }
+    box.innerHTML = `<p class="badt small">${esc(e.code === "nofile" ? e.message : aiError(e))}</p><button class="btn ghost sm" type="button" data-re>Thử lại</button>`;
+    $("[data-re]", box).onclick = () => renderTdl(el, n, opts); return;
+  }
+  if (!D.ok) { box.innerHTML = `<p class="small badt">Chưa tách được câu hỏi hoặc audio script của bài này.</p><button class="btn ghost sm" type="button" data-re>Chép lại các trang của bài</button>`; $("[data-re]", box).onclick = async () => { const [, , q0, q1, s0, s1, kp] = TDL_EX[n - 1]; for (const p of [...tdlRange(q0, q1), ...tdlRange(s0, s1), kp]) await BOOKTXT.put("tdl:" + p, ""); renderTdl(el, n, opts); }; return; }
+  const STEPS = ["Từ vựng", "Nghe & làm", "Chấm & giải thích"];
+  let step = R.ans && R.sub === dk ? 2 : (R.step || 0);
+  const draw = () => {
+    R.step = step; save();
+    box.innerHTML = `<ol class="stepper">${STEPS.map((s, i) => `<li class="${i === step ? "cur" : ""} ${i < step ? "done" : ""}"><button type="button" data-go="${i}">${i + 1}. ${esc(s)}</button></li>`).join("")}</ol><div data-sb></div>`;
+    $$("[data-go]", box).forEach(b => b.onclick = () => { const g = +b.dataset.go; if (g === 2 && R.sub !== dk && !R.hist.length) { toast("Nộp bài trước đã."); return; } step = g; draw(); });
+    const sb = $("[data-sb]", box);
+    [vocab, listen, mark][step](sb);
+  };
+  const vocab = sb => {
+    sb.innerHTML = D.sec.v ? `<p class="small">Từ khó trong bài, sách đã chọn sẵn. Bấm 🔊 nghe từng từ, đọc nghĩa, rồi sang phần nghe.</p>${tdlVocabHTML(D.sec.v)}` : `<p class="small muted">Bài này không có phần từ vựng riêng.</p>`;
+    sb.insertAdjacentHTML("beforeend", `<div class="qbar"><button class="btn primary" type="button" data-nx>Sang phần nghe →</button></div>`);
+    $$("[data-say]", sb).forEach(b => b.onclick = () => speak(b.dataset.say));
+    $("[data-nx]", sb).onclick = () => { step = 1; draw(); };
+  };
+  const listen = sb => {
+    const P = parseScript(tdlPlayable(D.script));
+    sb.innerHTML = `<div class="callout small"><p>Đọc câu hỏi trong 30 giây, gạch chân từ khóa. Bấm <b>Phát</b> và nghe <b>một lần</b> như thi thật, ghi đáp án ngay khi nghe. Bài nghe là giọng máy đọc audio script của sách (${P.lines.length} lượt lời); nếu có file nghe đi kèm sách thì nghe file đó cũng được.</p></div>
+      <div class="readbar"><button class="btn primary sm" type="button" data-play>▶ Phát bài nghe</button><button class="btn ghost sm" type="button" data-stop>■ Dừng</button><span class="small muted" data-pst></span></div>
+      <div class="hoc-bktext en tdl-q">${tdlQHTML(D.sec.l)}</div>
+      <p class="lbl">Đáp án của bạn (câu ${D.nums[0]}–${D.nums[D.nums.length - 1]})</p>
+      <div class="ansgrid">${D.nums.map(q => `<label class="ansi"><span class="num">${q}</span><input class="inp" data-an="${q}" value="${esc(R.ans[q] || "")}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`).join("")}</div>
+      <div class="qbar"><button class="btn primary" type="button" data-sub>Nộp bài → Chấm</button></div>`;
+    const pl = linePlayer(P.lines, P.spk, i => { const st = $("[data-pst]", sb); if (st) st.textContent = i >= 0 ? `Đang phát ${i + 1}/${P.lines.length}` : ""; });
+    if (typeof sheetCleanup !== "undefined") sheetCleanup.push(() => pl.stop());
+    $("[data-play]", sb).onclick = () => { if (!("speechSynthesis" in window)) { toast("Trình duyệt này không đọc được giọng máy."); return; } pl.play(); };
+    $("[data-stop]", sb).onclick = () => pl.stop();
+    $$("[data-img]", sb).forEach(det => det.addEventListener("toggle", () => { const ib = $("[data-imgbox]", det); if (det.open && !ib.innerHTML) { ib.innerHTML = D.imgP.map((p, i) => `<div data-ip="${i}"></div>`).join(""); D.imgP.forEach((p, i) => showPdfPage($(`[data-ip="${i}"]`, ib), "tdl", p)); } }));
+    $$("[data-an]", sb).forEach(i => i.oninput = () => { R.ans[i.dataset.an] = i.value.trim(); save(); });
+    $("[data-sub]", sb).onclick = () => {
+      pl.stop(); D.nums.forEach(q => R.ans[q] = $(`[data-an="${q}"]`, sb).value.trim());
+      const g = tdlGrade(D, R.ans), ok = D.nums.filter(q => g[q]).length, tot = D.nums.length;
+      R.sub = dk; R.on = R.on || {}; R.on[dk] = { ok, tot }; R.hist.push({ d: dk, ok, tot });
+      if (R.logged !== dk) {
+        D.nums.filter(q => !g[q]).forEach(q => { const ev = tdlEvidence(D.script, q); addError("Listening", `Tự học Listening · Ex ${n} ${title} · câu ${q}: ${R.ans[q] || "(bỏ trống)"}`, D.key.K[q] || "", ev ? `Trong bài nghe: “${ev.s}”` : ""); });
+        R.logged = dk;
+      }
+      save(); step = 2; draw(); if (opts.onDone) opts.onDone({ ok, tot });
+    };
+  };
+  const mark = sb => {
+    const g = tdlGrade(D, R.ans), ok = D.nums.filter(q => g[q]).length, tot = D.nums.length;
+    sb.innerHTML = `<p class="tdl-score"><b class="num">${ok}/${tot}</b> câu đúng${ok / tot >= 0.8 ? ` · <span class="okt">tốt, bài sau lên khó hơn nếu giữ được mức này</span>` : ok / tot < 0.6 ? ` · <span class="badt">câu sai đã vào sổ lỗi, buổi sau làm câu mới cùng dạng</span>` : ""}</p>
+      <div class="tblwrap"><table class="tbl camtbl"><thead><tr><th>#</th><th>Bạn</th><th>Đáp án</th><th>Câu trong bài nghe</th></tr></thead><tbody>${D.nums.map(q => { const ev = g[q] ? null : tdlEvidence(D.script, q); return `<tr class="${g[q] ? "rok" : "rbad"}"><td class="num">${q}</td><td class="en">${esc(R.ans[q] || "—")}</td><td class="en"><b>${esc(D.key.K[q] || "?")}</b></td><td class="en small">${ev ? `${ev.sp ? `<b>${esc(ev.sp)}:</b> ` : ""}${esc(ev.s)}` : g[q] ? "✓" : ""}</td></tr>`; }).join("")}</tbody></table></div>
+      ${D.sec.n ? `<details class="hoc-book" open><summary><b>Giải thích của sách</b> (phần III. Notes)</summary><div class="hoc-bktext">${tdlQHTML(D.sec.n)}</div></details>` : ""}
+      <details class="hoc-book"><summary><b>Audio script</b> (số đánh dấu = chỗ có đáp án)</summary><div class="hoc-bktext en">${tdlScriptHTML(D.script)}</div></details>
+      <div class="qbar wrap"><button class="btn ghost" type="button" data-again>Nghe lại (không tính điểm)</button>${opts.onClose ? `<button class="btn primary" type="button" data-close>Xong</button>` : ""}</div>`;
+    $("[data-again]", sb).onclick = () => { step = 1; draw(); };
+    const c = $("[data-close]", sb); if (c) c.onclick = () => opts.onClose();
+  };
+  draw();
+}
+
+/* Chọn bài cho buổi học: theo Part của buổi, cấp theo band Listening hiện tại; 2 bài gần nhất cùng cấp đúng ≥80% thì lên cấp */
+function hocTdlPick(d, part) {
+  const h = H(); h.tdlPick = h.tdlPick || {}; const k = d + ":" + part;
+  if (h.tdlPick[k]) return h.tdlPick[k];
+  const now = (hocSkillNow("L") || {}).now || 5.5; let tier = now < 5 ? 0 : now < 6 ? 1 : 2;
+  const T = S.tdl || {}, used = n => T[n] && T[n].hist && T[n].hist.some(x => x.d !== d);
+  const last = Object.keys(T).map(Number).filter(n => (T[n].hist || []).length).map(n => Object.assign({ n }, T[n].hist[T[n].hist.length - 1])).filter(x => x.d < d).sort((a, b) => a.d < b.d ? 1 : -1);
+  const lt = last.filter(x => TDL_TIER(x.n) === tier).slice(0, 2);
+  if (lt.length === 2 && lt.every(x => x.ok / x.tot >= 0.8)) tier = Math.min(2, tier + 1);
+  const all = tdlRange(1, 36).filter(n => TDL_EX[n - 1][1] === part), cand = t => all.filter(n => TDL_TIER(n) === t && !used(n));
+  let pick = null;
+  for (let t = tier; t <= 2 && !pick; t++) pick = cand(t)[0];
+  for (let t = tier - 1; t >= 0 && !pick; t--) pick = cand(t)[0];
+  if (!pick) pick = all.slice().sort((a, b) => { const la = (T[a].hist.slice(-1)[0] || {}).d || "", lb = (T[b].hist.slice(-1)[0] || {}).d || ""; return la < lb ? -1 : 1; })[0];
+  h.tdlPick[k] = pick; save(); return pick;
+}
+function hocTdlRender(el, ctx, part) {
+  const n = hocTdlPick(ctx.P.d, part);
+  renderTdl(el, n, { d: ctx.P.d, skipHTML: `<p class="small muted">Đang học trên máy chưa có file sách? Bấm <b>Tiếp</b> bên dưới, chọn “để buổi sau”: bài này sẽ chờ bạn ở máy có sách.</p>` });
+}
+lessonL = (orig => function (wk, part, withTry) {
+  const L = orig(wk, part, withTry), i = L.steps.findIndex(s => s.id === "task");
+  L.steps.splice(i + 1, 0, { id: "bk", kind: "task", min: 20, title: `Bài trong sách Tự học IELTS Listening · Part ${part}`, why: "Thêm một bài nghe cùng Part, đúng cấp độ của bạn, có từ vựng và lời giải thích bằng tiếng Việt của sách.", how: "Học từ vựng của bài, nghe một lần và ghi đáp án, nộp bài, rồi đọc giải thích của sách ở câu sai.", done: "Nộp bài và xem chấm.", det: { t: "tdl", part }, sk: "L", render: (el, ctx) => hocTdlRender(el, ctx, part) });
+  return L;
+})(lessonL);
+hocDetect = (orig => function (P, s, day) {
+  if ((s.det || {}).t === "tdl") {
+    const n = hocTdlPick(P.d, s.det.part), r = (S.tdl || {})[n] || {}, x = (r.on || {})[P.d];
+    if (x) return { done: true, ok: x.ok, tot: x.tot };
+    if (!PDF_OPEN.tdl) return { done: false, allowForce: true, forceLabel: "Máy này chưa có file sách · để buổi sau", msg: "Chưa làm bài trong sách." };
+    return { done: false, allowForce: false, msg: "Làm bài và bấm Nộp bài để chấm." };
+  }
+  return orig(P, s, day);
+})(hocDetect);
+
+/* Trang Ôn tập: cả 36 bài để luyện thêm lúc rảnh */
+function hocTdlSheet(n) {
+  const body = openSheet("Tự học IELTS Listening – Từ dễ đến khó", "Sách của bạn · 36 bài, 3 cấp");
+  if (n) { renderTdl(body, n, { onClose: () => { closeSheet && closeSheet(); hocTdlSheet(); } }); return; }
+  const T = S.tdl || {};
+  body.innerHTML = [0, 1, 2].map(t => `<h4>${esc(TDL_TN[t])}</h4><div class="tdl-list">${tdlRange(t * 12 + 1, t * 12 + 12).map(n => { const h = (T[n] || {}).hist || [], l = h[h.length - 1]; return `<button class="btn ghost sm" type="button" data-n="${n}"><span class="num">${n}</span> <span class="en">${esc(TDL_EX[n - 1][0])}</span> <span class="muted">P${TDL_EX[n - 1][1]}</span>${l ? ` <b class="${l.ok / l.tot >= 0.8 ? "okt" : "badt"}">${l.ok}/${l.tot}</b>` : ""}</button>`; }).join("")}</div>`).join("");
+  $$("[data-n]", body).forEach(b => b.onclick = () => { closeSheet && closeSheet(); hocTdlSheet(+b.dataset.n); });
+}
+renderHocReview = (orig => function (main) {
+  orig(main); if ($(".hoc-tdlsec", main)) return;
+  const anchor = $(".hoc-fcsec", main) || $$("section.sheetcard", main)[0]; if (!anchor) return;
+  const done = Object.values(S.tdl || {}).filter(r => (r.hist || []).length).length;
+  anchor.insertAdjacentHTML("afterend", `<section class="sheetcard hoc-tdlsec"><h3>Tự học IELTS Listening (Nguyễn Lừng Danh)</h3><p class="small muted">36 bài từ dễ đến khó (band 4.0 → 7.0), mỗi bài có từ vựng, câu hỏi, đáp án và giải thích tiếng Việt của sách. Đã làm ${done}/36 bài.</p><button class="btn primary sm" type="button" data-tdl>Mở danh sách bài</button></section>`);
+  $("[data-tdl]", main).onclick = () => hocTdlSheet();
+})(renderHocReview);
+VIEWS["on-tap"] = renderHocReview;
+(function () { const css = document.createElement("style"); css.textContent = `.tdl h3{margin:2px 0 8px}.tdl-voc{padding-left:22px;line-height:1.6}.tdl-voc li{margin:4px 0}.tdl-voc p{margin:2px 0 2px 4px}.tdl-q h5{margin:12px 0 4px}.tdl-q p{margin:3px 0}.tdl-list{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.tdl-score{font-size:1.1em;margin:6px 0 10px}mark.tdl-mk{background:var(--accent,#c60);color:#fff;border-radius:4px;padding:0 4px;font-size:.8em;font-weight:700;margin-right:3px}.tdl-img details{margin-top:6px}`; document.head.appendChild(css); })();
+
 
 
 
