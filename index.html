@@ -547,10 +547,10 @@ ins.rwadd { text-decoration: underline; text-decoration-color: var(--accent); te
 </style>
 <div class="wrap-all">
   <header class="top">
-    <div class="brand"><h1>IELTS <span>7.0</span></h1><p>Giáo trình của Lê Phước Bằng · đầu vào 29/11: L 5.5 · R 5.0 · W 4.5 · S 4.5 → mục tiêu 7.0 · thi trên máy tính khoảng 10–17/07/2027</p></div>
+    <div class="brand"><h1>IELTS <span>7.0</span></h1><p>Giáo trình của Lê Phước Bằng · đầu vào 29/11: L 5.5 · R 5.0 · W 4.5 · S 4.5 → mục tiêu 7.0 · thi trên máy tính, tạm đặt 13/11/2027</p></div>
     <div id="hdrMeta"></div>
   </header>
-  <nav class="nav" aria-label="Mục chính"><a href="#hom-nay">Hôm nay</a><a href="#lich">Lịch 33 tuần</a><a href="#bai-tap">Bài tập</a><a href="#cam-nang">Cẩm nang</a><a href="#tien-do">Tiến độ</a></nav>
+  <nav class="nav" aria-label="Mục chính"><a href="#hom-nay">Hôm nay</a><a href="#lich">Lộ trình</a><a href="#bai-tap">Bài tập</a><a href="#cam-nang">Cẩm nang</a><a href="#tien-do">Tiến độ</a></nav>
   <main id="main"></main>
   <p class="foot">AI trên trang là Gemini, chạy bằng khóa của bạn (Cài đặt). Điểm do AI chấm là ước lượng. Số liệu trong đề Task 1 là giả định để luyện tập.</p>
 </div>
@@ -708,12 +708,12 @@ ins.rwadd { text-decoration: underline; text-decoration-color: var(--accent); te
 
 </script>
 <script>
-/* ===== Lịch 33 tuần (Tuần 0–32): Listening, Reading, Writing từ khoảng 4.5 lên 7.0; thi tháng 7/2027. Speaking học riêng với Gemini. ===== */
+/* ===== Lịch 51 tuần (Tuần 0–50): Listening, Reading, Writing từ khoảng 4.5 lên 7.0; thi tháng 11/2027. Speaking học riêng với Gemini. ===== */
 const COURSE = {
   start: "2026-11-23",          // thứ Hai, Tuần 0
-  examFrom: "2027-07-10",       // khoảng thi thật: 10–17/07/2027 (thi trên máy tính)
-  examTo: "2027-07-17",
-  regDeadline: "2027-04-30",    // đăng ký ngay sau Mốc 2 (17/04)
+  examFrom: "2027-11-13",       // tạm đặt 13/11/2027 (thi trên máy tính), chờ ngày chính xác
+  examTo: "2027-11-13",
+  regDeadline: "2027-09-15",    // đăng ký ngay sau Mốc 3 (14/08)
   tet: ["2027-02-04", "2027-02-10"],
   skills: ["L", "R", "W"],      // trang dạy và chấm 3 kỹ năng; Speaking học với Gemini, điểm nhập tay nếu có
   base: 5.0,
@@ -721,15 +721,15 @@ const COURSE = {
   target: "Listening, Reading, Writing 7.0 (tối thiểu 6.5 và không kỹ năng nào dưới 6.0, yêu cầu của HKU)",
   phases: {
     0: { name: "Chẩn đoán", goal: "Điểm xuất phát (29/11): Listening 5.5 · Reading 5.0 · Writing 4.5 · Speaking 4.5" },
-    1: { name: "Nền tảng", goal: "Ngữ pháp lõi, từ vựng, viết từ câu lên đoạn, nghe Part 1–2 và chép chính tả, đọc Passage 1; trung bình L/R/W lên 5.5, Writing và Speaking lên 5.0 (Mốc 1, 23/01)" },
-    2: { name: "Tăng tốc", goal: "Nghe đủ 4 Part, đọc 3 bài bấm giờ, 2 bài Task 2 mỗi tuần; lên 6.0 (Mốc 2, 17/04) rồi đăng ký thi" },
-    3: { name: "Bứt lên", goal: "Đề thật Cambridge cho Writing, thi thử 2 tuần một lần; 6.5 và mọi kỹ năng ≥ 6.0 (Mốc 3, 12/06)" },
+    1: { name: "Nền tảng", goal: "Ngữ pháp lõi, từ vựng, viết từ câu lên đoạn, học từng dạng câu hỏi; trung bình L/R/W lên 5.5, Writing và Speaking lên 5.0 (Mốc 1, 23/01)" },
+    2: { name: "Tăng tốc", goal: "Nghe đủ 4 Part, đọc bấm giờ, mỗi tuần một bài Task 1 và một bài Task 2; vòng 2 (từ tháng 5) viết lại đề cũ để so điểm; lên 6.0 (Mốc 2, 22/05)" },
+    3: { name: "Bứt lên", goal: "Đề Writing thật của Cambridge, thi thử 2 tuần một lần từ tháng 8; 6.5 và mọi kỹ năng ≥ 6.0 (Mốc 3, 14/08) rồi đăng ký thi" },
     4: { name: "Về đích 7.0", goal: "Thi thử, sửa lỗi cũ, giữ phong độ" }
   },
   milestones: [
     { date: "2027-01-23", name: "Mốc 1", rule: "Trung bình L/R/W ≥ 5.5, Reading ≥ 19/40, không kỹ năng nào dưới 5.0 (kể cả Speaking nếu có điểm)", need: 5.5, needR: 19, minSkill: 5, advice: "Chưa đạt: 4 tuần tới dồn Khối 1 thứ Hai và buổi viết thứ Sáu cho kỹ năng thấp nhất; giữ ngày thi, xem lại ở Mốc 2." },
-    { date: "2027-04-17", name: "Mốc 2", rule: "Trung bình L/R/W ≥ 6.0, không kỹ năng nào dưới 5.5 (kể cả Speaking) → đăng ký thi tháng 7", need: 6, minSkill: 5.5, advice: "Đạt: đăng ký IELTS Academic thi trên máy tính ngày 10–17/07, chậm nhất 30/04. Chưa đạt: vẫn đăng ký nhưng chọn cuối tháng 7, dồn sức cho kỹ năng thấp nhất." },
-    { date: "2027-06-12", name: "Mốc 3", rule: "Trung bình L/R/W ≥ 6.5 và mọi kỹ năng ≥ 6.0", need: 6.5, minSkill: 6, advice: "Chưa đạt: đổi ngày thi muộn hơn trước khi còn 15 ngày (IDP cho đổi miễn phí, một lần). Speaking cũng cần ≥ 6.0 cho HKU: nhập điểm Gemini chấm để theo dõi." }
+    { date: "2027-05-22", name: "Mốc 2", rule: "Trung bình L/R/W ≥ 6.0, không kỹ năng nào dưới 5.5 (kể cả Speaking)", need: 6, minSkill: 5.5, advice: "Đạt: giữ nhịp, tháng 6–7 dồn sức cho kỹ năng thấp nhất. Chưa đạt: 4 tuần tới thứ Bảy luyện bù kỹ năng thấp nhất, xem lại ở lần thi thử 19/06." },
+    { date: "2027-08-14", name: "Mốc 3", rule: "Trung bình L/R/W ≥ 6.5 và mọi kỹ năng ≥ 6.0 → đăng ký thi tháng 11", need: 6.5, minSkill: 6, advice: "Đạt: đăng ký IELTS Academic thi trên máy tính giữa tháng 11, chậm nhất 15/09. Chưa đạt: vẫn đăng ký nhưng chọn cuối tháng 11, dồn sức cho kỹ năng thấp nhất. Speaking cũng cần ≥ 6.0 cho HKU: nhập điểm Gemini chấm để theo dõi." }
   ]
 };
 
@@ -777,19 +777,37 @@ const WEEKS = [
   { w: 17, phase: 2, topic: "Food & Agriculture", vocab: "food", rt: ["diag", "short"], t1: "w17", t2: "w17", cam: "Cambridge IELTS 18 · Test 1", sp: 16, g: "G5", pr: "P5" },
   { w: 18, phase: 2, topic: "Sport & Leisure", vocab: "sport", rt: ["head", "mend"], t1: "w18", t2: "w18", cam: "Cambridge IELTS 18 · Test 2", sp: 17, g: "G3", pr: "P6" },
   { w: 19, phase: 2, topic: "Language & Communication", vocab: "language", rt: ["ynng", "mc"], t1: "w19", t2: "w19", cam: "Cambridge IELTS 18 · Test 3", sp: 18, g: "G10", pr: "P7" },
-  { w: 20, phase: 2, topic: "Ageing & Population", vocab: "ageing", rt: ["mix", "weak"], t1: "w20", t2: "w20", sp: 19, g: "MIX", pr: "P8", mock: { test: "Cambridge IELTS 20 · Test 2", kind: "Mốc 2" } },
-  { w: 21, phase: 3, topic: "Education & Research", vocab: "academic", rt: ["weak", "mix"], t1: "C18T4", t2: "C18T4", cam: "Cambridge IELTS 18 · Test 4", sp: 21, g: "G11", pr: "P9" },
-  { w: 22, phase: 3, topic: "Work & Automation", vocab: "work", rt: ["weak", "mix"], t1: "C15T2", t2: "C15T2", sp: 22, g: "G12", pr: "P10", mock: { test: "Cambridge IELTS 20 · Test 3", kind: "Thi thử" } },
-  { w: 23, phase: 3, topic: "Energy & Climate", vocab: "environment", rt: ["weak", "mix"], t1: "C19T1", t2: "C19T1", cam: "Cambridge IELTS 19 · Test 1", sp: 23, g: "G2", pr: "P11" },
-  { w: 24, phase: 3, topic: "Public Health", vocab: "health", rt: ["weak", "mix"], t1: "C15T3", t2: "C15T3", sp: 24, g: "G4", pr: "P12", mock: { test: "Cambridge IELTS 20 · Test 4", kind: "Thi thử" } },
-  { w: 25, phase: 3, topic: "Urban Life", vocab: "cities", rt: ["weak", "mix"], t1: "C15T4", t2: "C15T4", sp: 25, g: "G6", pr: "P1" },
-  { w: 26, phase: 3, topic: "Global Economy", vocab: "economy", rt: ["weak", "mix"], t1: "C16T1", t2: "C16T1", sp: 26, g: "G7", pr: "P2", mock: { test: "Cambridge IELTS 21 · Test 1", kind: "Thi thử" } },
-  { w: 27, phase: 3, topic: "Media & Information", vocab: "media", rt: ["weak", "mix"], t1: "C16T2", t2: "C16T2", sp: 27, g: "G8", pr: "P3" },
-  { w: 28, phase: 3, topic: "Technology & Ethics", vocab: "technology", rt: ["weak", "mix"], t1: "C16T3", t2: "C16T3", sp: 29, g: "G10", pr: "P5", mock: { test: "Cambridge IELTS 21 · Test 2", kind: "Mốc 3" } },
-  { w: 29, phase: 4, topic: "Ôn chủ đề: Education, Work, Technology", vocab: "academic", rt: ["weak", "mix"], t1: "C16T4", t2: "C16T4", sp: 20, g: "G11", pr: "P7" },
-  { w: 30, phase: 4, topic: "Ôn chủ đề: Environment, Health, Cities", vocab: "task1", rt: ["weak", "mix"], t1: "C17T1", t2: "C17T1", sp: 24, g: "G1", pr: "P8", mock: { test: "Cambridge IELTS 21 · Test 3", kind: "Thi thử" } },
-  { w: 31, phase: 4, topic: "Ôn chủ đề: Economy, Business, Government, Media", vocab: "business", rt: ["weak", "mix"], t1: "C17T2", t2: "C17T2", sp: 23, g: "G5", pr: "P9", mock: { test: "Cambridge IELTS 21 · Test 4", kind: "Thi thử cuối" } },
-  { w: 32, phase: 4, topic: "Tuần thi", vocab: "linking", rt: [], sp: 24, g: "MIX", pr: "P11", examWeek: true }
+  { w: 20, phase: 2, topic: "Ageing & Population", vocab: "ageing", rt: ["mix", "weak"], t1: "w20", t2: "w20", sp: 19, g: "MIX", pr: "P8", mock: { test: "Cambridge IELTS 20 · Test 2", kind: "Thi thử" } },
+  { w: 21, phase: 2, topic: "Education · vòng 2", vocab: "education", rt: ["tfng", "weak"], t1: "w1", t2: "extra:0", sp: 1, g: "G1", pr: "P1", note: "Vòng 2: Task 1 tuần này là đề của tuần 1. Viết lại từ đầu rồi so điểm với bài cũ để thấy mình tiến bộ bao nhiêu." },
+  { w: 22, phase: 2, topic: "Work & Careers · vòng 2", vocab: "work", rt: ["head", "weak"], t1: "w2", t2: "extra:16", sp: 2, g: "G2", pr: "P2", note: "Vòng 2: Task 1 tuần này là đề của tuần 2. Viết lại từ đầu rồi so điểm với bài cũ để thấy mình tiến bộ bao nhiêu." },
+  { w: 23, phase: 2, topic: "Technology · vòng 2", vocab: "technology", rt: ["summ", "weak"], t1: "w3", t2: "extra:17", sp: 3, g: "G3", pr: "P3", note: "Vòng 2: Task 1 tuần này là đề của tuần 3. Viết lại từ đầu rồi so điểm với bài cũ để thấy mình tiến bộ bao nhiêu." },
+  { w: 24, phase: 2, topic: "Environment · vòng 2", vocab: "environment", rt: ["mc", "weak"], t1: "w4", t2: "extra:18", sp: 4, g: "G4", pr: "P4", note: "Vòng 2: Task 1 tuần này là đề của tuần 4. Viết lại từ đầu rồi so điểm với bài cũ để thấy mình tiến bộ bao nhiêu." },
+  { w: 25, phase: 2, topic: "Health · vòng 2", vocab: "health", rt: ["ynng", "weak"], t1: "w5", t2: "extra:4", sp: 5, g: "G5", pr: "P5", note: "Vòng 2: Task 1 tuần này là đề của tuần 5. Viết lại từ đầu rồi so điểm với bài cũ để thấy mình tiến bộ bao nhiêu.", mock: { test: "Cambridge IELTS 20 · Test 3", kind: "Mốc 2" } },
+  { w: 26, phase: 2, topic: "Cities & Transport · vòng 2", vocab: "cities", rt: ["minfo", "weak"], t1: "w6", t2: "extra:11", sp: 6, g: "G6", pr: "P6", note: "Vòng 2: Task 1 tuần này là đề của tuần 6. Viết lại từ đầu rồi so điểm với bài cũ để thấy mình tiến bộ bao nhiêu." },
+  { w: 27, phase: 2, topic: "Crime & Law · vòng 2", vocab: "crime", rt: ["mfeat", "weak"], t1: "w7", t2: "extra:6", sp: 7, g: "G7", pr: "P7", note: "Vòng 2: Task 1 tuần này là đề của tuần 7. Viết lại từ đầu rồi so điểm với bài cũ để thấy mình tiến bộ bao nhiêu." },
+  { w: 28, phase: 2, topic: "Media & Advertising · vòng 2", vocab: "media", rt: ["mend", "weak"], t1: "w8", t2: "extra:7", sp: 8, g: "G8", pr: "P8", note: "Vòng 2: Task 1 tuần này là đề của tuần 8. Viết lại từ đầu rồi so điểm với bài cũ để thấy mình tiến bộ bao nhiêu." },
+  { w: 29, phase: 2, topic: "Globalisation & Economy · vòng 2", vocab: "economy", rt: ["sent", "weak"], t1: "w9", t2: "extra:14", sp: 9, g: "G9", pr: "P9", note: "Vòng 2: Task 1 tuần này là đề của tuần 9. Viết lại từ đầu rồi so điểm với bài cũ để thấy mình tiến bộ bao nhiêu.", mock: { test: "Cambridge IELTS 20 · Test 4", kind: "Thi thử" } },
+  { w: 30, phase: 2, topic: "Science & Research · vòng 2", vocab: "science", rt: ["diag", "weak"], t1: "w10", t2: "extra:12", sp: 10, g: "G10", pr: "P10", note: "Vòng 2: Task 1 tuần này là đề của tuần 10. Viết lại từ đầu rồi so điểm với bài cũ để thấy mình tiến bộ bao nhiêu." },
+  { w: 31, phase: 3, topic: "Education & Research", vocab: "academic", rt: ["weak", "mix"], t1: "C18T4", t2: "C18T4", cam: "Cambridge IELTS 18 · Test 4", sp: 21, g: "G11", pr: "P9" },
+  { w: 32, phase: 3, topic: "Work & Automation", vocab: "work", rt: ["weak", "mix"], t1: "C15T2", t2: "C15T2", sp: 22, g: "G12", pr: "P10" },
+  { w: 33, phase: 3, topic: "Energy & Climate", vocab: "environment", rt: ["weak", "mix"], t1: "C19T1", t2: "C19T1", cam: "Cambridge IELTS 19 · Test 1", sp: 23, g: "G2", pr: "P11", mock: { test: "Cambridge IELTS 18 · Test 1", kind: "Thi thử" } },
+  { w: 34, phase: 3, topic: "Public Health", vocab: "health", rt: ["weak", "mix"], t1: "C15T3", t2: "C15T3", sp: 24, g: "G4", pr: "P12" },
+  { w: 35, phase: 3, topic: "Urban Life", vocab: "cities", rt: ["weak", "mix"], t1: "C15T4", t2: "C15T4", sp: 25, g: "G6", pr: "P1" },
+  { w: 36, phase: 3, topic: "Global Economy", vocab: "economy", rt: ["weak", "mix"], t1: "C16T1", t2: "C16T1", sp: 26, g: "G7", pr: "P2" },
+  { w: 37, phase: 3, topic: "Media & Information", vocab: "media", rt: ["weak", "mix"], t1: "C16T2", t2: "C16T2", sp: 27, g: "G8", pr: "P3", mock: { test: "Cambridge IELTS 18 · Test 2", kind: "Mốc 3" } },
+  { w: 38, phase: 3, topic: "Technology & Ethics", vocab: "technology", rt: ["weak", "mix"], t1: "C16T3", t2: "C16T3", sp: 29, g: "G10", pr: "P5" },
+  { w: 39, phase: 3, topic: "Education & Work", vocab: "academic", rt: ["weak", "mix"], t1: "C16T4", t2: "C16T4", sp: 20, g: "G11", pr: "P7", mock: { test: "Cambridge IELTS 18 · Test 3", kind: "Thi thử" } },
+  { w: 40, phase: 3, topic: "Environment & Health", vocab: "task1", rt: ["weak", "mix"], t1: "C17T1", t2: "C17T1", sp: 24, g: "G1", pr: "P8" },
+  { w: 41, phase: 3, topic: "Business & Government", vocab: "business", rt: ["weak", "mix"], t1: "C17T2", t2: "C17T2", sp: 23, g: "G5", pr: "P9", mock: { test: "Cambridge IELTS 17 · Test 3", kind: "Thi thử" } },
+  { w: 42, phase: 3, topic: "Culture & Society", vocab: "tourism", rt: ["weak", "mix"], t1: "C19T2", t2: "C19T2", sp: 11, g: "G9", pr: "P4" },
+  { w: 43, phase: 4, topic: "Ôn chủ đề: Education, Work, Technology", vocab: "academic", rt: ["weak", "mix"], t1: "C17T4", t2: "C17T4", sp: 20, g: "G11", pr: "P7", mock: { test: "Cambridge IELTS 21 · Test 1", kind: "Thi thử" } },
+  { w: 44, phase: 4, topic: "Ôn chủ đề: Environment, Health, Cities", vocab: "task1", rt: ["weak", "mix"], t1: "w11", t2: "extra:1", sp: 14, g: "G1", pr: "P8" },
+  { w: 45, phase: 4, topic: "Ôn chủ đề: Economy, Business, Government", vocab: "business", rt: ["weak", "mix"], t1: "w12", t2: "extra:2", sp: 15, g: "G5", pr: "P9", mock: { test: "Cambridge IELTS 21 · Test 2", kind: "Thi thử" } },
+  { w: 46, phase: 4, topic: "Ôn chủ đề: Media, Culture, Science", vocab: "linking", rt: ["weak", "mix"], t1: "w15", t2: "extra:3", sp: 16, g: "G8", pr: "P10" },
+  { w: 47, phase: 4, topic: "Ôn tổng hợp", vocab: "academic", rt: ["weak", "mix"], t1: "w16", t2: "extra:5", sp: 17, g: "MIX", pr: "P11", mock: { test: "Cambridge IELTS 21 · Test 3", kind: "Thi thử" } },
+  { w: 48, phase: 4, topic: "Ôn tổng hợp", vocab: "academic", rt: ["weak", "mix"], t1: "w17", t2: "extra:8", sp: 18, g: "MIX", pr: "P12", mock: { test: "Cambridge IELTS 21 · Test 4", kind: "Thi thử cuối" } },
+  { w: 49, phase: 4, topic: "Giữ phong độ", vocab: "linking", rt: ["weak", "mix"], t1: "w18", t2: "extra:9", sp: 19, g: "MIX", pr: "P1" },
+  { w: 50, phase: 4, topic: "Tuần thi", vocab: "linking", rt: [], sp: 24, g: "MIX", pr: "P11", examWeek: true }
 ];
 
 const PRON = {
@@ -2216,12 +2234,12 @@ const GUIDES = {
   start: { title: "Bắt đầu: dùng trang này thế nào", html: `
 <p class="lead">Mỗi tối bạn chỉ cần mở mục <b>Hôm nay</b> và bấm <b>▶ Bắt đầu buổi học</b>. Trang mở bài tập đầu tiên; làm xong bấm <b>✓ Xong · bước tiếp</b> ở cuối màn hình, trang tự đánh dấu và mở bước sau. Bước nào làm ngoài trang (sách, giấy) thì tick ô tròn bên trái.</p>
 <h3>Lộ trình của bạn</h3>
-<p>33 tuần. Đầu vào (29/11): Listening 5.5 · Reading 5.0 · Writing 4.5 · Speaking 4.5; mục tiêu 7.0; thi thật khoảng 10–17/07/2027. Listening, Reading, Writing học và chấm trên trang; Speaking học với Gemini 4 tối mỗi tuần, trang soạn lệnh cho từng buổi (xem cẩm nang Speaking). HKU cần 6.5 và không kỹ năng nào dưới 6.0, nên 7.0 là mục tiêu, 6.5 là mức sàn.</p>
+<p>Học từ 21/12/2026 đến tuần thi 08–13/11/2027 (46 tuần học). Đầu vào (29/11): Listening 5.5 · Reading 5.0 · Writing 4.5 · Speaking 4.5; mục tiêu 7.0; thi thật tạm đặt thứ Bảy 13/11/2027 (đổi khi có ngày chính xác). Listening, Reading, Writing học và chấm trên trang; Speaking học với Gemini 4 tối mỗi tuần, trang soạn lệnh cho từng buổi (xem cẩm nang Speaking). HKU cần 6.5 và không kỹ năng nào dưới 6.0, nên 7.0 là mục tiêu, 6.5 là mức sàn.</p>
 <table class="tbl"><thead><tr><th>Giai đoạn</th><th>Tuần</th><th>Trọng tâm</th><th>Đích</th></tr></thead><tbody>
-<tr><td>Nền tảng</td><td class="num">1–10 (đến 07/02)</td><td>Ngữ pháp lõi, từ vựng, viết từ câu lên đoạn, nghe Part 1–2 và chép chính tả, đọc Passage 1, học từng dạng câu hỏi</td><td class="num">L/R/W 5.5; Writing, Speaking ≥ 5.0 (Mốc 1, 23/01)</td></tr>
-<tr><td>Tăng tốc</td><td class="num">11–20 (đến 18/04)</td><td>Nghe đủ 4 Part, đọc 3 bài bấm giờ, 2 bài Task 2 mỗi tuần</td><td class="num">6.0 (Mốc 2, 17/04), đăng ký thi</td></tr>
-<tr><td>Bứt lên</td><td class="num">21–28 (đến 13/06)</td><td>Đề Writing thật của Cambridge, dạng Reading sai nhiều nhất, thi thử 2 tuần một lần</td><td class="num">6.5, mọi kỹ năng ≥ 6.0 (Mốc 3, 12/06)</td></tr>
-<tr><td>Về đích</td><td class="num">29–32</td><td>Thi thử, sửa lỗi cũ, giữ sức</td><td class="num">7.0</td></tr></tbody></table>
+<tr><td>Nền tảng</td><td class="num">1–10 (21/12–28/02)</td><td>Ngữ pháp lõi, từ vựng, viết từ câu lên đoạn, nghe Part 1–2 và chép chính tả, đọc Passage 1, học từng dạng câu hỏi</td><td class="num">L/R/W 5.5; Writing, Speaking ≥ 5.0 (Mốc 1, 23/01)</td></tr>
+<tr><td>Tăng tốc</td><td class="num">11–30 (01/03–18/07)</td><td>Nghe đủ 4 Part, đọc bấm giờ, mỗi tuần một bài Task 1 và một bài Task 2; từ tuần 21 viết lại đề cũ để so điểm</td><td class="num">6.0 (Mốc 2, 22/05)</td></tr>
+<tr><td>Bứt lên</td><td class="num">31–42 (19/07–10/10)</td><td>Đề Writing thật của Cambridge, dạng Reading sai nhiều nhất, thi thử 2 tuần một lần từ tháng 8</td><td class="num">6.5, mọi kỹ năng ≥ 6.0 (Mốc 3, 14/08), đăng ký thi</td></tr>
+<tr><td>Về đích</td><td class="num">43–47 (11/10–13/11)</td><td>Thi thử, sửa lỗi cũ, giữ sức</td><td class="num">7.0</td></tr></tbody></table>
 <h3>Một tối có 6 khung giờ</h3>
 <table class="tbl"><thead><tr><th>Giờ</th><th>Khung</th><th>Ghi chú</th></tr></thead><tbody>
 <tr><td class="num">19:00–20:00</td><td>Khối 1 · luyện thêm</td><td>Bỏ được khi tối đó bạn bắt đầu lúc 20:00</td></tr>
@@ -2259,13 +2277,13 @@ const GUIDES = {
 <p>Mỗi Part Listening và mỗi Passage Reading đi qua 5 bước trên trang: <b>làm bài</b> (Reading có đồng hồ, Listening phát bằng giọng máy từ audioscript, nghe một lần) → <b>chấm</b> (đáp án có sẵn) → <b>giải thích</b> từng câu → <b>từ vựng</b> thêm vào Sổ từ → <b>ôn</b>. Writing của đề: đề hiện sẵn trong ô.</p>
 <p class="small muted">Nguồn: sách Cambridge IELTS 15–21 của Lê Phước Bằng (bản bạn đã mua). Nội dung nhập lưu trong tài khoản riêng của bạn; người khác mở link trang không thấy. Cambridge 20 bạn gửi không có trang đáp án: phần chấm đề đó cần gõ hoặc chụp đáp án. Mỗi lần nhờ AI đọc trang, giải thích hay chấm bài đều tính vào lượt dùng AI của bạn.</p>
 <h3>Có gì mới từ 25/11</h3>
-<ul><li><b>Chỉ còn Listening, Reading, Writing</b>, xuất phát từ 4.5, thi tháng 7/2027. Giờ Speaking cũ thành <b>Listening hằng ngày</b> (21:20–21:45); thứ Năm thành buổi chấm và viết lại bài Task 2; thứ Sáu thêm buổi viết đoạn văn (từ tuần 11 là bài Task 2 thứ hai).</li>
+<ul><li><b>Chỉ còn Listening, Reading, Writing</b>, xuất phát từ 4.5, thi tháng 11/2027. Giờ Speaking cũ thành <b>Listening hằng ngày</b> (21:20–21:45); thứ Năm thành buổi chấm và viết lại bài Task 2; thứ Sáu thêm buổi viết đoạn văn (từ tuần 11 là bài Task 2 thứ hai).</li>
 <li><b>Thi thử</b> chỉ gồm Listening, Reading, Writing; các Mốc tính trung bình 3 kỹ năng. Ô Speaking để trống hoặc nhập điểm Gemini chấm.</li>
 <li><b>Speaking với Gemini:</b> Bài tập → Speaking → Lấy lệnh luyện nói, dán vào Gemini Live.</li></ul>
 <h3>Ba quy tắc</h3>
 <ol><li>Làm bài trước, xem đáp án sau. Câu sai: đọc giải thích, rồi ghi vào sổ lỗi bằng lời của bạn.</li>
 <li>Không dồn hai buổi vào một tối. Lỡ buổi thì bù vào Chủ nhật.</li>
-<li>Buổi thi thử cuối tuần là bắt buộc (thời gian đi học ThS thì thi vào Chủ nhật). Điểm thi thử nhập vào mục Tiến độ; ba mốc ở đó cho biết bạn có kịp thi tháng 7 không.</li></ol>
+<li>Buổi thi thử cuối tuần là bắt buộc (thời gian đi học ThS thì thi vào Chủ nhật). Điểm thi thử nhập vào mục Tiến độ; ba mốc ở đó cho biết bạn có kịp thi tháng 11 không.</li></ol>
 <h3>Cần chuẩn bị</h3>
 <ul><li>File PDF Cambridge IELTS 15–21 (để nhập đề), tai nghe, một cuốn sổ giấy nếu bạn thích ghi tay.</li>
 <li>Trang này lưu tiến độ theo tài khoản AI của bạn, nên mở được trên cả máy tính và điện thoại.</li>
@@ -2397,10 +2415,10 @@ const GUIDES = {
 <h3>True / False / Not Given trong một câu</h3>
 <p><b>True:</b> bài nói cùng ý. <b>False:</b> bài nói ngược ý. <b>Not Given:</b> bài không nói gì về điểm đó. Chỉ dựa vào bài đọc, không dựa vào hiểu biết của bạn.</p>` },
   examday: { title: "Đăng ký thi và ngày thi", html: `
-<p class="lead">Ngày thi dự kiến: khoảng 10–17/07/2027, IELTS Academic thi trên máy tính. Đăng ký ngay sau Mốc 2 (thi thử 17/04), chậm nhất 30/04/2027, để còn chọn được ngày.</p>
+<p class="lead">Ngày thi dự kiến: giữa tháng 11/2027 (trang đang tạm đặt thứ Bảy 13/11), IELTS Academic thi trên máy tính. Đăng ký ngay sau Mốc 3 (thi thử 14/08), chậm nhất 15/09/2027, để còn chọn được ngày.</p>
 <ul><li><b>Điểm cần cho tiến sĩ ở Hồng Kông (cả 4 kỹ năng, kể cả Speaking bạn tự học với Gemini):</b> HKU cần 6.5 và không kỹ năng nào dưới 6.0, đạt trong một lần thi; HKUST cần 6.5 (mọi kỹ năng ≥ 5.5); CUHK và CityU cần 6.5. Chứng chỉ có hạn 2 năm. Vì vậy mục tiêu bắt buộc là 6.5 với mọi kỹ năng ≥ 6.0; 7.0 là để hồ sơ chắc hơn.</li>
 <li><b>Đừng trông vào One Skill Retake:</b> HKU không nhận kết quả thi lại một kỹ năng. Nếu một kỹ năng dưới 6.0, luyện lại 5–6 tuần rồi thi lại cả bài.</li>
-<li><b>Đổi ngày thi:</b> với IDP, báo trước ít nhất 15 ngày thì miễn phí; 4–14 ngày trước thì mất 1.100.000 đ; 3 ngày trở xuống thì không đổi được. Chỉ được đổi một lần, ngày mới cách ngày cũ không quá 3 tháng. Vì vậy Mốc 3 (12/06) đặt sớm hơn hạn đổi miễn phí gần 2 tuần.</li>
+<li><b>Đổi ngày thi:</b> với IDP, báo trước ít nhất 15 ngày thì miễn phí; 4–14 ngày trước thì mất 1.100.000 đ; 3 ngày trở xuống thì không đổi được. Chỉ được đổi một lần, ngày mới cách ngày cũ không quá 3 tháng. Mốc 3 (14/08) cách ngày thi khoảng 3 tháng, đủ thời gian đăng ký và đổi ngày nếu cần.</li>
 <li><b>Gần bạn nhất:</b> IDP tổ chức thi trên máy tính tại Phân hiệu Đại học FPT Cần Thơ, 600 Nguyễn Văn Cừ, phường An Bình.</li>
 <li><b>Lệ phí IDP niêm yết</b> (áp dụng đến 31/12/2026): IELTS 4.664.000 đ; One Skill Retake 2.940.000 đ; đổi ngày thi 1.100.000 đ. Kiểm tra lại khi đăng ký năm 2027.</li>
 <li><b>Học tiến sĩ:</b> nhiều chương trình đặt cả điểm tối thiểu cho từng kỹ năng. Xem yêu cầu cụ thể của trường bạn nhắm tới trước khi đăng ký.</li>
@@ -11449,7 +11467,7 @@ function renderToday(main) {
       <button class="btn ghost icon" data-nav="1" type="button" aria-label="Ngày sau">›</button>
     </div>
     <div class="dayctl">
-      <label class="lbl inline" for="pickdate">Chọn ngày</label><input type="date" id="pickdate" class="inp date" value="${date}" min="2026-10-28" max="2027-07-17">
+      <label class="lbl inline" for="pickdate">Chọn ngày</label><input type="date" id="pickdate" class="inp date" value="${date}" min="2026-10-28" max="${COURSE.examTo}">
       ${!isToday ? `<button class="btn ghost sm" data-today type="button">Về hôm nay</button>` : ""}
       ${dowOf(date) === 5 && date >= COURSE.start ? satCtlHTML(date) : ""}
       ${(p.kind === "study" || p.kind === "mock") && !p.noLate ? `<div class="seg" role="group" aria-label="Tối nay bắt đầu lúc"><span class="lbl inline">Tối nay bắt đầu</span><button type="button" class="${!p.late ? "on" : ""}" data-start="19">19:00</button><button type="button" class="${p.late ? "on" : ""}" data-start="20">20:00</button></div>` : ""}
@@ -11482,7 +11500,7 @@ function renderToday(main) {
 function satCtlHTML(date) {
   const to = satBusyTo(), inRange = to && date <= to, free = !!(S.satFree && S.satFree[date]);
   return `<div class="satctl">${inRange ? `<span class="lbl inline">Thứ Bảy này:</span><div class="seg" role="group" aria-label="Thứ Bảy này"><button type="button" class="${!free ? "on" : ""}" data-sat="busy">Đi học ThS</button><button type="button" class="${free ? "on" : ""}" data-sat="free">Ở nhà, học như thường</button></div>` : ""}
-    <label class="lbl inline" for="satto">Thứ Bảy đi học ThS đến hết ngày</label><input type="date" id="satto" class="inp date" value="${esc(to)}" min="2026-11-01" max="2027-07-17"></div>`;
+    <label class="lbl inline" for="satto">Thứ Bảy đi học ThS đến hết ngày</label><input type="date" id="satto" class="inp date" value="${esc(to)}" min="2026-11-01" max="${COURSE.examTo}"></div>`;
 }
 function weekStrip(date) {
   const w = weekOf(date); if (w < 0 || w > WEEKS.length - 1) return "";
@@ -11599,7 +11617,7 @@ function renderGuides(main) {
 
 function renderProgress(main) {
   const today = vnToday();
-  const end = today < COURSE.start ? null : (today > "2027-07-09" ? "2027-07-09" : today);
+  const end = today < COURSE.start ? null : (today > addDays(COURSE.examFrom, -1) ? addDays(COURSE.examFrom, -1) : today);
   let studyDays = 0, doneDays = 0;
   if (end) for (let d = COURSE.start; d <= end; d = addDays(d, 1)) { const pr = dayProgress(d); if (pr.p.kind === "study" || pr.p.kind === "mock") { studyDays++; if (pr.total && pr.done === pr.total) doneDays++; } }
   const mocks = mockDates();
@@ -11669,7 +11687,7 @@ function hocKind(d) {
   if (d > COURSE.examTo) return "after";
   if (COURSE.tet && d >= COURSE.tet[0] && d <= COURSE.tet[1]) return "tet";
   const dow = dowOf(d);
-  if (hocWeek(d) >= 29) return "examweek";
+  if (hocWeek(d) >= hocWeek(COURSE.examFrom)) return "examweek";
   if (dow <= 4) return "study";
   if (dow === 5) { if (satBusy(d)) return "busy"; if (hocMockDates().includes(d)) return "mock"; return "sat"; }
   if (hocMockDates().includes(addDays(d, -1))) return "fix";
@@ -11853,7 +11871,7 @@ function lessonW1(wk, withTry) {
   return L;
 }
 function lessonW2(wk, withTry) {
-  const tp = T2[wk.t2] || {}, t = tp.type || "opinion", wc = hocWcourseId("t2", wk);
+  const tp = T2[wk.t2] || taskInfo("t2", wk.t2) || {}, t = tp.type || "opinion", wc = hocWcourseId("t2", wk);
   const L = { key: "W2:" + t, skill: "W2", t, name: `Writing Task 2 · ${T2TYPES[t] || t}`, can: HOC_CAN.W2[t] || "Viết Task 2 đúng dạng" };
   L.steps = [
     { id: "learn", kind: "learn", min: 8, title: `Học khung Task 2: ${T2TYPES[t] || t}`, why: L.can + ".", how: `Đọc khung bài và câu mẫu cho dạng đề này.${wc ? " Học thêm bài câu mẫu bên dưới." : ""}`, done: "Bạn biết mở bài cần câu nào.", render: el => hocLearnW(el, "t2", t, wc) },
@@ -11864,7 +11882,7 @@ function lessonW2(wk, withTry) {
   return L;
 }
 function lessonWfix(wk) {
-  const g = wk.g && QUIZ[wk.g] ? wk.g : "G1", t = (T2[wk.t2] || {}).type || "opinion";
+  const g = wk.g && QUIZ[wk.g] ? wk.g : "G1", t = (T2[wk.t2] || taskInfo("t2", wk.t2) || {}).type || "opinion";
   const L = { key: "Wfix:" + g, skill: "W2", t, g, name: `Writing · sửa bài + ${QUIZ[g].title}`, can: HOC_CAN.Wfix };
   L.steps = [
     { id: "learn", kind: "learn", min: 8, title: `Ngữ pháp tuần: ${QUIZ[g].title}`, why: "Ngữ pháp này hay sai trong bài viết của người Việt.", how: "Đọc quy tắc, rồi làm bài ngữ pháp bên dưới.", done: "Làm xong bài ngữ pháp.", det: { t: "quizid", id: g }, render: el => { el.insertAdjacentHTML("beforeend", `<div class="callout small"><p><b>Quy tắc</b></p><p>${esc(QUIZ[g].rule || "")}</p></div><div data-qz></div>`); renderQuiz($("[data-qz]", el), g, QUIZ[g], "Ngữ pháp"); } },
@@ -12549,17 +12567,17 @@ function renderHocMap(main) {
   const today = vnToday(), last = hocWeek(COURSE.examTo);
   const tile = d => {
     const k = hocKind(d), x = H().days[d], P = k === "study" ? hocPlan(d) : null;
-    const lab = k === "study" ? [P.A, P.B].map(L => ({ R: "R", L: "L", W1: "W", W2: "W", S: "S" }[L.skill] || "")).join("·") : k === "sat" ? "Ôn" : k === "mock" ? "Thi thử" : k === "busy" ? "MBA" : k === "fix" ? "Chữa" : k === "tet" ? "Tết" : k === "examweek" ? "Thi" : "";
+    const lab = k === "study" ? [...new Set([P.A, P.B].map(L => ({ R: "R", L: "L", W1: "W", W2: "W", S: "S" }[L.skill] || "")))].join("·") : k === "sat" ? "Ôn" : k === "mock" ? "Thi thử" : k === "busy" ? "MBA" : k === "fix" ? "Chữa" : k === "tet" ? "Tết" : k === "examweek" ? "Thi" : "";
     const cls = x && x.done ? "ok" : x && x.cur ? "part" : d < today && (k === "study" || k === "sat" || k === "mock") ? "miss" : "";
     return `<button type="button" class="hoc-tile ${cls} ${d === today ? "today" : ""} k-${k}" data-d="${d}" ${k === "before" ? "disabled" : ""}><span class="small">${esc(DOW_SHORT[dowOf(d)])} ${esc(fmtDM(d))}</span><b>${esc(lab)}</b></button>`;
   };
   let rows = "";
   for (let w = 1; w <= last; w++) {
     const mon = addDays(HOC.w0, (w - 1) * 7), wk = W(Math.max(1, Math.min(WEEKS.length - 2, w)));
-    rows += `<div class="hoc-week ${today >= mon && today <= addDays(mon, 6) ? "now" : ""}"><div class="hoc-wl"><b>Tuần ${w}</b><span class="small muted">${esc(w >= 29 ? "Tuần thi" : wk.topic || "")}</span></div><div class="hoc-tiles">${[0, 1, 2, 3, 4, 5, 6].map(i => tile(addDays(mon, i))).join("")}</div></div>`;
+    rows += `<div class="hoc-week ${today >= mon && today <= addDays(mon, 6) ? "now" : ""}"><div class="hoc-wl"><b>Tuần ${w}</b><span class="small muted">${esc(w >= hocWeek(COURSE.examFrom) ? "Tuần thi" : wk.topic || "")}</span></div><div class="hoc-tiles">${[0, 1, 2, 3, 4, 5, 6].map(i => tile(addDays(mon, i))).join("")}</div></div>`;
   }
   main.innerHTML = `<section class="sheetcard"><h2>Lộ trình đến kỳ thi</h2><p class="small">Mỗi ô là một buổi. R: Reading · L: Listening · W: Writing · S: Speaking. Xanh: đã xong · vàng: đang dở · đỏ nhạt: đã qua mà chưa học. Bấm vào ô để xem hoặc học buổi đó.</p>
-    <p class="small muted">Thứ Hai–Sáu: 2 tiếng · Thứ Bảy: ôn tuần, nghe thêm, thu âm Part 2 (có tuần là thi thử) · Chủ nhật: nghỉ. Ngày thi khoảng 10–17/07/2027.</p></section><div class="hoc-map">${rows}</div>`;
+    <p class="small muted">Từ 30/12 mỗi tối một kỹ năng, khoảng 2 tiếng: thứ Hai Writing Task 1 · thứ Ba Listening · thứ Tư Reading · thứ Năm Speaking · thứ Sáu Writing Task 2 · thứ Bảy Speaking + ôn tuần (có tuần là thi thử) · Chủ nhật nghỉ. Ngày thi tạm đặt 13/11/2027.</p></section><div class="hoc-map">${rows}</div>`;
   $$("[data-d]", main).forEach(b => b.onclick = () => { UI.date = b.dataset.d === today ? null : b.dataset.d; location.hash = "#hom-nay"; });
   const now = $(".hoc-week.now", main); if (now) setTimeout(() => now.scrollIntoView({ block: "center" }), 50);
 }
@@ -13100,7 +13118,7 @@ hocCheck = function (el, ctx) {
 };
 
 /* ---------- Mục tiêu từng tuần và kỹ năng đang chậm ---------- */
-function hocTarget(k, d) { const b = (COURSE.baseline || {})[k] || 5; const w = Math.max(1, hocWeek(d || vnToday())); return Math.round((b + (7 - b) * Math.min(1, (w - 1) / 26)) * 10) / 10; }
+function hocTarget(k, d) { const b = (COURSE.baseline || {})[k] || 5; const w = Math.max(1, hocWeek(d || vnToday())); return Math.round((b + (7 - b) * Math.min(1, (w - 1) / Math.max(10, hocWeek(COURSE.examFrom) - 3))) * 10) / 10; }
 function hocBehind(d) {
   let best = null;
   for (const k of ["L", "R", "W", "S"]) { const gap = hocTarget(k, d) - hocSkillNow(k).now + (7 - hocSkillNow(k).now) * 0.01; if (!best || gap > best.gap) best = { k, gap }; }
@@ -13111,7 +13129,7 @@ hocBars = function (sk, d) {
   d = d || vnToday();
   const lo = 4, hi = 7.5, pct = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
   return `<div class="hoc-bars">${sk.map(([k, s]) => { const t = hocTarget(k, d), st = s.now >= t - 0.25 ? "ok" : "slow"; return `<div class="hoc-bar"><span class="hoc-bn">${HOC_SK[k]}</span><div class="hoc-track"><i class="hoc-base" style="left:${pct(s.base)}%" title="Đầu vào ${fmtBand(s.base)}"></i><i class="hoc-fill ${st}" style="width:${pct(s.now)}%"></i><i class="hoc-tgt" style="left:${pct(t)}%" title="Mục tiêu tuần này ${t.toFixed(1)}"></i><i class="hoc-goal" style="left:${pct(7)}%" title="Mục tiêu 7.0"></i></div><b class="num">${fmtBand(s.now)}</b><span class="small ${st === "ok" ? "okt" : "warnt"}">${st === "ok" ? "đúng hướng" : `cần ${t.toFixed(1)}`}</span></div>`; }).join("")}</div>
-  <p class="small muted">Vạch xám: đầu vào 29/11 · vạch xanh: mục tiêu tuần ${hocWeek(d)} (tăng dần đều tới 7.0 cuối tháng 6) · vạch đỏ: 7.0. Điểm hiện tại = trung bình 3 bài chấm gần nhất, kể cả thi thử (chưa đủ 3 bài thì tính cả điểm đầu vào).</p>`;
+  <p class="small muted">Vạch xám: đầu vào 29/11 · vạch xanh: mục tiêu tuần ${hocWeek(d)} (tăng dần đều tới 7.0 đầu tháng 11) · vạch đỏ: 7.0. Điểm hiện tại = trung bình 3 bài chấm gần nhất, kể cả thi thử (chưa đủ 3 bài thì tính cả điểm đầu vào).</p>`;
 };
 
 /* ---------- Thứ Bảy: luyện bù kỹ năng đang chậm nhất + luyện nhanh dạng yếu nhất ---------- */
@@ -13243,7 +13261,7 @@ GUIDES.start.html = GUIDES.start.html
   .replace(/<li><b>Bài B<\/b>[\s\S]*?<\/li>/, `<li><b>Bài B</b> (40′): Học → <b>Luyện nhanh 6 câu</b> → Làm bài thật (Speaking thì thu âm, AI nghe giọng thật) → Ghi lại lỗi.</li>`)
   .replace(/<li><b>Kiểm tra<\/b>[\s\S]*?<\/li>/, `<li><b>Kiểm tra</b> (8′): 8 câu. Mỗi bài phải đúng hết phần của mình mới tính là <b>đã học được</b>. Sai thì <b>làm lại ngay</b> bằng câu mới; vẫn sai thì bài quay lại thứ Bảy.</li>`)
   .replace(/<li><b>Tổng kết<\/b>[\s\S]*?<\/li>/, `<li><b>Tổng kết</b>: số câu đã làm, % đúng, điểm từng kỹ năng so với mục tiêu tuần, và phần <b>Làm thêm</b> nếu còn sức.</li>`)
-  .replace(/<h3>Thấy mình tiến bộ ở đâu<\/h3><ul>/, `<h3>Thấy mình tiến bộ ở đâu</h3><ul><li><b>Mục tiêu từng tuần</b>: điểm từng kỹ năng phải tăng dần đều từ đầu vào lên 7.0 vào cuối tháng 6. Kỹ năng nào chậm so với mục tiêu tuần, thứ Bảy luyện bù kỹ năng đó.</li><li><b>Độ chính xác theo dạng</b> (Tiến độ): dạng nào dưới 80% thì thứ Bảy có 10 câu luyện thêm.</li>`);
+  .replace(/<h3>Thấy mình tiến bộ ở đâu<\/h3><ul>/, `<h3>Thấy mình tiến bộ ở đâu</h3><ul><li><b>Mục tiêu từng tuần</b>: điểm từng kỹ năng phải tăng dần đều từ đầu vào lên 7.0 vào đầu tháng 11. Kỹ năng nào chậm so với mục tiêu tuần, thứ Bảy luyện bù kỹ năng đó.</li><li><b>Độ chính xác theo dạng</b> (Tiến độ): dạng nào dưới 80% thì thứ Bảy có 10 câu luyện thêm.</li>`);
 
 (function () {
   const css = document.createElement("style");
@@ -18609,6 +18627,283 @@ tdlVocabHTML = (orig => function (v) {
 
 
 
+
+
+/* ---------- Từ 30/12/2026: mỗi tối một kỹ năng ----------
+   Thứ Hai Writing Task 1 · thứ Ba Listening · thứ Tư Reading · thứ Năm Speaking · thứ Sáu Writing Task 2 · thứ Bảy Speaking Part 2–3 + ôn tuần.
+   Bài A và Bài B cùng một kỹ năng. Buổi trước 30/12 giữ nguyên như cũ (tiến độ đã lưu không đổi).
+   Bài về nhà (làm ở công ty): chỉ đọc và viết. Listening thì đọc lời bài thay cho nghe, Speaking thì viết câu trả lời rồi tối về đọc to. */
+const HOC_1SK = "2026-12-30";
+function hoc1sk(d) { return !!d && d >= HOC_1SK; }
+function hocPick(L, ids, extra) { return Object.assign({}, L, extra || {}, { steps: L.steps.filter(s => ids.includes(s.id)) }); }
+function hocDayName(d) { return { 0: "Writing Task 1", 1: "Listening", 2: "Reading", 3: "Speaking", 4: "Writing Task 2", 5: "Speaking + ôn tuần" }[dowOf(d)] || ""; }
+
+hocLessons = (orig => function (d, wk) {
+  if (!hoc1sk(d)) return orig(d, wk);
+  const dow = dowOf(d), hw = hocWeek(d);
+  if (dow === 0) {
+    const L = lessonW1(wk, true), tn = T1TYPES[L.t] || L.t;
+    const A = hocTune(hocPick(L, ["learn"], { name: `Writing Task 1 · học dạng ${tn}` }), 6, { learn: 35, quick: 6 });
+    const B = hocTune(hocPick(L, ["task", "fix"], { name: "Writing Task 1 · viết bài" }), 0, { task: 30, fix: 3 });
+    return [A, B];
+  }
+  if (dow === 1) {
+    const [p1, p2] = hw % 2 ? [1, 3] : [2, 4];
+    const A = hocTune(lessonL(wk, p1, true), 6, { learn: 8, quick: 6, try: 5, task: 20, fix: 3 });
+    A.steps = A.steps.filter(s => s.id !== "bk");
+    const B = hocTune(lessonL(wk, p2, false), 0, { learn: 5, task: 15, bk: 15, fix: 3 });
+    return [A, B];
+  }
+  if (dow === 2) return [hocTune(lessonR(wk, 0, true), 6, { learn: 8, quick: 6, try: 6, task: 22, fix: 3 }), hocTune(lessonR(wk, 1, false), 0, { learn: 6, task: 22, fix: 3 })];
+  if (dow === 3) return [hocTune(lessonS(wk, 1, 40), 6, { learn: 5, quick: 5, task: 18, fc: 8, fix: 3 }), hocTune(lessonS(wk, 2, 40), 0, { learn: 5, task: 18, fc: 8, fix: 3 })];
+  const L = lessonW2(wk, true), tn = String(T2TYPES[L.t] || L.t).split(" (")[0];
+  const A = hocTune(hocPick(L, ["learn", "try"], { name: `Writing Task 2 · học dạng ${tn}` }), 6, { learn: 12, quick: 6, try: 8 });
+  const B = hocTune(hocPick(L, ["task", "fix"], { name: "Writing Task 2 · viết bài" }), 0, { task: 45, fix: 3 });
+  return [A, B];
+})(hocLessons);
+
+/* Buổi học bù (thứ Bảy 02/01): phần chưa xong của các buổi trước khi đổi lịch */
+const HOC_BU = { "2027-01-02": ["2026-12-25", "2026-12-28", "2026-12-29"] };
+function hocBuLeft(x) {
+  const day = (H().days || {})[x] || {}, st = day.st || {};
+  if (day.done) return [];
+  return hocPlan(x).steps.filter(s => !st[s.id] && (s.g || s.kind === "check"));
+}
+function hocBuRender(el, ctx) {
+  const days = HOC_BU[ctx.P.d] || [];
+  const rows = days.map(x => {
+    const left = hocBuLeft(x), P = hocPlan(x), mins = left.reduce((a, s) => a + (s.min || 0), 0);
+    return `<div class="hoc-q"><p><b>${esc(DOW_SHORT[dowOf(x)])} ${esc(fmtDM(x))}</b> · ${esc(P.A ? P.A.name + " + " + P.B.name : P.title || "")}</p>${left.length
+      ? `<p class="small">Còn <b class="num">${left.length}</b> bước, khoảng <b class="num">${mins}</b> phút: ${left.map(s => esc(s.title)).join(" · ")}</p><button class="btn primary sm" type="button" data-bu="${x}">Mở buổi ${esc(fmtDM(x))}</button>`
+      : `<p class="small okt">✓ Đã xong.</p>`}</div>`;
+  }).join("");
+  el.innerHTML = `<p>Từ 30/12 mỗi tối học một kỹ năng. Phần bài chưa xong của các buổi cũ dồn về đây. Bấm mở từng buổi, trang mở đúng bước đang dở; xong bấm <b>‹ Về buổi ${esc(fmtDM(ctx.P.d))}</b> ở đầu trang để quay lại.</p>${rows}<p class="small muted">Không kịp hết thì làm Writing và Reading trước (dễ lên điểm hơn), phần còn lại bấm “Để sau” ở cuối bước này.</p>`;
+  $$("[data-bu]", el).forEach(b => b.onclick = () => { UI.buBack = ctx.P.d; UI.date = b.dataset.bu; HOCP.i = -1; if (location.hash === "#hoc") renderView(); else location.hash = "#hoc"; window.scrollTo(0, 0); });
+}
+renderHocPlayer = (orig => function (main) {
+  const r = orig(main), d = hocDate();
+  if (UI.buBack && d !== UI.buBack && HOC_BU[UI.buBack] && HOC_BU[UI.buBack].includes(d)) {
+    const top = $(".hoc-player", main);
+    if (top && !$(".hoc-bubar", top)) {
+      top.insertAdjacentHTML("afterbegin", `<div class="note small hoc-bubar"><b>Đang học bù buổi ${esc(fmtDM(d))}.</b> <button class="btn ghost sm" type="button" data-buback>‹ Về buổi ${esc(fmtDM(UI.buBack))}</button></div>`);
+      $("[data-buback]", top).onclick = () => { const t = UI.buBack; UI.buBack = null; UI.date = t === vnToday() ? null : t; HOCP.i = -1; renderView(); window.scrollTo(0, 0); };
+    }
+  }
+  return r;
+})(renderHocPlayer);
+VIEWS["hoc"] = renderHocPlayer;
+hocDetect = (orig => function (P, s, day) {
+  if ((s.det || {}).t === "bu") {
+    const left = (HOC_BU[P.d] || []).reduce((a, x) => a + hocBuLeft(x).length, 0);
+    return left ? { done: false, allowForce: true, forceLabel: "Để sau, học tiếp phần mới", msg: `Các buổi cũ còn ${left} bước chưa xong.` } : { done: true };
+  }
+  return orig(P, s, day);
+})(hocDetect);
+
+hocPlan = (orig => function (d) {
+  const P = orig(d);
+  if (!hoc1sk(d)) return P;
+  const dow = dowOf(d);
+  if (P.kind === "study") {
+    let pa = null;
+    if (dow === 3) { const Q = orig(addDays(d, -1)); pa = Q.steps.find(s => s.id === "pa") || null; }
+    P.steps = P.steps.filter(s => !["pa", "ws", "sh"].includes(s.id));
+    if (pa) { const ck = P.steps.findIndex(s => s.id === "check"); P.steps.splice(ck < 0 ? P.steps.length : ck, 0, Object.assign({}, pa)); }
+    P.title = hocDayName(d);
+  } else if (P.kind === "sat") {
+    const wk = P.wk, S3 = lessonS(wk, 3, 30), ln = S3.steps.find(s => s.id === "learn"), tk = S3.steps.find(s => s.id === "task");
+    const add = [ln && Object.assign({}, ln, { id: "s3l", min: 5, title: "Speaking Part 3: học cách trả lời", L: S3 }), tk && Object.assign({}, tk, { id: "s3", min: 15, L: S3 })].filter(Boolean);
+    const i = P.steps.findIndex(s => s.id === "lx");
+    if (i >= 0) P.steps.splice(i, 1);
+    const sp = P.steps.findIndex(s => s.id === "sp");
+    P.steps.splice(sp >= 0 ? sp + 1 : Math.max(0, P.steps.findIndex(s => s.id === "wrap")), 0, ...add);
+    P.title = "Thứ Bảy: Speaking Part 2–3 + ôn tuần";
+    if (HOC_BU[d]) {
+      const keep = ["warm", "onloi", "sp", "wrap"];
+      const bu = { id: "bu", kind: "task", min: 60, title: "Học bù phần chưa xong của 25/12, 28/12 và 29/12", why: "Từ 30/12 mỗi tối một kỹ năng; phần còn dở của lịch cũ học bù hôm nay để không mất bài.", how: "Mở từng buổi bên dưới, làm tiếp các bước còn thiếu.", done: "Các buổi cũ xong hết (hoặc bấm “Để sau”).", det: { t: "bu" }, render: hocBuRender };
+      P.steps = P.steps.filter(s => keep.includes(s.id));
+      const w = P.steps.findIndex(s => s.id === "sp");
+      P.steps.splice(w < 0 ? P.steps.length - 1 : w, 0, bu);
+      P.title = "Thứ Bảy: học bù + Speaking Part 2";
+    }
+  }
+  P.minutes = P.steps.reduce((a, s) => a + (s.min || 0), 0);
+  return P;
+})(hocPlan);
+
+/* ---------- Bài về nhà ở công ty: chỉ đọc và viết ---------- */
+const HOC_HW_OFFICE = "2026-12-28"; /* bài về nhà kiểu “ở công ty” áp dụng từ buổi 28/12 (bài chưa làm) */
+function hocOffice(d) { return !!d && d >= HOC_HW_OFFICE; }
+const HOC_PRON_L = { key: "PR:eye", skill: "PRON", name: "Phát âm bằng mắt", can: "Nhìn chữ biết cách đọc (trọng âm, đuôi -ed/-s, âm câm, âm nối) để lúc nghe nhận ra từ, lúc nói đọc đúng" };
+function hocParaL(wk) { return { key: "PA:" + (wk.vocab || "x"), skill: "PARA", name: `Paraphrase · ${wk.topic}`, can: "Nhận ra cùng một ý được nói bằng từ khác: chìa khóa của Reading, Listening và cả Writing" }; }
+function hocGramL(wk, d) { const g = wk.g && QUIZ[wk.g] ? wk.g : "G" + (1 + (hocWeek(d) % 12)); return { key: "G:" + g, skill: "W2", t: "opinion", g, name: `Ngữ pháp tuần: ${QUIZ[g].title}`, can: "Dùng đúng điểm ngữ pháp này trong bài viết" }; }
+const HOC_SILENT_NOTE = `IMPORTANT: the learner is at work and CANNOT play audio, so they will READ the "say" text as a transcript. Make "say" a realistic spoken script (2–5 sentences, natural fillers, a speaker who changes their mind or rejects an option, numbers and spellings said the way people really say them). The answer must be paraphrased in the script, never the same words as the correct option, and the wrong options must be mentioned or nearly mentioned in the script, exactly the traps of the real test.`;
+hocQuickPrompt = (orig => function (L, n, topic) {
+  if (L && L.skill === "PRON") return `You write "pronunciation by sight" practice for a Vietnamese adult IELTS learner (about band 5, target 7) who is at the office and CANNOT play audio or speak aloud. Topic for the words: "${topic}".
+Write ${n} multiple-choice items, mixing these kinds about equally:
+(1) word stress: which syllable is stressed; options show the word with the stressed syllable in CAPITALS (e.g. "phoTOgraphy", "PHOtography", "photoGRAphy"); use common IELTS words and word families (photograph / photographer / photographic), and number pairs (thirTEEN vs THIRty);
+(2) endings: how -ed sounds (/t/, /d/, /ɪd/) or -s/-es sounds (/s/, /z/, /ɪz/) in a given word;
+(3) silent letters (e.g. which letter is not pronounced in "Wednesday", "island", "receipt");
+(4) fast speech that causes listening mistakes: which words are usually weak or unstressed in a sentence, how two words link ("turn off" → "tur-noff"), what a short form like "should've" or "gonna" stands for.
+"q" in English (a Vietnamese hint in brackets is fine). Exactly one correct option; "a" copied exactly from "o". "why" IN VIETNAMESE: the rule in simple words plus one more example. Vary which option position is correct. Check every key twice: a wrong stress key is worse than no item.
+Reply with ONLY JSON: {"items":[{"q":"…","o":["…"],"a":"…","why":"…"}]}`;
+  if (L && L.skill === "PARA") return `You write paraphrase-recognition practice for a Vietnamese adult IELTS learner (about band 5, target 7). Topic: "${topic}".
+Write ${n} multiple-choice items. Each "q" gives one sentence like those in IELTS Reading passages, Listening scripts or Writing prompts (15–30 words) and asks which option means the SAME. Options: one true paraphrase (different words and structure, same meaning and same strength: "some" is not "most", "may" is not "will"), and traps: same words but a changed meaning, the opposite, too general or too strong, or an added idea that is not in the sentence. Vary the paraphrase technique: synonym, word form (grow → growth), active ↔ passive, there is/are, cause ↔ effect order, negative ↔ positive (rarely → not often).
+"why" IN VIETNAMESE: name the technique, quote which words match which, and say why the most tempting trap is wrong. Exactly one correct option; "a" copied exactly from "o"; start easier and end at exam level; vary which option position is correct. Check every answer twice.
+Reply with ONLY JSON: {"items":[{"q":"…","o":["…"],"a":"…","why":"…"}]}`;
+  const p = orig(L, n, topic);
+  return L && L.silent ? p.replace("Reply with ONLY JSON", HOC_SILENT_NOTE + "\nReply with ONLY JSON") : p;
+})(hocQuickPrompt);
+
+hocHWParts = (orig => function (d) {
+  const R = orig(d);
+  if (!hocOffice(d) || !R.parts.length) return R;
+  const P = R.P, wk = P.wk, sk = P.kind === "study" && P.A ? P.A.skill : null, HW = hocHW(d);
+  const done = "Đúng thật (không tính câu đoán, câu “Không biết”) từ 10/12 (80%).";
+  const qp = (id, L) => ({ id, kind: "q", L, title: `12 câu mới: ${L.name}${L.skill === "L" ? " (đọc lời bài thay cho nghe)" : ""}`, min: 12, done });
+  const out = [];
+  if (sk === "W1" || sk === "W2") {
+    out.push(qp("qa", P.A), qp("qb", hocGramL(wk, d)));
+    out.push(sk === "W1"
+      ? { id: "rw", kind: "rw", task: "t1", key: wk.t1, title: "Viết lại bài Task 1 hôm nay theo nhận xét (AI chấm lại)", min: 20, done: "Bản viết lại được AI chấm. Sửa đúng các lỗi đã tô ở bản đầu." }
+      : { id: "rw", kind: "rw", task: "t2", key: wk.t2, title: "Viết lại bài Task 2 hôm nay theo nhận xét (AI chấm lại)", min: 35, done: "Bản viết lại được AI chấm. Sửa đúng các lỗi đã tô ở bản đầu." });
+  } else {
+    R.parts.filter(p => p.kind === "q").forEach(p => { const L = p.L && p.L.skill === "L" ? Object.assign({}, p.L, { silent: true }) : p.L; out.push(Object.assign({}, qp(p.id, L))); });
+  }
+  R.parts.filter(p => p.kind === "voc" || p.kind === "err").forEach(p => out.push(p));
+  if (sk === "S" || R.parts.some(p => p.kind === "spk")) out.push({ id: "sw", kind: "sw", title: "Viết câu trả lời Speaking (AI sửa), tối về đọc to", min: 15, done: "Viết đủ các câu, AI sửa; ít nhất 2/3 câu không còn lỗi lớn." });
+  if (sk === "L") out.push({ id: "pr", kind: "q", L: HOC_PRON_L, title: "12 câu phát âm bằng mắt: trọng âm, đuôi -ed/-s, âm câm, âm nối", min: 10, done });
+  else if (sk !== "S") out.push({ id: "pa", kind: "q", L: hocParaL(wk), title: `12 câu paraphrase: nhận ra cùng một ý nói cách khác`, min: 10, done });
+  R.parts.filter(p => p.kind === "wr").forEach(p => out.push(p));
+  R.parts.forEach(p => { if (HW.p[p.id] && HW.p[p.id].ok && !out.some(q => q.id === p.id)) out.push(p); });
+  R.parts = out; R.office = true;
+  return R;
+})(hocHWParts);
+
+/* Câu hỏi để viết thay cho nói: câu đã nói hôm nay (có lỗi cần sửa), không có thì lấy bộ đề tuần */
+function hocSwQs(d) {
+  const R = hocHW(d), snap = (R.st || {}).sw; if (snap && snap.qs) return snap.qs;
+  const sq = hocHWSpkQs(d);
+  if (sq.length) return sq.map(x => ({ q: x.q, part: x.part || 1, errs: x.errs || [] }));
+  const set = SP[hocPlan(d).wk.sp] || SP[1], h = hocWeek(d), pick = (a, k) => (a && a.length ? a[k % a.length] : "");
+  return [{ q: pick(set.p1, h), part: 1, errs: [] }, { q: pick(set.p1, h + 1), part: 1, errs: [] }, { q: pick(set.p3, h), part: 3, errs: [] }].filter(x => x.q);
+}
+const HOC_SW_MIN = { 1: 30, 2: 80, 3: 45 };
+function hocSwRender(el, d, part) {
+  const R = hocHW(d); R.st = R.st || {};
+  const st = R.st.sw = R.st.sw || {}; if (!st.qs) { st.qs = hocSwQs(d); save(); }
+  const qs = st.qs; st.a = st.a || [];
+  const lv = hocSkillNow("S").now;
+  el.innerHTML = `<p class="small hoc-lvbar">Ở công ty không nói được thì <b>viết</b> câu trả lời như đang nói với giám khảo: câu ngắn, có lý do và ví dụ của chính bạn. AI sửa lỗi và đưa một bản nói tự nhiên hơn. <b>Tối về đọc to bản đó 2 lần</b> là đã luyện Speaking. Mức đạt: ít nhất ${Math.ceil(qs.length * 2 / 3)}/${qs.length} câu không còn lỗi lớn.</p>
+    ${qs.map((x, i) => `<div class="hoc-q"><p><b class="num">${i + 1}.</b> <span class="tag">Part ${x.part}</span> <span class="en">${esc(x.q)}</span></p>
+      ${(x.errs || []).length ? `<p class="small muted">Lúc nói bạn từng sai: ${x.errs.map(e => `<s class="en">${esc(e.said)}</s> → <span class="en">${esc(e.better)}</span>`).join(" · ")}</p>` : ""}
+      <textarea class="inp en" rows="${x.part === 2 ? 7 : 4}" data-sw="${i}" placeholder="Viết như đang nói, khoảng ${HOC_SW_MIN[x.part] || 30}–${(HOC_SW_MIN[x.part] || 30) + 30} từ">${esc(st.a[i] || "")}</textarea><div data-fbi="${i}"></div></div>`).join("")}
+    <div class="row wrap"><button class="btn primary" type="button" data-ai>Nộp cho AI sửa</button><span class="small" data-msg></span></div><div data-res></div>`;
+  $$("[data-sw]", el).forEach(t => { t.oninput = () => { st.a[+t.dataset.sw] = t.value; }; t.onchange = () => save(); });
+  const show = items => {
+    let ok = 0;
+    items.forEach((x, i) => {
+      if (x.ok) ok++;
+      const box = $(`[data-fbi="${i}"]`, el); if (!box) return;
+      const ph = (x.phrases || []).filter(p => p && p.en);
+      box.innerHTML = `<div class="note small ${x.ok ? "good" : "err"}"><p><b>${x.ok ? "✓ Ổn." : "✗ Còn lỗi."}</b> ${esc(x.why || "")}</p>
+        ${x.fixed ? `<p><b>Bản sửa lỗi:</b> <span class="en">${esc(x.fixed)}</span></p>` : ""}
+        ${x.better ? `<p><b>Bản nói tự nhiên hơn:</b> <span class="en">${esc(x.better)}</span> <button class="btn link sm" type="button" data-sayb="${i}">🔊 Nghe (ở nhà)</button></p>` : ""}
+        ${ph.length ? `<p><b>Cụm nên học:</b></p><ul class="hoc-vl">${ph.map(p => `<li><span class="en">${esc(p.en)}</span> = ${esc(p.vi || "")} ${hocAddBtn(p.en, p.vi || "", x.better || "")}</li>`).join("")}</ul>` : ""}
+        ${(x.stress || []).length ? `<p><b>Đọc đúng:</b> ${(x.stress || []).map(s => esc(String(s))).join(" · ")}</p>` : ""}</div>`;
+      const sb = $("[data-sayb]", box); if (sb) sb.onclick = () => speak(x.better);
+      hocAddWire(box);
+    });
+    const need = Math.ceil(items.length * 2 / 3);
+    $("[data-res]", el).innerHTML = ok >= need
+      ? `<div class="note good"><p><b>Đạt ${ok}/${items.length}.</b> Tối nay ở nhà: đọc to “bản nói tự nhiên hơn” của từng câu 2 lần, nhấn đúng các từ ở dòng “Đọc đúng”. Muốn AI nghe giọng thì thu âm ở buổi Speaking thứ Năm hoặc thứ Bảy.</p></div>`
+      : `<div class="note warn"><p><b>${ok}/${items.length} câu ổn, cần ${need}.</b> Sửa lại câu chưa ổn ngay trong ô (đừng chép nguyên bản AI, viết lại bằng lời của bạn) rồi bấm nộp lại.</p></div>`;
+    return ok >= need ? ok / items.length : null;
+  };
+  if (st.fb && st.fb.length) show(st.fb);
+  $("[data-ai]", el).onclick = async () => {
+    const aa = qs.map((x, i) => ($(`[data-sw="${i}"]`, el).value || "").trim()); st.a = aa; save();
+    const short = qs.findIndex((x, i) => wordCount(aa[i]) < Math.round((HOC_SW_MIN[x.part] || 30) * 0.7));
+    if (short >= 0) { $("[data-msg]", el).innerHTML = `<span class="warnt">Câu ${short + 1} còn ngắn quá: viết ít nhất khoảng ${HOC_SW_MIN[qs[short].part] || 30} từ.</span>`; return; }
+    if (!GEMINI.key()) { hocKeyCard($("[data-res]", el), () => $("[data-ai]", el).click()); return; }
+    $("[data-msg]", el).innerHTML = ""; $("[data-res]", el).innerHTML = thinkingHTML("AI đang đọc câu trả lời của bạn…");
+    try {
+      const j = await SAMPLE.json(`You are an IELTS Speaking teacher. A Vietnamese learner (Speaking about band ${fmtBand(lv)}, target 7) cannot speak at work, so they WROTE what they would SAY to these Speaking questions. Judge it as spoken English: contractions and simple linking are good, essay style is not.
+For each answer give:
+- "ok": true if a band-6 examiner would hear no error that affects grammar or meaning (tiny slips allowed) AND it really answers the question with at least one reason or example;
+- "why": IN SIMPLE VIETNAMESE, 1–3 sentences: the main problems (quote the English words) or what is good;
+- "fixed": the learner's answer with only the errors corrected;
+- "better": a natural spoken band-7 answer that keeps the learner's own idea, about the same length (at most 20% longer), with 1–2 useful phrases;
+- "phrases": 2–3 phrases from "better" worth learning: [{"en":"…","vi":"nghĩa tiếng Việt"}];
+- "stress": 2–3 words from "better" that Vietnamese speakers often say wrongly, each written with the stressed syllable in CAPITALS plus a short Vietnamese tip, e.g. "enVIronment: nhấn âm thứ hai".
+${qs.map((x, i) => `${i + 1}. [Part ${x.part}] Q: ${x.q}\nA: ${aa[i]}`).join("\n")}
+Reply with ONLY JSON, exactly ${qs.length} items in the same order: {"items":[{"ok":true,"why":"…","fixed":"…","better":"…","phrases":[{"en":"…","vi":"…"}],"stress":["…"]}]}`);
+      const arr = (j && (j.items || j.results)) || (Array.isArray(j) ? j : []);
+      const items = qs.map((x, i) => { const r = arr[i] || {}; return { ok: r.ok === true || /^(true|yes)$/i.test(String(r.ok)), why: String(r.why || ""), fixed: String(r.fixed || ""), better: String(r.better || ""), phrases: Array.isArray(r.phrases) ? r.phrases : [], stress: Array.isArray(r.stress) ? r.stress : [] }; });
+      if (!arr.length) { $("[data-res]", el).innerHTML = `<p class="warnt small">AI trả lời sai định dạng. Bấm nộp lại.</p>`; return; }
+      st.fb = items; st.tries = (st.tries || 0) + 1; save();
+      items.forEach((x, i) => { if (!x.ok && x.fixed && x.fixed !== aa[i]) addError("Speaking", aa[i].slice(0, 300), x.fixed.slice(0, 300), x.why || ""); });
+      const sc = show(items); if (sc != null) hocHWDone(d, "sw", sc);
+    } catch (e) { $("[data-res]", el).innerHTML = `<p class="badt">${esc(aiError(e))}</p>`; }
+  };
+}
+/* Viết lại bài hôm nay: mở bài cũ kèm nhận xét, viết lại, AI chấm lại */
+function hocRwRender(el, d, part) {
+  el.innerHTML = `<p class="small hoc-lvbar">Đọc lại nhận xét của bài hôm nay, rồi tự viết lại cả bài, sửa đúng các lỗi đã tô (đừng chép bản nâng cấp). Viết ở công ty được: không cần nghe hay nói. Bấm chấm, trang so điểm hai bản.</p><div data-rw></div>`;
+  renderWrite($("[data-rw]", el), { task: part.task, key: part.key, rewrite: true });
+  const check = async () => {
+    if (!document.body.contains(el)) return;
+    if ((hocHW(d).p[part.id] || {}).ok) return;
+    try {
+      const es = (await listDocs("essay")).filter(e => e && e.key === part.key && e.band != null && (e.date || "") >= d);
+      if (es.some(e => (e.version || 1) >= 2) || es.length >= 2) { hocHWDone(d, part.id, null); el.insertAdjacentHTML("afterbegin", `<div class="note good small"><b>✓ Đạt:</b> bản viết lại đã được chấm.</div>`); return; }
+    } catch (e) { }
+    setTimeout(check, 3000);
+  };
+  setTimeout(check, 1500);
+}
+hocHWPart = (orig => async function (el, d, part) {
+  if (part && part.kind === "sw") return hocSwRender(el, d, part);
+  if (part && part.kind === "rw") return hocRwRender(el, d, part);
+  return orig(el, d, part);
+})(hocHWPart);
+/* Câu Listening ở bài về nhà: hiện lời bài để đọc, nút nghe để dành lúc ở nhà */
+hocMCQTest = (orig => function (el, items, st, opt = {}) {
+  const r = orig(el, items, st, opt);
+  const silent = opt.silent || (el && el.closest && el.closest(".hoc-hwp") && typeof HOC_HW_PICK !== "undefined" && hocOffice(HOC_HW_PICK));
+  if (silent) items.forEach((x, i) => {
+    if (!x.say) return;
+    const box = $(`.hoc-tq[data-i="${i}"]`, el), pb = box && $("[data-play]", box); if (!pb) return;
+    pb.textContent = "🔊 Nghe (khi ở nhà)"; pb.classList.remove("primary"); pb.classList.add("ghost");
+    const pc = $("[data-pc]", box); if (pc) pc.textContent = "";
+    pb.parentElement.insertAdjacentHTML("beforebegin", `<div class="hoc-evt hw-script"><span class="small muted">Lời bài nghe (đọc thầm thay cho nghe):</span> <span class="en">${esc(x.say)}</span></div>`);
+  });
+  return r;
+})(hocMCQTest);
+
+/* ---------- Cẩm nang: tuần mới ---------- */
+(function () {
+  if (!GUIDES.start) return;
+  let h = GUIDES.start.html;
+  h = h.replace(/<li><b>Bài A<\/b>[\s\S]*?<\/li>/, "<li><b>Bài A</b> (khoảng 40′): Học cách làm → Luyện nhanh → Làm thử → Làm bài thật.</li>")
+    .replace(/<li><b>Bài B<\/b>[\s\S]*?<\/li>/, "<li><b>Bài B</b> (khoảng 35′): <b>cùng kỹ năng</b> với Bài A: thêm một bài (Listening, Reading, Speaking), hoặc viết trọn bài và nhận chấm (Writing).</li>")
+    .replace(/<h3>Một tuần<\/h3><table[\s\S]*?<\/table>/, `<h3>Một tuần (từ 30/12/2026): mỗi tối một kỹ năng</h3><table class="tbl"><thead><tr><th>Ngày</th><th>Kỹ năng</th><th>Bài A → Bài B</th></tr></thead><tbody>
+<tr><td>Thứ Hai</td><td>Writing Task 1</td><td>Học trọn dạng biểu đồ của tuần → viết bài 20 phút, AI chấm</td></tr>
+<tr><td>Thứ Ba</td><td>Listening</td><td>Part 1 hoặc 2 → Part 3 hoặc 4, có bài trong sách Tự học IELTS Listening</td></tr>
+<tr><td>Thứ Tư</td><td>Reading</td><td>Dạng câu hỏi thứ nhất của tuần → dạng thứ hai</td></tr>
+<tr><td>Thứ Năm</td><td>Speaking</td><td>Part 1 → Part 2 (thu âm, AI nghe giọng thật), phát âm 8 phút</td></tr>
+<tr><td>Thứ Sáu</td><td>Writing Task 2</td><td>Học dạng đề, tìm ý → viết bài 40 phút, AI chấm</td></tr>
+<tr><td>Thứ Bảy</td><td>Speaking + ôn tuần</td><td>Quiz tuần, làm lại phần chưa đạt, thu âm Part 2 và Part 3. Có tuần là thi thử.</td></tr>
+<tr><td>Chủ nhật</td><td colspan="2">Nghỉ</td></tr></tbody></table>
+<h3>Bài về nhà ở công ty: chỉ đọc và viết</h3><ul>
+<li><b>Ngày Writing:</b> 12 câu về dạng bài hôm nay, 12 câu ngữ pháp tuần, viết lại bài hôm nay theo nhận xét (AI chấm lại).</li>
+<li><b>Ngày Listening:</b> câu hỏi Listening nhưng <b>đọc lời bài thay cho nghe</b>: luyện bắt bẫy (người nói đổi ý, phương án bị gạt) và nhận ra paraphrase, đúng thứ làm bạn mất điểm. Thêm 12 câu <b>phát âm bằng mắt</b> (trọng âm, đuôi -ed/-s, âm câm): biết từ đọc thế nào thì lúc nghe mới nhận ra.</li>
+<li><b>Ngày Speaking:</b> <b>viết</b> câu trả lời như đang nói, AI sửa và đưa bản nói tự nhiên hơn; tối về đọc to 2 lần.</li>
+<li><b>Ngày Reading:</b> 24 câu Reading mới và 12 câu paraphrase.</li>
+<li>Ngày nào cũng có: nhớ lại từ hôm nay, sửa lỗi viết, viết 3 câu với từ mới.</li></ul>`)
+    .replace(/<li>Chỉ có 1 tiếng: [^<]*<\/li>/, "<li>Chỉ có 1 tiếng: làm Khởi động và Bài A; Bài B để thứ Bảy.</li>");
+  GUIDES.start.html = h;
+})();
 
 
 function renderView() {
