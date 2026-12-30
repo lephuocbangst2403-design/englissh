@@ -15096,11 +15096,26 @@ function hocOnStep(el, ctx) {
   errs.forEach(e => {
     const box = $(`[data-e="${CSS.escape(e.id)}"]`, el), inp = $("[data-in]", box);
     if (day.on.e[e.id]) { inp.value = e.rt; inp.disabled = true; $("[data-chk]", box).disabled = true; $("[data-fb]", box).innerHTML = `<div class="note good small">Đã sửa: <span class="better en">${esc(e.rt)}</span></div>`; return; }
-    let shown = false;
-    const go = () => {
+    let shown = false, fx = null, first = "";
+    const go = async () => {
       const v = inp.value.trim(); if (!v) return;
-      const ok = norm(v) === norm(e.rt) || hocSim(norm(v), norm(e.rt)) > (shown ? .95 : .85);
+      let ok, why = "";
+      if (fx) ok = hocFixOk(v, first, fx, e);
+      else if (norm(v) === norm(e.rt)) ok = true;
+      else if (GEMINI.key()) {
+        const bt = $("[data-chk]", box); bt.disabled = true; $("[data-fb]", box).innerHTML = thinkingHTML("AI đang đọc câu của bạn…");
+        let r = null; try { r = await hocRewriteCheck([e], [v]); } catch (er) { r = null; } bt.disabled = false;
+        if (r && r[0]) { ok = r[0].ok; why = r[0].why; if (!ok) { fx = r[0]; first = v; } }
+        else ok = hocSim(norm(v), norm(e.rt)) > .85;
+      } else ok = hocSim(norm(v), norm(e.rt)) > (shown ? .95 : .85);
+      if (!ok && fx) {
+        hocTally("ERR", false); shown = true;
+        if (first === v) { $("[data-fb]", box).innerHTML = hocFixHTML(e, first, fx); inp.value = first; inp.focus(); }
+        else { const m = $(".hoc-fix", box); if (m && !$("[data-fxmsg]", box)) m.insertAdjacentHTML("beforeend", `<p class="warnt" data-fxmsg>Chưa đúng: còn chỗ tô đỏ chưa sửa.</p>`); inp.focus(); }
+        return;
+      }
       hocTally("ERR", ok && !shown);
+      if (ok) e = Object.assign({}, e, { why: fx ? "" : why || e.why });
       if (ok) { day.on.e[e.id] = 1; if (!shown) h.fix[e.id] = (h.fix[e.id] || 0) + 1; save(); inp.disabled = true; $("[data-chk]", box).disabled = true; $("[data-fb]", box).innerHTML = `<div class="note good small">Đúng.${e.why ? ` <span class="why">${esc(e.why)}</span>` : ""}</div>`; const nx = el.querySelector("[data-e] [data-in]:not([disabled])"); if (nx) nx.focus(); }
       else { shown = true; $("[data-fb]", box).innerHTML = `<div class="note warn small">Câu đúng: <span class="better en">${esc(e.rt)}</span>${e.why ? `<span class="why">${esc(e.why)}</span>` : ""}<br>Gõ lại đúng câu này một lần cho nhớ.</div>`; inp.select(); }
     };
@@ -15832,7 +15847,7 @@ function hocTypeTest(el, list, st, opt) {
   inputs.forEach((inp, i) => { inp.oninput = () => { st.ans[i] = inp.value; }; inp.onchange = () => save(); inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (inputs[i + 1] && !st.sub) inputs[i + 1].focus(); } }; });
   const res = () => {
     const okN = list.filter((c, i) => st.first[i]).length, pct = okN / list.length, allFixed = list.every((c, i) => st.first[i] || st.fix[i]), pass = pct >= opt.pass;
-    $("[data-res]", el).innerHTML = `<div class="note ${pass && allFixed ? "good" : "warn"}"><p><b>Đúng ngay lần đầu ${okN}/${list.length} (${Math.round(pct * 100)}%)</b> · cần ${Math.round(opt.pass * 100)}%.</p><p>${!allFixed ? "Gõ lại đúng các ô sai ở trên (đã có đáp án) để hoàn thành." : pass ? "Đạt phần này." : "Chưa đạt: làm vòng mới (thứ tự khác), không nhìn đáp án."}</p></div>${allFixed && !pass ? `<button class="btn primary" type="button" data-again>Làm vòng mới</button>` : ""}`;
+    $("[data-res]", el).innerHTML = `<div class="note ${pass && allFixed ? "good" : "warn"}"><p><b>Đúng ngay lần đầu ${okN}/${list.length} (${Math.round(pct * 100)}%)</b> · cần ${Math.round(opt.pass * 100)}%.</p><p>${!allFixed ? (st.fx && Object.keys(st.fx).length ? "Sửa xong các câu còn tô đỏ ở trên (sửa ngay trên câu của bạn) để hoàn thành." : "Gõ lại đúng các ô sai ở trên (đã có đáp án) để hoàn thành.") : pass ? "Đạt phần này." : "Chưa đạt: làm vòng mới (thứ tự khác), không nhìn đáp án."}</p></div>${allFixed && !pass ? `<button class="btn primary" type="button" data-again>Làm vòng mới</button>` : ""}`;
     const ag = $("[data-again]", el); if (ag) ag.onclick = () => opt.onNew && opt.onNew();
     if (allFixed && pass && opt.onPass) opt.onPass(pct);
   };
@@ -15841,9 +15856,19 @@ function hocTypeTest(el, list, st, opt) {
     list.forEach((c, i) => {
       const box = $(`.hoc-tt[data-i="${i}"]`, el), inp = $("[data-in]", box), ok = st.first[i];
       const aiw = st.why && st.why[i] ? `<br><b>AI:</b> ${esc(st.why[i])}` : "";
-      if (ok) { inp.disabled = true; $("[data-fb]", box).innerHTML = `<div class="note good small">Đúng. ${opt.after(c, true, st.ans[i])}${aiw}</div>`; return; }
-      const lock = () => { inp.disabled = true; $("[data-fb]", box).innerHTML = `<div class="note warn small">Đã gõ lại đúng. ${opt.after(c, false, st.ans[i])}</div>`; };
-      if (st.fix[i]) { inp.value = opt.answer(c); lock(); $$("[data-sayw]", box).forEach(b => b.onclick = () => hocSayRate(b.dataset.sayw, 0.85)); return; }
+      const og = st.og && st.og[i] ? `<span class="small">Lỗi của câu gốc: ${esc(st.og[i])}</span>` : "";
+      if (ok) { inp.disabled = true; $("[data-fb]", box).innerHTML = `<div class="note good small">Đúng. ${og || opt.after(c, true, st.ans[i])}${aiw}</div>`; return; }
+      const lock = () => { inp.disabled = true; $("[data-fb]", box).innerHTML = `<div class="note warn small">${st.fx && st.fx[i] ? "Đã sửa đúng câu của bạn." : "Đã gõ lại đúng."} ${og || opt.after(c, false, st.ans[i])}</div>`; };
+      const fx = st.fx && st.fx[i];
+      if (st.fix[i]) { inp.value = (st.fv && st.fv[i]) || (fx ? fx.fixed : opt.answer(c)); lock(); $$("[data-sayw]", box).forEach(b => b.onclick = () => hocSayRate(b.dataset.sayw, 0.85)); return; }
+      if (fx) {
+        inp.value = st.ans[i] || ""; inp.placeholder = "Sửa câu của bạn cho đúng";
+        $("[data-fb]", box).innerHTML = hocFixHTML(c, st.ans[i] || "", fx) + `<div class="row"><button class="btn primary sm" type="button" data-fxchk>Kiểm tra</button><span class="small" data-fxmsg></span></div>`;
+        const tryFix = () => { if (hocFixOk(inp.value, st.ans[i] || "", fx, c)) { st.fix[i] = 1; st.fv = st.fv || {}; st.fv[i] = inp.value; save(); lock(); res(); } else { $("[data-fxmsg]", box).innerHTML = `<span class="warnt">Chưa đúng: còn chỗ tô đỏ chưa sửa, hoặc câu khác câu đã sửa quá nhiều.</span>`; inp.focus(); } };
+        $("[data-fxchk]", box).onclick = tryFix;
+        inp.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); tryFix(); };
+        return;
+      }
       inp.value = ""; inp.placeholder = "Gõ lại đáp án đúng ở trên";
       $("[data-fb]", box).innerHTML = `<div class="note err small">Bạn gõ: <s class="en">${esc(st.ans[i] || "(trống)")}</s> → Đáp án: <b class="en">${esc(opt.answer(c))}</b>${opt.near && opt.near(c, st.ans[i]) ? " (gần đúng, sai chính tả)" : ""}. ${opt.after(c, false, st.ans[i])}${aiw}<br>Gõ lại đáp án đúng vào ô rồi Enter.</div>`;
       inp.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); if (opt.check(c, inp.value)) { st.fix[i] = 1; save(); lock(); $$("[data-sayw]", box).forEach(b => b.onclick = () => hocSayRate(b.dataset.sayw, 0.85)); res(); } else inp.select(); };
@@ -15856,8 +15881,8 @@ function hocTypeTest(el, list, st, opt) {
     if (empty && !sb.dataset.warned) { $("[data-cnt]", el).textContent = `Còn ${empty} ô trống. Bấm Nộp lần nữa nếu thật sự không nhớ.`; sb.dataset.warned = 1; return; }
     let res = null;
     if (opt.checkAll) { sb.disabled = true; $("[data-cnt]", el).innerHTML = thinkingHTML("AI đang chấm (câu nào viết đúng theo cách khác cũng được tính)…"); try { res = await opt.checkAll(list, list.map((c, i) => (st.ans[i] || "").trim())); } catch (e) { res = null; } sb.disabled = false; $("[data-cnt]", el).innerHTML = ""; }
-    st.sub = Date.now(); st.first = {}; st.why = {};
-    list.forEach((c, i) => { const r = res && res[i]; st.first[i] = r ? (r.ok ? 1 : 0) : opt.check(c, st.ans[i] || "") ? 1 : 0; if (r && r.why) st.why[i] = r.why; if (opt.onItem) opt.onItem(c, !!st.first[i]); }); save(); showAll();
+    st.sub = Date.now(); st.first = {}; st.why = {}; st.fx = {}; st.og = {};
+    list.forEach((c, i) => { const r = res && res[i]; st.first[i] = r ? (r.ok ? 1 : 0) : opt.check(c, st.ans[i] || "") ? 1 : 0; if (r && r.why) st.why[i] = r.why; if (r && r.orig) st.og[i] = r.orig; if (r && r.fixed && !r.ok) st.fx[i] = { fixed: r.fixed, edits: r.edits || [], orig: r.orig || "", why: r.why || "" }; if (opt.onItem) opt.onItem(c, !!st.first[i]); }); save(); showAll();
   };
   if (st.sub) showAll();
 }
@@ -16171,14 +16196,7 @@ hocHWPart = (orig => async function (el, d, part) {
     hocTypeTest(el, errs, st, { pass: 0.5, intro: `Lỗi viết hôm nay (tối đa 10 câu, lỗi Speaking được luyện bằng cách nói lại ở phần riêng). Đọc câu sai, tự viết lại cho đúng: <b>viết đúng theo cách của bạn cũng được</b>, AI chấm theo ý chứ không bắt giống từng chữ.`, ph: "Viết lại cho đúng",
       prompt: (e, i) => `<p><b class="num">${i + 1}.</b> <span class="tag">${esc(e.sk || "")}</span> <s class="en">${esc(e.wr)}</s></p>`,
       answer: e => e.rt, check: (e, v) => norm(v) === norm(e.rt) || hocSim(norm(v), norm(e.rt)) > .8,
-      checkAll: GEMINI.key() ? async (list, ans) => {
-        const j = await SAMPLE.json(`A Vietnamese IELTS learner rewrote sentences that had errors. For each item decide if the rewrite is CORRECT: grammatical, natural, keeps the meaning, and fixes the original error. ANY correct version counts, it does not need to match the reference. An empty rewrite is not correct.
-${list.map((e, i) => `${i + 1}. Original (wrong): ${e.wr}\n   Reference fix: ${e.rt}\n   Learner's rewrite: ${ans[i] || "(empty)"}`).join("\n")}
-Reply with ONLY JSON: {"items":[{"n":1,"ok":true,"why":"IN SIMPLE VIETNAMESE, 1 sentence: what is still wrong, or why it is fine"}]}`, { cache: false, urgent: true });
-        const arr = (j && (j.items || j.results)) || (Array.isArray(j) ? j : []);
-        if (!arr.length) return null;
-        return list.map((e, i) => { const r = arr.find(y => +y.n === i + 1) || arr[i] || {}; return { ok: r.ok === true || /^(true|yes)$/i.test(String(r.ok)), why: r.why || "" }; });
-      } : null,
+      checkAll: GEMINI.key() ? (list, ans) => hocRewriteCheck(list, ans) : null,
       after: e => e.why ? `<span class="small">Lỗi: ${esc(e.why)}</span>` : "",
       onItem: (e, ok) => { hocTally("ERR", ok); if (ok) h.fix[e.id] = (h.fix[e.id] || 0) + 1; }, onPass: pct => hocHWDone(d, "err", pct), onNew: again });
     return;
@@ -18944,6 +18962,65 @@ hocHWPart = (orig => async function (el, d, part) {
   GUIDES.start.html = h;
 })();
 
+
+/* ---------- Sửa lỗi theo chính câu người học viết ----------
+   AI giữ câu của người học, chỉ sửa chỗ sai (ít thay đổi nhất), liệt kê từng chỗ sửa, và tự xem lại lỗi của câu gốc.
+   Người học sửa ngay trên câu của mình (ô điền sẵn), không phải chép lại một câu mẫu khác. */
+function hocRewritePrompt(list, ans) {
+  return `A Vietnamese IELTS learner (about band 5) is correcting sentences that had errors. For each item give:
+- "ok": true only if the learner's rewrite is correct English (grammar, spelling, word choice, natural in IELTS writing), keeps the WHOLE meaning of the original (no part dropped) and fixes the original error. Any correct wording counts; it does not need to match the reference. Punctuation and capital letters alone do not matter.
+- "fixed": start from the LEARNER'S rewrite and make the fewest changes that make it fully correct and keep the original's whole meaning. Keep their words, word order and structure wherever they are correct. If they dropped part of the meaning, add it back in their style. If "ok" is true, "fixed" is their rewrite unchanged. If the rewrite is empty, use the reference fix.
+- "edits": every change from the rewrite to "fixed", in order: [{"from":"exact words copied from the rewrite, or empty if something is added","to":"the new words, or empty if removed","why":"IN SIMPLE VIETNAMESE, a few words: chính tả, chia động từ, số nhiều, từ loại, thiếu ý, thừa từ…"}]. List only changes that are really needed; never change something that is already correct.
+- "orig": IN SIMPLE VIETNAMESE, one sentence: what was actually wrong in the ORIGINAL sentence, quoting the English words. Judge the original yourself; do not mention an error that is not in it.
+- "why": IN SIMPLE VIETNAMESE, one short sentence about the rewrite (what is still wrong, or why it is fine).
+${list.map((e, i) => `${i + 1}. Original (wrong): ${e.wr}\n   Reference fix (only one possible answer): ${e.rt}\n   Learner's rewrite: ${ans[i] || "(empty)"}`).join("\n")}
+Reply with ONLY JSON: {"items":[{"n":1,"ok":false,"fixed":"…","edits":[{"from":"…","to":"…","why":"…"}],"orig":"…","why":"…"}]}`;
+}
+async function hocRewriteCheck(list, ans) {
+  const j = await SAMPLE.json(hocRewritePrompt(list, ans), { cache: false, urgent: true });
+  const arr = (j && (j.items || j.results)) || (Array.isArray(j) ? j : []);
+  if (!arr.length) return null;
+  return list.map((e, i) => {
+    const r = arr.find(y => +y.n === i + 1) || arr[i] || {};
+    const ok = r.ok === true || /^(true|yes)$/i.test(String(r.ok));
+    const fixed = String(r.fixed || "").trim() || (ok ? ans[i] : e.rt);
+    const edits = (Array.isArray(r.edits) ? r.edits : []).map(x => ({ from: String(x.from || ""), to: String(x.to || ""), why: String(x.why || "") })).filter(x => x.from !== x.to);
+    return { ok: ok || (!!ans[i] && norm(ans[i]) === norm(fixed)), fixed, edits, orig: String(r.orig || ""), why: String(r.why || "") };
+  });
+}
+/* tô các đoạn trong câu (không phân biệt hoa thường, không chồng nhau) */
+function hocSegMark(text, segs, tag) {
+  const t = String(text || ""), low = t.toLowerCase(), ranges = [];
+  segs.filter(Boolean).sort((a, b) => b.length - a.length).forEach(sg => {
+    const k = sg.toLowerCase().trim(); if (!k) return;
+    let from = 0, at;
+    while ((at = low.indexOf(k, from)) >= 0) { const end = at + k.length; if (!ranges.some(r => at < r[1] && end > r[0])) { ranges.push([at, end]); break; } from = at + 1; }
+  });
+  ranges.sort((a, b) => a[0] - b[0]);
+  let out = "", pos = 0;
+  ranges.forEach(([a, b]) => { out += esc(t.slice(pos, a)) + `<${tag}>${esc(t.slice(a, b))}</${tag}>`; pos = b; });
+  return out + esc(t.slice(pos));
+}
+function hocFixHTML(c, ans, fx) {
+  const ed = fx.edits || [];
+  return `<div class="note err small hoc-fix">
+    ${fx.orig ? `<p><b>Lỗi của câu gốc:</b> ${esc(fx.orig)}</p>` : ""}
+    <p><b>Câu bạn viết:</b> <span class="en">${ans ? hocSegMark(ans, ed.map(x => x.from), "del") : "(trống)"}</span></p>
+    <p><b>Sửa từ chính câu của bạn:</b> <span class="en">${hocSegMark(fx.fixed, ed.map(x => x.to), "ins")}</span></p>
+    ${ed.length ? `<ul class="hoc-fixl">${ed.map(x => `<li>${x.from ? `<s class="en">${esc(x.from)}</s>` : `<i>thêm</i>`} → ${x.to ? `<b class="en">${esc(x.to)}</b>` : `<i>bỏ</i>`}${x.why ? ` · ${esc(x.why)}` : ""}</li>`).join("")}</ul>` : ""}
+    ${fx.why ? `<p class="small">${esc(fx.why)}</p>` : ""}
+    ${c && c.rt && norm(c.rt) !== norm(fx.fixed) ? `<p class="small muted">Một cách viết khác (không bắt chép): <span class="en">${esc(c.rt)}</span></p>` : ""}
+    <p><b>Sửa ngay trên câu của bạn trong ô</b> (đã điền sẵn) theo các chỗ tô, rồi Enter.</p></div>`;
+}
+/* đã sửa đúng chưa: khớp câu đã sửa, hoặc có đủ các chữ mới và gần câu đã sửa */
+function hocFixOk(v, ans, fx, c) {
+  const n = norm(v), f = norm(fx.fixed); if (!n) return false;
+  if (n === f || (c && c.rt && n === norm(c.rt))) return true;
+  if (ans && n === norm(ans)) return false;
+  const tos = (fx.edits || []).map(x => norm(x.to)).filter(Boolean);
+  return tos.every(t => n.includes(t)) && hocSim(n, f) > .92;
+}
+(function () { const css = document.createElement("style"); css.textContent = `.hoc-fix del{background:rgba(220,60,60,.22);text-decoration:line-through;text-decoration-thickness:2px}.hoc-fix ins{background:rgba(40,170,90,.25);text-decoration:none;font-weight:700}.hoc-fix p{margin:.3em 0}.hoc-fixl{margin:.3em 0 .3em 1.2em;padding:0}.hoc-fixl li{margin:.15em 0}`; document.head.appendChild(css); })();
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
