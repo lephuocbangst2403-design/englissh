@@ -14166,12 +14166,25 @@ function coreCard(box, it, d, onDone) {
     const say = r => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(it.w.split("/")[0]); u.lang = "en-GB"; u.rate = r; const v = speechSynthesis.getVoices().find(v => /en-GB/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { } };
     $("[data-play]", box).onclick = () => say(0.9); $("[data-slow]", box).onclick = () => say(0.6);
     setTimeout(() => say(0.9), 200);
-    let tries = 0;
+    let tries = 0, re = false;
+    const inp = $("[data-in]", box), word = it.w.replace("/", " / ");
+    const lock = (cls, tail) => { inp.disabled = true; $("[data-chk]", box).disabled = true; $("[data-fb]", box).innerHTML = `<div class="note ${cls}"><b class="en">${esc(word)}</b> = ${esc(it.vi)}${tail}</div>`; };
     const go = () => {
-      const v = $("[data-in]", box).value.trim(); if (!v) return;
-      const ok = it.w.split("/").some(x => x.toLowerCase() === v.toLowerCase()); tries++;
-      if (ok || tries >= 2) { $("[data-in]", box).disabled = true; $("[data-chk]", box).disabled = true; $("[data-fb]", box).innerHTML = `<div class="note ${ok && tries === 1 ? "good" : "warn"}"><b class="en">${esc(it.w.replace("/", " / "))}</b> = ${esc(it.vi)}${ok ? (tries === 1 ? " · đúng ngay" : " · đúng ở lần 2") : " · gõ lại một lần cho nhớ"}</div>`; fin(ok && tries === 1); }
-      else { $("[data-fb]", box).innerHTML = `<div class="note err">Chưa đúng chính tả. Nghe lại (bấm Nghe chậm) rồi gõ lần nữa.</div>`; $("[data-in]", box).select(); }
+      const v = inp.value.trim(); if (!v) return;
+      const ok = it.w.split("/").some(x => x.toLowerCase() === v.toLowerCase());
+      if (re) {
+        if (ok) { lock("warn", " · đã gõ lại đúng, lần sau từ này quay lại sớm hơn"); fin(false); }
+        else { $("[data-fx]", box).innerHTML = `<span class="badt">Vẫn chưa đúng: ${hocSpellDiff(it.w.split("/")[0], v)}. Nhìn từ ở trên, gõ lại từng chữ.</span>`; inp.select(); }
+        return;
+      }
+      tries++;
+      if (ok) { lock(tries === 1 ? "good" : "warn", tries === 1 ? " · đúng ngay" : " · đúng ở lần 2"); fin(tries === 1); return; }
+      if (tries >= 2) {
+        re = true; inp.value = ""; inp.placeholder = "Gõ lại đúng từ ở trên rồi Enter";
+        $("[data-fb]", box).innerHTML = `<div class="note warn"><b class="en">${esc(word)}</b> = ${esc(it.vi)}<br><span class="small">Bạn gõ <s class="en">${esc(v)}</s> · chỗ sai: ${hocSpellDiff(it.w.split("/")[0], v)}</span><br>Gõ lại một lần cho nhớ rồi Enter. <span class="small" data-fx></span></div>`;
+        inp.focus(); return;
+      }
+      $("[data-fb]", box).innerHTML = `<div class="note err">Chưa đúng chính tả. Nghe lại (bấm Nghe chậm) rồi gõ lần nữa.</div>`; inp.select();
     };
     $("[data-chk]", box).onclick = go; $("[data-in]", box).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
   } else if (it.t === "sy") {
@@ -19021,6 +19034,21 @@ function hocFixOk(v, ans, fx, c) {
   return tos.every(t => n.includes(t)) && hocSim(n, f) > .92;
 }
 (function () { const css = document.createElement("style"); css.textContent = `.hoc-fix del{background:rgba(220,60,60,.22);text-decoration:line-through;text-decoration-thickness:2px}.hoc-fix ins{background:rgba(40,170,90,.25);text-decoration:none;font-weight:700}.hoc-fix p{margin:.3em 0}.hoc-fixl{margin:.3em 0 .3em 1.2em;padding:0}.hoc-fixl li{margin:.15em 0}`; document.head.appendChild(css); })();
+
+/* chỉ ra chữ thiếu (tô vàng) và chữ thừa (gạch) giữa từ đúng và từ đã gõ */
+function hocSpellDiff(target, typed) {
+  const a = String(target || ""), b = String(typed || ""), A = a.toLowerCase(), B = b.toLowerCase(), m = A.length, n = B.length;
+  const L = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  let i = 0, j = 0, out = "";
+  while (i < m || j < n) {
+    if (i < m && j < n && A[i] === B[j]) { out += esc(a[i]); i++; j++; }
+    else if (i < m && (j >= n || L[i + 1][j] >= L[i][j + 1])) { out += `<b class="sp-miss">${esc(a[i])}</b>`; i++; }
+    else { out += `<s class="sp-extra">${esc(b[j])}</s>`; j++; }
+  }
+  return `<span class="en sp-diff">${out}</span>`;
+}
+(function () { const css = document.createElement("style"); css.textContent = `.sp-diff .sp-miss{background:rgba(240,190,40,.45);color:inherit;padding:0 1px;border-radius:2px}.sp-diff .sp-extra{color:#d55;text-decoration-thickness:2px}`; document.head.appendChild(css); })();
 
 function renderView() {
   if (!$("#sheet").hidden) { renderHeader(); return; }
